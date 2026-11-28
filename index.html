@@ -88,6 +88,8 @@ button{font:inherit;cursor:pointer}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px;flex-wrap:wrap}
 .tab{padding:9px 14px;font-size:13px;color:var(--fg-muted);border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none}
 .tab.active{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.tab-badge{display:inline-block;background:#d64545;color:#fff;border-radius:99px;font-size:11px;font-weight:600;padding:1px 7px;margin-left:6px;line-height:1.4}
+.tab-badge[hidden]{display:none}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
@@ -1067,6 +1069,10 @@ function renderRailFooter(){
 const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha'];
 const DIRS_WITH_MARKETING = ['academy'];
 function tabsForDir(slug){
+  const base = tabsForDirBase(slug);
+  return slug==='workspace' ? base : [...base, ['processes','Процессы']];
+}
+function tabsForDirBase(slug){
   if(slug==='academy') return [
     ['home','Главная'],['tasks','Задачи'],['messages','Архив сообщений'],
     ['marketing','Маркетинг и продажи'],
@@ -1909,6 +1915,59 @@ function openProcessCreateMenu(){
   m.bg.querySelectorAll('.item').forEach(el=>{ el.onclick = ()=>{ m.close(); if(el.dataset.t==='counterparty') openCounterpartyForm(null); else openRequestForm(el.dataset.t, null); }; });
 }
 
+// ---------- Процессы внутри направления (28.11.2026): вкладка после «Контекста» с цифрой «ждут меня» ----------
+function procWaiting(){
+  const out = { reqs:[], cps:[] };
+  const admin = isRealAdmin(), myDir = currentProfile && currentProfile.direction, me = procWho();
+  lsRead('proc_requests').forEach(d=>{
+    const t = REQ_TYPES[d.type]; if(!t) return;
+    if(d.status==='returned'){ if(d.author===me) out.reqs.push({id:d.id, data:d, why:'Возвращена вам: исправьте и отправьте заново'}); return; }
+    if(d.step>=t.route.length) return;
+    const role = t.route[d.step][0];
+    if(admin || (role==='head' && myDir && d.dirSlug===myDir)) out.reqs.push({id:d.id, data:d, why:'Ждёт вас: '+REQ_ROLES[role]});
+  });
+  lsRead('counterparties').forEach(d=>{
+    if(admin && d.stage==='finance') out.cps.push({id:d.id, data:d, why:'Ждёт решения финансового директора'});
+    else if(d.stage==='returned' && d.author===me) out.cps.push({id:d.id, data:d, why:'Возвращён вам: исправьте данные'});
+  });
+  return out;
+}
+function refreshProcBadge(){
+  const el = document.querySelector('.tab-badge'); if(!el) return;
+  let n = 0; try{ const w = procWaiting(); n = w.reqs.length + w.cps.length; }catch(e){}
+  el.textContent = n; el.hidden = !n;
+}
+['proc_requests','counterparties'].forEach(c=>{ lsListeners[c] = lsListeners[c] || []; lsListeners[c].push(refreshProcBadge); });
+function renderDirProcesses(panel, slug){
+  const dirName = (DIRECTIONS.find(d=>d.slug===slug)||{}).name || '';
+  panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><a href="#processes/requests" style="font-size:13px">Все процессы по направлениям →</a><button class="btn" id="dpCreate">+ Создать заявку</button></div>
+    <div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 8px">Ждут меня <span id="dpWaitN" style="color:var(--fg-muted);font-weight:400;font-size:13px"></span></h3><div id="dpWait"></div></div>
+    <div class="card"><h3 style="margin:0 0 8px">Заявки направления «${procEsc(dirName)}»</h3><div id="dpAll"></div></div>`;
+  panel.querySelector('#dpCreate').onclick = openProcessCreateMenu;
+  const rowHtml = (r, why, kind)=>{
+    const d = r.data;
+    if(kind==='cp'){ const st = CP_STAGES[d.stage]||{label:d.stage,cls:''}; return `<div class="item dp-item" data-k="cp" data-id="${r.id}" style="cursor:pointer;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="txt" style="font-weight:600">Контрагент: ${procEsc(d.name)}</div><div style="font-size:12px;color:var(--fg-muted)">${procEsc(why||'')}</div></div><span class="pill ${st.cls}">${st.label}</span></div>`; }
+    const t = REQ_TYPES[d.type]||{title:d.type}, st = reqStatus(d);
+    return `<div class="item dp-item" data-k="rq" data-id="${r.id}" style="cursor:pointer;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="txt" style="font-weight:600">${procEsc(d.title||t.title)}</div><div style="font-size:12px;color:var(--fg-muted)">${procEsc(t.title)}${d.amount?' · '+procEsc(d.amount)+' ₸':''}${why?' · '+procEsc(why):''}</div></div><span class="pill ${st.cls}">${procEsc(st.label)}</span></div>`;
+  };
+  function draw(){
+    const w = procWaiting();
+    const n = w.reqs.length + w.cps.length;
+    panel.querySelector('#dpWaitN').textContent = n ? '· '+n : '';
+    panel.querySelector('#dpWait').innerHTML = n ? w.reqs.map(x=>rowHtml(x,x.why,'rq')).join('') + w.cps.map(x=>rowHtml(x,x.why,'cp')).join('') : '<div class="empty">Ничего не ждёт вашего решения</div>';
+    const mine = lsRead('proc_requests').filter(d=>d.dirSlug===slug).sort((a,b)=>(b.ts||0)-(a.ts||0)).map(d=>({id:d.id,data:d}));
+    panel.querySelector('#dpAll').innerHTML = mine.length ? mine.map(x=>rowHtml(x,'','rq')).join('') : '<div class="empty">Заявок по этому направлению пока нет. Нажмите «Создать заявку».</div>';
+    panel.querySelectorAll('.dp-item').forEach(el=> el.onclick = ()=>{
+      if(el.dataset.k==='cp'){ const c = lsRead('counterparties').find(x=>x.id===el.dataset.id); if(c) openCounterpartyCard({id:c.id, data:c}); }
+      else { const q = lsRead('proc_requests').find(x=>x.id===el.dataset.id); if(q) openRequestCard({id:q.id, data:q}); }
+    });
+    refreshProcBadge();
+  }
+  draw();
+  unsubs['dp-req'] = db.collection('proc_requests').onSnapshot(()=>draw());
+  unsubs['dp-cp'] = db.collection('counterparties').onSnapshot(()=>draw());
+}
+
 function renderProcesses(panel){
   const tab = state.tab==='regulations' ? 'regulations' : 'requests';
   const tabs = [['requests','Заявки'],['regulations','Регламенты']];
@@ -2209,7 +2268,7 @@ function render(){
         <h1>${dir.name}</h1>
       </div>
     </div>
-    <div class="tabs">${tabs.map(([k,label])=>`<button class="tab ${state.tab===k?'active':''}" data-tab="${k}">${label}</button>`).join('')}</div>
+    <div class="tabs">${tabs.map(([k,label])=>`<button class="tab ${state.tab===k?'active':''}" data-tab="${k}">${label}${k==='processes'?'<span class="tab-badge" hidden></span>':''}</button>`).join('')}</div>
     <div id="panel"></div>
   `;
   main.querySelectorAll('.tab').forEach(el=>{
@@ -2223,12 +2282,14 @@ function render(){
   if(exitBtn) exitBtn.addEventListener('click', ()=>{ viewAsDirection = null; location.hash = '#home'; render(); });
   clearUnsubs();
   const panel = document.getElementById('panel');
+  refreshProcBadge();
   if(state.tab==='home' && DIR_HOME_SLUGS.includes(dir.slug)) renderDirHome(panel, dir.slug);
   else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinance(panel, dir.slug);
   else if(state.tab==='marketing' && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug);
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgets(panel);
   else if(state.tab==='messages' && dir.slug==='academy') renderAcademyMessageArchive(panel);
   else if(state.tab==='messages') renderMessages(panel, dir.slug);
+  else if(state.tab==='processes') renderDirProcesses(panel, dir.slug);
   else if(state.tab==='team') renderHR(panel, dir.slug);
   else if(state.tab==='accounting' && dir.slug==='academy') renderTasks(panel, 'accounting');
   else if(state.tab==='apps') renderApps(panel, dir.slug);
@@ -4562,7 +4623,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281700';
+const APP_VERSION = '202611281745';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
