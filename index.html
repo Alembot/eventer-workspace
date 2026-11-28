@@ -111,6 +111,11 @@ button{font:inherit;cursor:pointer}
 .side-add-form{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
 .side-add-form input{width:100%}
 .yeartabs{display:flex;gap:6px;margin-bottom:14px}
+.mkt-nav{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+.mkt-group-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-muted);margin-bottom:6px}
+.mkt-bar{flex:1 1 100%;height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:6px}
+.mkt-bar>div{height:100%;background:var(--accent);border-radius:99px}
+.mkt-select{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;color:var(--fg);padding:8px 10px;font:inherit}
 .home-ind-wrap{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
 .home-ind-wrap .yeartabs{margin-bottom:0;flex-wrap:wrap}
 .home-remind{display:flex;gap:10px;margin-left:auto}
@@ -3762,44 +3767,191 @@ function mktDevSpan(fact, plan){
   const color = dev>=0 ? 'var(--good)' : 'var(--bad)';
   return `<span style="color:${color}">${dev>=0?'+':''}${dev.toFixed(0)}%</span>`;
 }
+// ---------- Маркетинг и продажи: один модуль, две группы экранов ----------
+// Маркетинг: KPI, Воронка, Рекламные кампании, Готовность к запуску.
+// Продажи: Скрипты, Возражения, Консультации, Организации, План продаж.
+// KPI/воронка/чек-лист — в документе collection 'marketing' (doc = direction);
+// списки — в collection 'mkt_items' с полем kind.
+const MKT_GROUPS = [
+  ['Маркетинг', [['kpi','KPI'],['funnel','Воронка'],['campaigns','Рекламные кампании'],['readiness','Готовность к запуску']]],
+  ['Продажи',   [['scripts','Скрипты'],['objections','Возражения'],['consults','Консультации'],['orgs','Организации'],['plan','План продаж']]],
+];
+const MKT_LISTS = {
+  campaigns: { add:'Добавить кампанию', empty:'Кампаний пока нет.', title:'name', fields:[
+    ['name','Название','text'],['channel','Канал','text'],
+    ['target','Куда ведёт','select',['Игра','Онбординг','Страница Event Producer','Страница Bootcamp']],
+    ['budget','Бюджет, ₸','money'],['spent','Потрачено, ₸','money'],
+    ['status','Статус','select',['Черновик','На согласовании','Идёт','Остановлена']]],
+    meta: v=>[v.channel, v.target, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:''] , badge:'status' },
+  scripts: { add:'Добавить скрипт', empty:'Скриптов пока нет.', title:'name', fields:[
+    ['name','Название','text'],['when','Когда используется','text'],['body','Текст скрипта','area']],
+    meta: v=>[v.when], body:'body' },
+  objections: { add:'Добавить возражение', empty:'Возражений пока нет. Первые две недели продаж их собирает Кайрат.', title:'name', fields:[
+    ['name','Возражение','text'],['answer','Ответ','area'],['count','Сколько раз встречалось','int']],
+    meta: v=>[v.count?`встречалось ${v.count}`:''], body:'answer' },
+  consults: { add:'Добавить консультацию', empty:'Консультаций пока нет.', title:'name', fields:[
+    ['name','Имя','text'],['date','Дата','date'],['format','Формат','select',['Очно','Видеосвязь']],
+    ['result','Итог разговора','area'],['next','Следующий шаг','text'],
+    ['status','Статус','select',['Записан','Состоялась','Не пришёл','Оплатил']]],
+    meta: v=>[v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'', v.format, v.next?`дальше: ${v.next}`:''], body:'result', badge:'status' },
+  orgs: { add:'Добавить организацию', empty:'Организаций пока нет. Источник — Eventer Data Base (задача №368).', title:'name', fields:[
+    ['name','Организация','text'],['contact','Контакт','text'],['people','Сотрудников на обучение','int'],
+    ['stage','Этап','select',['Выбрана','Переговоры','Договор','Отказ']],['note','Комментарий','area']],
+    meta: v=>[v.contact, v.people?`${v.people} чел.`:''], body:'note', badge:'stage' },
+  plan: { add:'Добавить поток', empty:'План продаж пока не внесён.', title:'name', fields:[
+    ['name','Поток','text'],['format','Формат','select',['Онлайн','Очно']],
+    ['plan','План, студентов','int'],['fact','Факт, студентов','int']],
+    meta: v=>[v.format, `план ${fmtInt(v.plan)} · факт ${fmtInt(v.fact)}`], badge:null, dev:true },
+};
+const MKT_READINESS_DEFAULT = [
+  ['Продукт','Утверждены цены (очно 1 160 000 ₸, онлайн 620 000 ₸), рассрочка только для очного, дата старта; готовы реквизиты оплаты и договор-оферта'],
+  ['LMS','Все 11 модулей загружены и проверены в роли студента'],
+  ['Сайт','На странице Event Producer оба формата с ценами; Event Manager убран; эксперты актуальны; цена в валюте посетителя; Bootcamp скрыт или с датой; нет битых картинок'],
+  ['Воронка','Игра и онбординг открыты на боевом сайте; воронка пройдена с телефона; запись на консультацию попадает в CRM'],
+  ['Заявки и CRM','Заявки со всех входов попадают в CRM с источником; менеджер получает уведомление'],
+  ['Люди','Назначен специалист Центра карьеры (9:00–18:00); готов сценарий консультации; есть ответственный за ответы в WhatsApp'],
+  ['WhatsApp','Тексты согласованы; галочка согласия в онбординге; проверено на тестовом номере; включено'],
+  ['Юридическое','Политика конфиденциальности, согласие на обработку данных, правила для несовершеннолетних'],
+  ['Аналитика','Пиксель Meta и серверные события; UTM; аналитика онбординга; отчёт «реклама → заявка → консультация → оплата»'],
+  ['Реклама','Креативы и тексты утверждены; понятно, куда ведёт каждое объявление; бюджет и аудитории заданы; назначен исполнитель'],
+  ['Дата старта','Финансирование подтверждено, старт в конце января (не перенос на март)'],
+  ['Финал','Кайрат лично проходит всю воронку и говорит «запускаем»'],
+].map(([area,text])=>({ area, text, done:false }));
+
+let mktSub = 'kpi';
 function renderMarketing(panel, dirSlug){
-  panel.innerHTML = `<div class="empty">Загружаю показатели маркетинга…</div>`;
-  const col = db.collection('marketing');
-  const unsub = col.where('direction','==',dirSlug).onSnapshot(snap=>{
-    const docSnap = snap.docs[0];
-    const v = docSnap ? docSnap.data() : {};
-    drawMarketing(panel, dirSlug, v);
+  panel.innerHTML = `<div class="empty">Загружаю раздел «Маркетинг и продажи»…</div>`;
+  let mainDoc = null, items = [];
+  const draw = ()=> drawMarketing(panel, dirSlug, mainDoc||{}, items);
+  unsubs['marketing'] = db.collection('marketing').where('direction','==',dirSlug).onSnapshot(snap=>{
+    mainDoc = snap.docs[0] ? snap.docs[0].data() : {}; draw();
   });
-  unsubs['marketing'] = unsub;
+  unsubs['mkt_items'] = db.collection('mkt_items').where('direction','==',dirSlug).onSnapshot(snap=>{
+    items = snap.docs.map(d=>({ id:d.id, data:d.data() })); if(mainDoc) draw();
+  }, ()=>{ items = []; if(mainDoc) draw(); });
 }
-function drawMarketing(panel, dirSlug, v){
-  const metrics = v.metrics || {};
-  const funnel = v.funnel || {};
-  panel.innerHTML = `
-    <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:12px">
-      <div class="banner" style="flex:1">Показатели вносятся вручную — прямой интеграции с CRM Академии пока нет. Как только она появится, эти карточки будут обновляться из неё автоматически.</div>
-      <button class="btn" id="mktEdit" style="flex:none">✎ Редактировать показатели</button>
-    </div>
-    <div class="grid" style="margin-bottom:18px">
-      ${MARKETING_METRICS.map(([key,label,unit])=>{
-        const m = metrics[key] || {};
-        return `<div class="kpi">
-          <div class="label">${label}</div>
-          <div class="value num">${mktFmt(m.fact, unit)}</div>
-          <div class="sub">план ${mktFmt(m.plan, unit)} ${mktDevSpan(m.fact, m.plan)}</div>
-        </div>`;
-      }).join('')}
-    </div>
-    <div class="card">
-      <h3 style="margin-bottom:10px;font-size:14px">Воронка продаж</h3>
-      ${MARKETING_FUNNEL.map(([key,label])=>{
-        const f = funnel[key] || {};
-        return `<div class="exp-row"><span>${label}</span><span class="num">${mktFmt(f.fact,'int')} <span style="color:var(--fg-muted)">из плана ${mktFmt(f.plan,'int')}</span> ${mktDevSpan(f.fact, f.plan)}</span></div>`;
-      }).join('')}
-    </div>
-  `;
-  panel.querySelector('#mktEdit').addEventListener('click', ()=> openMarketingModal(dirSlug, { metrics, funnel }));
+function mktSubnav(){
+  return `<div class="mkt-nav">${MKT_GROUPS.map(([g,subs])=>`
+    <div class="mkt-group"><div class="mkt-group-label">${g}</div>
+      <div class="yeartabs" style="margin-bottom:0;flex-wrap:wrap">${subs.map(([k,l])=>`<button data-sub="${k}" class="${mktSub===k?'active':''}">${l}</button>`).join('')}</div>
+    </div>`).join('')}</div>`;
 }
+function drawMarketing(panel, dirSlug, v, items){
+  const metrics = v.metrics || {}, funnel = v.funnel || {};
+  let body = '';
+  if(mktSub==='kpi'){
+    body = `
+      <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:12px">
+        <div class="banner" style="flex:1">Показатели вносятся вручную — прямой интеграции с CRM Академии пока нет.</div>
+        <button class="btn" id="mktEdit" style="flex:none">✎ Редактировать показатели</button>
+      </div>
+      <div class="grid">${MARKETING_METRICS.map(([key,label,unit])=>{ const m = metrics[key]||{};
+        return `<div class="kpi"><div class="label">${label}</div><div class="value num">${mktFmt(m.fact,unit)}</div><div class="sub">план ${mktFmt(m.plan,unit)} ${mktDevSpan(m.fact,m.plan)}</div></div>`; }).join('')}</div>`;
+  } else if(mktSub==='funnel'){
+    const top = Number((funnel.visitor||{}).fact)||0;
+    body = `
+      <div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn" id="mktEdit">✎ Редактировать показатели</button></div>
+      <div class="card">
+        <h3 style="margin-bottom:10px;font-size:14px">Воронка продаж</h3>
+        ${MARKETING_FUNNEL.map(([key,label],i)=>{ const f = funnel[key]||{};
+          const prev = i ? Number((funnel[MARKETING_FUNNEL[i-1][0]]||{}).fact) : null;
+          const conv = (i && prev && f.fact!=null) ? `<span style="color:var(--fg-muted);font-size:11.5px"> · ${(Number(f.fact)/prev*100).toFixed(1)}% от предыдущего</span>` : '';
+          const w = top && f.fact!=null ? Math.max(4, Math.round(Number(f.fact)/top*100)) : 0;
+          return `<div class="exp-row" style="flex-wrap:wrap"><span>${label}${conv}</span><span class="num">${mktFmt(f.fact,'int')} <span style="color:var(--fg-muted)">из плана ${mktFmt(f.plan,'int')}</span> ${mktDevSpan(f.fact,f.plan)}</span>
+            <div class="mkt-bar"><div style="width:${w}%"></div></div></div>`; }).join('')}
+        <div class="banner" style="margin-top:12px;margin-bottom:0">Пауза и «Закрыто без покупки» — статусы CRM, не этапы воронки.</div>
+      </div>`;
+  } else if(mktSub==='readiness'){
+    const list = Array.isArray(v.readiness) && v.readiness.length ? v.readiness : MKT_READINESS_DEFAULT;
+    const done = list.filter(x=>x.done).length;
+    body = `
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <h3 style="font-size:14px">Чек-лист готовности к рекламе</h3>
+          <span class="pill ${done===list.length?'good':'warn'}">Закрыто ${done} из ${list.length}</span>
+        </div>
+        <div class="banner">Рекламу не запускаем, пока все пункты не закрыты и главный менеджер не подтвердил.</div>
+        <div class="list">${list.map((x,i)=>`
+          <label class="item" style="cursor:pointer"><input type="checkbox" data-i="${i}" ${x.done?'checked':''}/>
+            <div class="txt ${x.done?'done':''}"><b>${escHtml(x.area)}.</b> ${escHtml(x.text)}</div></label>`).join('')}</div>
+        <div class="row" style="margin-top:12px;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <span style="font-size:12.5px;color:var(--fg-muted)">${v.readinessConfirmed?`Подтверждено главным менеджером ${fmtDue(v.readinessConfirmed)}`:'Главный менеджер ещё не подтвердил'}</span>
+          <button class="btn" id="mktConfirm" ${done===list.length&&!v.readinessConfirmed?'':'disabled'}>Подтвердить готовность</button>
+        </div>
+      </div>`;
+  } else {
+    const cfg = MKT_LISTS[mktSub];
+    const rows = items.filter(d=>d.data.kind===mktSub).sort((a,b)=>(b.data.ts||0)-(a.data.ts||0));
+    let summary = '';
+    if(mktSub==='plan' && rows.length){
+      const p = rows.reduce((s,r)=>s+(Number(r.data.plan)||0),0), f = rows.reduce((s,r)=>s+(Number(r.data.fact)||0),0);
+      summary = `<div class="grid" style="margin-bottom:12px"><div class="kpi"><div class="label">План, студентов</div><div class="value num">${fmtInt(p)}</div></div><div class="kpi"><div class="label">Факт</div><div class="value num">${fmtInt(f)}</div><div class="sub">${mktDevSpan(f,p)}</div></div></div>`;
+    }
+    if(mktSub==='orgs' && rows.length){
+      const st = {}; rows.forEach(r=>{ const k=r.data.stage||'—'; st[k]=(st[k]||0)+1; });
+      summary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${Object.entries(st).map(([k,n])=>`<span class="pill">${escHtml(k)} ${n}</span>`).join('')}</div>`;
+    }
+    body = `${summary}
+      <div class="card">
+        <div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn" id="mktAdd">${cfg.add}</button></div>
+        <div class="list">${rows.length ? rows.map(({id,data:r})=>{
+          const meta = cfg.meta(r).filter(Boolean).map(escHtml).join(' · ');
+          const badge = cfg.badge && r[cfg.badge] ? `<span class="pill">${escHtml(r[cfg.badge])}</span>` : (cfg.dev ? mktDevSpan(r.fact, r.plan) : '');
+          return `<div class="item mkt-row" data-id="${id}" style="cursor:pointer;flex-direction:column;gap:3px">
+            <div class="row" style="width:100%;gap:8px"><div class="txt" style="font-weight:600">${escHtml(r[cfg.title])||'Без названия'}</div>${badge}</div>
+            ${meta?`<div style="font-size:12px;color:var(--fg-muted)">${meta}</div>`:''}
+            ${cfg.body && r[cfg.body] ? `<div style="font-size:12.5px;white-space:pre-wrap;color:var(--fg-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${escHtml(r[cfg.body])}</div>`:''}
+          </div>`; }).join('') : `<div class="empty">${cfg.empty}</div>`}</div>
+      </div>`;
+  }
+  panel.innerHTML = mktSubnav() + body;
+  panel.querySelectorAll('.mkt-nav button[data-sub]').forEach(b=> b.addEventListener('click', ()=>{ mktSub = b.dataset.sub; drawMarketing(panel, dirSlug, v, items); }));
+  const edit = panel.querySelector('#mktEdit');
+  if(edit) edit.addEventListener('click', ()=> openMarketingModal(dirSlug, { metrics, funnel, rest:v }));
+  if(mktSub==='readiness'){
+    const list = (Array.isArray(v.readiness) && v.readiness.length ? v.readiness : MKT_READINESS_DEFAULT).map(x=>({...x}));
+    panel.querySelectorAll('input[data-i]').forEach(cb=> cb.addEventListener('change', ()=>{
+      list[Number(cb.dataset.i)].done = cb.checked;
+      db.collection('marketing').doc(dirSlug).set({ ...v, direction:dirSlug, readiness:list, readinessConfirmed:null, updatedAt:Date.now() }).catch(()=>{});
+    }));
+    const c = panel.querySelector('#mktConfirm');
+    if(c) c.addEventListener('click', ()=> db.collection('marketing').doc(dirSlug).set({ ...v, direction:dirSlug, readiness:list, readinessConfirmed:Date.now(), updatedAt:Date.now() }).catch(()=>{}));
+  }
+  const add = panel.querySelector('#mktAdd');
+  if(add) add.addEventListener('click', ()=> openMktItemModal(dirSlug, mktSub, null, {}));
+  panel.querySelectorAll('.mkt-row').forEach(el=> el.addEventListener('click', ()=>{
+    const it = items.find(d=>d.id===el.dataset.id); if(it) openMktItemModal(dirSlug, mktSub, it.id, it.data);
+  }));
+}
+function openMktItemModal(dirSlug, kind, id, cur){
+  closeGenericModal(); closeTaskModal();
+  const cfg = MKT_LISTS[kind];
+  const esc = s=> String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop'; backdrop.id = 'genericModalBackdrop';
+  backdrop.innerHTML = `<div class="modal-card" style="max-width:560px">
+    <div class="modal-head"><div style="flex:1;font-weight:600;font-size:15px">${id?'Изменить':cfg.add}</div><button class="modal-close" id="miClose">×</button></div>
+    ${cfg.fields.map(([k,l,t,opts])=>`<div class="modal-field"><div class="modal-label">${l}</div>${
+      t==='area' ? `<textarea id="mi_${k}" rows="5">${esc(cur[k])}</textarea>` :
+      t==='select' ? `<select id="mi_${k}" class="mkt-select"><option value=""></option>${opts.map(o=>`<option ${cur[k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>` :
+      `<input id="mi_${k}" type="${t==='date'?'date':(t==='int'||t==='money')?'number':'text'}" value="${esc(cur[k])}"/>`}</div>`).join('')}
+    <div class="modal-footer">${id?'<button class="modal-delete" id="miDel">Удалить</button>':'<span></span>'}<button class="btn" id="miSave">Сохранить</button></div>
+  </div>`;
+  document.body.appendChild(backdrop);
+  backdrop.addEventListener('click', e=>{ if(e.target===backdrop) closeGenericModal(); });
+  backdrop.querySelector('#miClose').addEventListener('click', closeGenericModal);
+  backdrop.querySelector('#miSave').addEventListener('click', ()=>{
+    const data = { ...cur, direction:dirSlug, kind, ts: cur.ts || Date.now() };
+    cfg.fields.forEach(([k,,t])=>{ const raw = backdrop.querySelector('#mi_'+k).value;
+      data[k] = (t==='int'||t==='money') ? (raw===''?null:Number(raw)) : raw.trim(); });
+    const col = db.collection('mkt_items');
+    (id ? col.doc(id).set(data) : col.add(data)).catch(e=> alert('Не удалось сохранить: '+(e&&e.message||e)));
+    closeGenericModal();
+  });
+  const del = backdrop.querySelector('#miDel');
+  if(del) del.addEventListener('click', ()=>{ db.collection('mkt_items').doc(id).delete().catch(()=>{}); closeGenericModal(); });
+}
+
 function openMarketingModal(dirSlug, cur){
   closeGenericModal(); closeTaskModal();
   const backdrop = document.createElement('div');
@@ -3853,7 +4005,7 @@ function openMarketingModal(dirSlug, cur){
       const plan = backdrop.querySelector(`#mf_${key}_plan`).value;
       funnel[key] = { fact: fact===''?null:Number(fact), plan: plan===''?null:Number(plan) };
     });
-    db.collection('marketing').doc(dirSlug).set({ direction: dirSlug, metrics, funnel, updatedAt: Date.now() }).catch(()=>{});
+    db.collection('marketing').doc(dirSlug).set({ ...(cur.rest||{}), direction: dirSlug, metrics, funnel, updatedAt: Date.now() }).catch(()=>{});
     closeGenericModal();
   });
 }
