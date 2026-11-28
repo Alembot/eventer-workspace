@@ -294,6 +294,13 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-search{width:100%;box-sizing:border-box;margin-bottom:8px}
 .dh-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.dh-filters button{font:inherit;font-size:12px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:99px;padding:4px 10px;cursor:pointer}.dh-filters button.on{background:var(--fg);color:var(--bg)}
 .dh-threads{max-height:60vh;overflow:auto}
+@media(min-width:901px){
+.dh-side{position:sticky;top:12px;align-self:start}
+.dh-chat{height:calc(100vh - 24px);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}
+.dh-chat>*{flex:none}
+.dh-chat .dh-threads{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain}
+.dh-chat .dh-msgs{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain}
+}
 .dh-thread{display:flex;gap:10px;align-items:center;padding:9px 4px;border-top:1px solid var(--border);cursor:pointer}
 .dh-av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--surface-2);display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px}.dh-av.grp{background:var(--fg);color:var(--bg)}
 .dh-tb{flex:1;min-width:0}.dh-tr{display:flex;justify-content:space-between;gap:8px;align-items:center}.dh-tr b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dh-tr time{font-size:11.5px;color:var(--fg-muted);flex:none}
@@ -1061,7 +1068,7 @@ const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha'];
 const DIRS_WITH_MARKETING = ['academy'];
 function tabsForDir(slug){
   if(slug==='academy') return [
-    ['messages','Главная'],['tasks','Задачи'],
+    ['home','Главная'],['tasks','Задачи'],['messages','Архив сообщений'],
     ['marketing','Маркетинг и продажи'],
     ['learning','Обучение','https://eventer-academy-learning-map.k-rahimzhan.chatgpt.site'],
     ['finance','Финансы'],
@@ -1947,8 +1954,10 @@ function renderProcesses(panel){
 // svc:<служба>, rm:<направление-проект>. Формат сообщения менеджера из чата Claude (пишет прямо в базу):
 //   collection 'messages', direction, chat:true, thread ('g:<slug>' или 'dm:<ключ1>|<ключ2>' — ключи по алфавиту),
 //   participants (только для личного), author, authorKey, text, ts, ask:true (если нужно согласование Кайрата).
-const DIR_HOME_SLUGS = ['afisha'];
-const CHAT_RMS = { afisha:[['rm:afisha-db','РМ Афиша База данных'],['rm:afisha-app','РМ Афиша Приложение'],['rm:afisha-marketing','РМ Афиша Маркетинг'],['rm:afisha-producer','РМ Афиша Продюсер']] };
+const DIR_HOME_SLUGS = ['afisha','academy'];
+const CHAT_RMS = { afisha:[['rm:afisha-app','Менеджер фронта'],['rm:afisha-db','Менеджер бэка'],['rm:afisha-marketing','Маркетолог'],['rm:afisha-content','Продюсер контент-фабрики'],['rm:afisha-special','Продюсер спецпроектов'],['rm:afisha-journal','Главный редактор журнала'],['rm:afisha-design','Веб-дизайнер'],['rm:afisha-partners','Менеджер по партнёрам'],['rm:afisha-eventer','Менеджер Eventer']],
+  academy:[['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
+const DIR_HEAD_NAMES = { afisha:'Главный менеджер Афиши', academy:'Главный менеджер Академии' };
 const CHAT_ALLOWED = {
   kairat:['general','manager','head','service'], general:['kairat','manager','head','service'],
   head:['general','manager','service','kairat'], service:['general'], manager:['general']
@@ -1962,7 +1971,7 @@ function chatMyKey(){
 }
 function chatPeople(slug){
   const dn = (DIRECTIONS.find(d=>d.slug===slug)||{}).name || slug;
-  return [{k:'kairat',name:'Кайрат'},{k:'general',name:'Гл менеджер'},{k:'head:'+slug,name:'Руководитель '+dn},
+  return [{k:'kairat',name:'Кайрат'},{k:'general',name:'Главный менеджер Eventer Workspace'},{k:'head:'+slug,name:DIR_HEAD_NAMES[slug]||('Руководитель '+dn)},
     ...(CHAT_RMS[slug]||[]).map(([k,name])=>({k,name})),
     ...DIRECTIONS.filter(d=>d.service).map(d=>({k:'svc:'+d.slug,name:d.name}))];
 }
@@ -2013,13 +2022,19 @@ function renderDirHome(panel, slug){
   const SEC = {'1':'#7F77DD','2':'#378ADD','3':'#1D9E75','4':'#BA7517','5':'#888780'};
   const secOpen = new Set(['1','2']);
   let tdocs = [];
+  let tFilter = 'active';
   function drawTasks(){
-    const open = tdocs.filter(d=>{ const t=d.data; return !t.parentId && t.status!=='done' && t.status!=='postponed' && !t.archived; });
+    const baseOpen = tdocs.filter(d=>{ const t=d.data; return !t.parentId && t.status!=='done' && t.status!=='postponed' && !t.archived; });
+    const odCount = baseOpen.filter(d=> d.data.due && d.data.due < dayStart).length;
+    const open = tFilter==='overdue' ? baseOpen.filter(d=> d.data.due && d.data.due < dayStart)
+      : tFilter==='all' ? tdocs.filter(d=> !d.data.parentId && !d.data.archived)
+      : baseOpen;
     const bySec = {};
     open.forEach(d=>{ const m = /^\s*(\d+)\./.exec(d.data.section||''); const k = m ? m[1] : '0'; (bySec[k] = bySec[k]||[]).push(d); });
     const prio = {high:0, medium:1, low:2}, dot = {high:'#d64545', medium:'#e0a32e', low:'#9a9a94'};
     const keys = Object.keys(bySec).sort((x,y)=> (x==='0')-(y==='0') || x-y);
-    tEl.innerHTML = keys.map(k=>{
+    const fbar = `<div class="dh-filters">${[['active','Активные'],['overdue','Просроченные'+(odCount?' <span style="color:var(--bad);font-weight:600">'+odCount+'</span>':'')],['all','Все']].map(([k,l])=>`<button type="button" data-tf="${k}" class="${tFilter===k?'on':''}">${l}</button>`).join('')}</div>`;
+    tEl.innerHTML = fbar + keys.map(k=>{
       const list = bySec[k].slice().sort((x,y)=> (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)));
       const color = SEC[k] || '#888780';
       const title = k==='0' ? 'Без раздела' : (list[0].data.section||'').replace(/^\s*\d+\.\s*/,'');
@@ -2040,10 +2055,11 @@ function renderDirHome(panel, slug){
             <span class="dh-pd" style="background:${dot[t.priority||'medium']}"></span>
             <span class="dh-no">${t.no?'№'+esc(t.no):''}</span>
             <span class="dh-tt">${esc(ttl)}</span>
-            <span class="dh-mk">${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${t.project?`<span class="dh-chip">${esc(t.project)}</span>`:''}${cl.length?`<span class="dh-ck">${dn}/${cl.length}</span>`:''}${t.due?`<span class="dh-due ${od?'od':''}">${esc(new Date(t.due).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}))}</span>`:''}</span>
+            <span class="dh-mk">${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${t.project?`<span class="dh-chip">${esc(t.project)}</span>`:''}${cl.length?`<span class="dh-ck">${dn}/${cl.length}</span>`:''}${t.status==='done'?'<span class="dh-chip">выполнена</span>':''}${t.due?`<span class="dh-due ${od&&t.status!=='done'?'od':''}">${esc(new Date(t.due).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}))}</span>`:'<span class="dh-due" style="opacity:.55">без срока</span>'}</span>
           </div>`; }).join('') : ''}
       </div>`;
-    }).join('') || '<div class="empty">Открытых задач нет.</div>';
+    }).join('') || '<div class="empty">'+(tFilter==='overdue'?'Просроченных задач нет.':'Открытых задач нет.')+'</div>';
+    tEl.querySelectorAll('[data-tf]').forEach(b=> b.onclick = ()=>{ tFilter = b.dataset.tf; drawTasks(); });
     tEl.querySelectorAll('.dh-sh').forEach(h=> h.onclick = ()=>{ const k=h.dataset.k; if(secOpen.has(k)) secOpen.delete(k); else secOpen.add(k); drawTasks(); });
     tEl.querySelectorAll('.dh-task').forEach(r=> r.onclick = ()=>{ const id=r.dataset.id; openTaskModal(colT, id, ()=>tdocs.find(d=>d.id===id)); });
   }
@@ -2098,7 +2114,7 @@ function renderDirHome(panel, slug){
         const nm = (t.group && m.authorKey!==me) ? `<div class="dh-mh"><b>${esc(m.author||'')}</b></div>` : '';
         return `<div class="dh-m ${m.authorKey===me?'me':''}">${nm}<div class="dh-mt">${esc(m.text||'')}</div><div class="dh-tm">${tm}${tick}</div></div>${ask}</div>`; }).join('') || '<div class="empty">Сообщений пока нет.</div>'}</div>
       ${canWrite?`<div class="dh-send"><input type="text" id="dhInput" placeholder="Сообщение…"/><button class="btn" id="dhSend">Отправить</button></div>`:''}`;
-    const mEl = cEl.querySelector('#dhMsgs'); mEl.scrollTop = mEl.scrollHeight;
+    const mEl = cEl.querySelector('#dhMsgs'); const toEnd = ()=>{ mEl.scrollTop = mEl.scrollHeight; }; toEnd(); requestAnimationFrame(toEnd); setTimeout(toEnd,150);
     chatMarkSeen(slug, t.id, t.last ? t.last.ts : Date.now());
     if(!t.observer) t.msgs.filter(m=> m.authorKey!==me && !m.readAt && m.id && !readSent.has(m.id)).forEach(m=>{ readSent.add(m.id); col.doc(m.id).update({ readAt: Date.now() }).catch(()=>{}); });
     cEl.querySelector('#dhBack').onclick = ()=>{ openId = null; drawList(); };
@@ -2220,7 +2236,8 @@ function render(){
 
 // ---------- Tasks (db-backed: filters w/ counts, project & priority buttons,
 // inline due-date edit, checklists, full-form modal on opening a task) ----------
-const FIXED_PROJECTS = { afisha:['Афиша Приложение','Афиша База данных','Афиша Маркетинг','Афиша Продюсер'] }; // направления с жёстким списком проектов
+const PROJECT_ORDER = { afisha:['Афиша Фронт','Афиша Бэк','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
+function projectNamesFor(slug, names){ const o=PROJECT_ORDER[slug]||[]; const u=[...new Set(names.filter(Boolean))]; return u.sort((a,b)=>{ const ia=o.indexOf(a), ib=o.indexOf(b); if(ia<0&&ib<0) return a.localeCompare(b,'ru'); if(ia<0) return 1; if(ib<0) return -1; return ia-ib; }); }
 const TASK_FILTERS = [['active','Активные'],['all','Все'],['overdue','Просроченные'],['postponed','Отложенные']];
 const PRIORITY_LABELS = { high:'Высокий', medium:'Средний', low:'Низкий' };
 // Body-attached floating menu (fixed position, computed from the anchor button) —
@@ -2553,13 +2570,12 @@ function renderTasks(panel, dirSlug){
         const id = btn.closest('.task').dataset.id;
         const cur = allDocs.find(d=>d.id===id);
         const curProj = (cur && cur.data.project) || '';
-        const fixedP = FIXED_PROJECTS[dirSlug];
-        const known = fixedP ? fixedP.slice() : [...new Set([...dirProjectNames, ...allDocs.map(d=>d.data.project).filter(Boolean)])].sort();
+        const known = projectNamesFor(dirSlug, [...dirProjectNames, ...allDocs.map(d=>d.data.project)]);
         const { menu, close } = openFloatingMenu(btn, m=>{
           m.innerHTML = `
             <button class="fm-item ${!curProj?'sel':''}" data-v="">Без проекта</button>
             ${known.map(p=>`<button class="fm-item ${p===curProj?'sel':''}" data-v="${p.replace(/"/g,'&quot;')}">${p.replace(/</g,'&lt;')}</button>`).join('')}
-            ${fixedP ? '' : '<div class="fm-sep"></div><div class="fm-addrow"><input type="text" placeholder="Новый проект…" class="fmNewProj"/><button class="btn" style="padding:5px 9px">+</button></div>'}`;
+            ${dirSlug==='afisha' ? '' : '<div class="fm-sep"></div><div class="fm-addrow"><input type="text" placeholder="Новый проект…" class="fmNewProj"/><button class="btn" style="padding:5px 9px">+</button></div>'}`;
           m.querySelectorAll('.fm-item').forEach(opt=>{
             opt.addEventListener('click', ()=>{ col.doc(id).update({ project: opt.dataset.v||null }).catch(()=>{}); close(); });
           });
@@ -2655,12 +2671,15 @@ function renderTasks(panel, dirSlug){
     });
   }
 
-  const unsub = q.onSnapshot(snap=>{
-    allDocs = snap.docs.map(d=>({ id:d.id, data:d.data() }));
-    const projects = FIXED_PROJECTS[dirSlug] ? FIXED_PROJECTS[dirSlug].slice() : [...new Set(allDocs.map(d=>d.data.project).filter(Boolean))].sort();
+  function rebuildProjectSelect(){
+    const projects = projectNamesFor(dirSlug, [...dirProjectNames, ...allDocs.map(d=>d.data.project)]);
     const curVal = projectSelect.value;
     projectSelect.innerHTML = '<option value="">Проекты</option>' + projects.map(p=>`<option value="${p.replace(/"/g,'&quot;')}">${p}</option>`).join('');
     projectSelect.value = projects.includes(curVal) ? curVal : '';
+  }
+  const unsub = q.onSnapshot(snap=>{
+    allDocs = snap.docs.map(d=>({ id:d.id, data:d.data() }));
+    rebuildProjectSelect();
     applyFilterAndRender();
     refreshOpenModal();
   }, err=>{ listEl.innerHTML = `<div class="empty">Нет доступа на чтение (${err.code}).</div>`; });
@@ -2680,6 +2699,7 @@ function renderTasks(panel, dirSlug){
   dirProjectNames = [];
   const unsubProj = projectsCol.where('direction','==',dirSlug).orderBy('name').limit(200).onSnapshot(snap=>{
     dirProjectNames = snap.docs.map(d=>d.data().name).filter(Boolean);
+    try{ rebuildProjectSelect(); }catch(e){}
   }, ()=>{});
   unsubs['projects']=unsubProj;
 
@@ -4402,7 +4422,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611190710';
+const APP_VERSION = '202611281215';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
