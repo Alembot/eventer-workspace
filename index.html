@@ -2289,7 +2289,7 @@ function render(){
   const panel = document.getElementById('panel');
   refreshProcBadge();
   if(state.tab==='home' && DIR_HOME_SLUGS.includes(dir.slug)) renderDirHome(panel, dir.slug);
-  else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinance(panel, dir.slug);
+  else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinanceHub(panel, dir.slug);
   else if(state.tab==='marketing' && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug);
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgets(panel);
   else if(state.tab==='messages' && dir.slug==='academy') renderAcademyMessageArchive(panel);
@@ -3732,6 +3732,205 @@ async function loadFinance(panel, refresh){
   }
 }
 
+// ---------- Финансы направления (решение academy_dec_finance_structure_20261128) ----------
+// Одинаковая вкладка для каждого направления: Сводка · Финансовая модель · Бюджет · Платёжный календарь.
+// Данные: collection 'fin_items' (kind: budget | payment | balance) и 'fin_meta' (doc = direction).
+// Финансирование (переговоры с банками и инвесторами) сюда не входит — только в Финансовом отделе группы.
+let finSub = 'summary';
+const FIN_SUBS = [['summary','Сводка'],['model','Финансовая модель'],['budget','Бюджет'],['calendar','Платёжный календарь']];
+const FIN_GROUPS = ['Доходы','Запуск (разовые)','Операционные'];
+const FIN_LISTS = {
+  budget: { add:'Добавить статью бюджета', fields:[
+    ['group','Группа','select',FIN_GROUPS],['article','Статья','text'],['month','Месяц','month'],
+    ['plan','План, ₸','money'],['fact','Факт, ₸','money'],['note','Комментарий','text']] },
+  payment: { add:'Добавить платёж или поступление', fields:[
+    ['type','Тип','select',['Платёж','Поступление']],['date','Дата','date'],['counterparty','Кому / от кого','text'],
+    ['article','Статья бюджета','text'],['amount','Сумма, ₸','money'],['status','Статус','select',['План','Оплачено']],['note','Комментарий','text']] },
+  balance: { add:'Внести остаток на счетах', fields:[
+    ['date','Дата','date'],['amount','Остаток на всех счетах, ₸','money'],['note','Комментарий (банк, счёт)','text']] },
+};
+function finEsc(v){ return String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function finNum(v){ const n = Number(v); return isNaN(n) ? 0 : n; }
+function finDay(s){ return s ? new Date(s+'T00:00:00').getTime() : null; }
+function finWeekStart(t){ const d = new Date(t); d.setHours(0,0,0,0); const wd = (d.getDay()+6)%7; d.setDate(d.getDate()-wd); return d.getTime(); }
+
+function renderFinanceHub(panel, dirSlug){
+  panel.innerHTML = `<div class="empty">Загружаю финансы…</div>`;
+  let meta = null, items = [];
+  const draw = ()=> drawFinanceHub(panel, dirSlug, meta||{}, items);
+  unsubs['fin_meta'] = db.collection('fin_meta').where('direction','==',dirSlug).onSnapshot(snap=>{
+    meta = snap.docs[0] ? snap.docs[0].data() : {}; draw();
+  }, ()=>{ meta = {}; draw(); });
+  unsubs['fin_items'] = db.collection('fin_items').where('direction','==',dirSlug).onSnapshot(snap=>{
+    items = snap.docs.map(d=>({ id:d.id, data:d.data() })); if(meta) draw();
+  }, ()=>{ items = []; if(meta) draw(); });
+}
+
+function finCompute(items){
+  const of = k=> items.filter(d=>d.data.kind===k).map(d=>d.data);
+  const budget = of('budget'), pays = of('payment'), bals = of('balance').filter(b=>b.date).sort((a,b)=> a.date<b.date?1:-1);
+  const sum = (arr,f)=> arr.reduce((s,x)=>s+finNum(f(x)),0);
+  const g = name=> budget.filter(b=>b.group===name);
+  const now = Date.now(), wk0 = finWeekStart(now);
+  const balance = bals[0] ? finNum(bals[0].amount) : null;
+  const balanceDate = bals[0] ? bals[0].date : null;
+  // 12 недель вперёд: плановые платежи и поступления
+  const weeks = [];
+  let run = balance;
+  for(let i=0;i<12;i++){
+    const a = wk0 + i*7*864e5, b = a + 7*864e5;
+    const inW = pays.filter(p=> p.status!=='Оплачено' && finDay(p.date)!=null && finDay(p.date)>=a && finDay(p.date)<b);
+    const inflow = sum(inW.filter(p=>p.type==='Поступление'), p=>p.amount);
+    const outflow = sum(inW.filter(p=>p.type!=='Поступление'), p=>p.amount);
+    const start = run; run = run==null ? null : run + inflow - outflow;
+    weeks.push({ a, inflow, outflow, start, end: run });
+  }
+  // просроченные неоплаченные платежи — в первую неделю
+  const overdue = pays.filter(p=> p.status!=='Оплачено' && finDay(p.date)!=null && finDay(p.date)<wk0);
+  const gap = weeks.find(w=> w.end!=null && w.end<0);
+  const outNext8 = weeks.slice(0,8).reduce((s,w)=>s+w.outflow,0);
+  const runway = balance==null ? null : (gap ? Math.round((gap.a-wk0)/(7*864e5)) : (outNext8 ? Math.floor(balance/(outNext8/8)) : null));
+  return {
+    budget, pays, bals, balance, balanceDate, weeks, overdue, gap, runway,
+    launchPlan: sum(g('Запуск (разовые)'),x=>x.plan), launchFact: sum(g('Запуск (разовые)'),x=>x.fact),
+    opsPlan: sum(g('Операционные'),x=>x.plan), opsFact: sum(g('Операционные'),x=>x.fact),
+    revPlan: sum(g('Доходы'),x=>x.plan), revFact: sum(g('Доходы'),x=>x.fact) + 0,
+  };
+}
+
+function drawFinanceHub(panel, dirSlug, meta, items){
+  const c = finCompute(items);
+  const nav = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${FIN_SUBS.map(([k,l])=>`<button data-fsub="${k}" class="${finSub===k?'active':''}">${l}</button>`).join('')}</div>`;
+  const kpi = (label, value, sub, cls)=> `<div class="kpi"><div class="label">${label}</div><div class="value num" ${cls?`style="color:var(--${cls})"`:''}>${value}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`;
+  const pf = (f,p)=> `факт ${fmtMoney(f)} из ${fmtMoney(p)}${p?` · ${Math.round(f/p*100)}%`:''}`;
+  let body = '';
+  if(finSub==='summary'){
+    const srcCls = meta.sourceStatus==='Подтверждён' ? 'good' : 'warn';
+    body = `
+      <div class="grid" style="margin-bottom:14px">
+        ${kpi('Деньги на счетах', c.balance==null?'—':fmtMoney(c.balance), c.balanceDate?`на ${new Date(c.balanceDate).toLocaleDateString('ru-RU')}`:'остаток ещё не внесён')}
+        ${kpi('На сколько недель хватит', c.runway==null?'—':c.runway+' нед.', c.gap?`кассовый разрыв с ${new Date(c.gap.a).toLocaleDateString('ru-RU')}`:'по платёжному календарю', c.gap?'bad':'')}
+        ${kpi('Запуск', fmtMoney(c.launchFact), `потрачено из ${fmtMoney(c.launchPlan)}`)}
+        ${kpi('Операционные расходы', fmtMoney(c.opsFact), `план ${fmtMoney(c.opsPlan)}`)}
+        ${kpi('Выручка', fmtMoney(c.revFact), `план ${fmtMoney(c.revPlan)}`)}
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div><div style="font-size:12px;color:var(--fg-muted)">Потребность в деньгах до запуска</div>
+            <div style="font-size:20px;font-weight:600" class="num">${meta.need!=null&&meta.need!==''?fmtMoney(Number(meta.need)):'—'}</div></div>
+          <div style="display:flex;gap:8px;align-items:center"><span class="pill ${srcCls}">Источник: ${finEsc(meta.sourceStatus||'ищем')}</span>
+            <button class="btn ghost" id="finMetaEdit" style="padding:5px 12px;font-size:12px">✎ Изменить</button></div>
+        </div>
+      </div>
+      ${c.overdue.length?`<div class="banner bad" style="margin-top:12px">Просроченных неоплаченных платежей: ${c.overdue.length} на ${fmtMoney(c.overdue.reduce((s,p)=>s+finNum(p.amount),0))}. См. «Платёжный календарь».</div>`:''}
+      <div class="banner" style="margin-top:12px">Сводка собирается сама из бюджета и платёжного календаря. Остаток на счетах раз в неделю вносит финансовый директор группы. Переговоры о финансировании ведутся в Финансовом отделе группы.</div>`;
+  } else if(finSub==='model'){
+    body = `<div id="finModelBox"></div>`;
+  } else if(finSub==='budget'){
+    const months = [...new Set(c.budget.map(b=>b.month).filter(Boolean))].sort();
+    const rowsFor = grp=> items.filter(d=>d.data.kind==='budget' && d.data.group===grp).sort((a,b)=> (a.data.month||'')<(b.data.month||'')?-1:1);
+    body = `
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+        <div class="banner" style="flex:1;margin:0">Один бюджет по месяцам. «Запуск (разовые)» — расходы, которые платим один раз; после старта группа закрывается и остаётся в истории.</div>
+        <button class="btn" data-fadd="budget" style="flex:none">${FIN_LISTS.budget.add}</button>
+      </div>
+      ${FIN_GROUPS.map(grp=>{ const rows = rowsFor(grp); const p = rows.reduce((s,r)=>s+finNum(r.data.plan),0), f = rows.reduce((s,r)=>s+finNum(r.data.fact),0);
+        return `<div class="card" style="margin-bottom:12px">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="font-size:14px;margin:0">${grp}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${pf(f,p)}</span></div>
+          <div class="list">${rows.length? rows.map(({id,data:r})=>`
+            <div class="item fin-row" data-id="${id}" style="cursor:pointer;justify-content:space-between;gap:10px">
+              <div class="txt"><b>${finEsc(r.article)||'Без названия'}</b> <span style="color:var(--fg-muted);font-size:12px">${finEsc(r.month||'')}${r.note?' · '+finEsc(r.note):''}</span></div>
+              <span class="num" style="font-size:12.5px;white-space:nowrap">${fmtMoney(finNum(r.fact))} / ${fmtMoney(finNum(r.plan))} ${mktDevSpan(r.fact, r.plan)}</span>
+            </div>`).join('') : '<div class="empty">Статей пока нет.</div>'}</div></div>`; }).join('')}
+      ${months.length?`<div style="font-size:12px;color:var(--fg-muted)">Месяцы в бюджете: ${months.map(finEsc).join(', ')}</div>`:''}`;
+  } else if(finSub==='calendar'){
+    const fmtW = t=> new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+    const list = items.filter(d=>d.data.kind==='payment').sort((a,b)=> (a.data.date||'')<(b.data.date||'')?-1:1);
+    const bals = items.filter(d=>d.data.kind==='balance').sort((a,b)=> (a.data.date||'')<(b.data.date||'')?1:-1);
+    body = `
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="btn ghost" data-fadd="balance">${FIN_LISTS.balance.add}</button>
+        <button class="btn" data-fadd="payment">${FIN_LISTS.payment.add}</button>
+      </div>
+      ${c.balance==null?'<div class="banner warn">Остаток на счетах не внесён — прогноз по неделям считается без начального остатка.</div>':''}
+      ${c.gap?`<div class="banner bad">Кассовый разрыв: неделя с ${fmtW(c.gap.a)}, остаток уходит в ${fmtMoney(c.gap.end)}.</div>`:''}
+      <div class="card" style="margin-bottom:12px;overflow-x:auto">
+        <h3 style="font-size:14px;margin:0 0 8px">Ближайшие 12 недель</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+          <tr style="color:var(--fg-muted);text-align:right"><th style="text-align:left;font-weight:500">Неделя</th><th style="font-weight:500">Поступления</th><th style="font-weight:500">Платежи</th><th style="font-weight:500">Остаток на конец</th></tr>
+          ${c.weeks.map(w=>`<tr style="border-top:1px solid var(--border);text-align:right">
+            <td style="text-align:left;padding:5px 0">${fmtW(w.a)}</td><td class="num">${w.inflow?fmtMoney(w.inflow):'—'}</td><td class="num">${w.outflow?fmtMoney(w.outflow):'—'}</td>
+            <td class="num" style="${w.end!=null&&w.end<0?'color:var(--bad);font-weight:600':''}">${w.end==null?'—':fmtMoney(w.end)}</td></tr>`).join('')}
+        </table>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h3 style="font-size:14px;margin:0 0 6px">Платежи и поступления</h3>
+        <div class="list">${list.length? list.map(({id,data:p})=>{ const od = p.status!=='Оплачено' && finDay(p.date)!=null && finDay(p.date)<finWeekStart(Date.now());
+          return `<div class="item fin-row" data-id="${id}" style="cursor:pointer;justify-content:space-between;gap:10px">
+            <div class="txt"><b>${finEsc(p.counterparty)||'—'}</b> <span style="color:var(--fg-muted);font-size:12px">${p.date?new Date(p.date).toLocaleDateString('ru-RU'):'без даты'}${p.article?' · '+finEsc(p.article):''}</span></div>
+            <span style="display:flex;gap:6px;align-items:center;white-space:nowrap"><span class="num" style="${p.type==='Поступление'?'color:var(--good)':''}">${p.type==='Поступление'?'+':'−'}${fmtMoney(finNum(p.amount))}</span>
+              <span class="pill ${p.status==='Оплачено'?'good':od?'bad':''}">${od?'Просрочен':finEsc(p.status||'План')}</span></span></div>`; }).join('') : '<div class="empty">Платежей пока нет. Заявки на оплату из «Процессов» и оплаты студентов из CRM появятся здесь после подключения.</div>'}</div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:14px;margin:0 0 6px">Остатки на счетах</h3>
+        <div class="list">${bals.length? bals.map(({id,data:b})=>`<div class="item fin-row" data-id="${id}" style="cursor:pointer;justify-content:space-between"><div class="txt">${b.date?new Date(b.date).toLocaleDateString('ru-RU'):'—'} <span style="color:var(--fg-muted);font-size:12px">${finEsc(b.note||'')}</span></div><span class="num">${fmtMoney(finNum(b.amount))}</span></div>`).join('') : '<div class="empty">Остатки пока не вносились.</div>'}</div>
+      </div>`;
+  }
+  panel.innerHTML = nav + body;
+  panel.querySelectorAll('[data-fsub]').forEach(b=> b.addEventListener('click', ()=>{ finSub = b.dataset.fsub; drawFinanceHub(panel, dirSlug, meta, items); }));
+  if(finSub==='model') renderFinance(panel.querySelector('#finModelBox'), dirSlug);
+  panel.querySelectorAll('[data-fadd]').forEach(b=> b.addEventListener('click', ()=> openFinItemModal(dirSlug, b.dataset.fadd, null, b.dataset.fadd==='payment'?{type:'Платёж',status:'План'}:{})));
+  panel.querySelectorAll('.fin-row').forEach(el=> el.addEventListener('click', ()=>{ const it = items.find(d=>d.id===el.dataset.id); if(it) openFinItemModal(dirSlug, it.data.kind, it.id, it.data); }));
+  const me = panel.querySelector('#finMetaEdit');
+  if(me) me.addEventListener('click', ()=> openFinMetaModal(dirSlug, meta));
+}
+
+function openFinItemModal(dirSlug, kind, id, cur){
+  closeGenericModal(); closeTaskModal();
+  const cfg = FIN_LISTS[kind];
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop'; backdrop.id = 'genericModalBackdrop';
+  backdrop.innerHTML = `<div class="modal-card" style="max-width:520px">
+    <div class="modal-head"><div style="flex:1;font-weight:600;font-size:15px">${id?'Изменить':cfg.add}</div><button class="modal-close" id="fiClose">×</button></div>
+    ${cfg.fields.map(([k,l,t,opts])=>`<div class="modal-field"><div class="modal-label">${l}</div>${
+      t==='select' ? `<select id="fi_${k}" class="mkt-select">${opts.map(o=>`<option ${cur[k]===o?'selected':''}>${finEsc(o)}</option>`).join('')}</select>` :
+      `<input id="fi_${k}" type="${t==='date'?'date':t==='month'?'month':t==='money'?'number':'text'}" ${t==='money'?'step="any"':''} value="${finEsc(cur[k])}"/>`}</div>`).join('')}
+    <div class="modal-footer">${id?'<button class="modal-delete" id="fiDel">Удалить</button>':'<span></span>'}<button class="btn" id="fiSave">Сохранить</button></div>
+  </div>`;
+  document.body.appendChild(backdrop);
+  backdrop.addEventListener('click', e=>{ if(e.target===backdrop) closeGenericModal(); });
+  backdrop.querySelector('#fiClose').addEventListener('click', closeGenericModal);
+  backdrop.querySelector('#fiSave').addEventListener('click', ()=>{
+    const data = { ...cur, direction:dirSlug, kind, ts: cur.ts || Date.now(), updatedAt: Date.now() };
+    cfg.fields.forEach(([k,,t])=>{ const raw = backdrop.querySelector('#fi_'+k).value; data[k] = t==='money' ? (raw===''?null:Number(raw)) : raw.trim(); });
+    const col = db.collection('fin_items');
+    (id ? col.doc(id).set(data) : col.add(data)).catch(e=> alert('Не удалось сохранить: '+(e&&e.message||e)));
+    closeGenericModal();
+  });
+  const del = backdrop.querySelector('#fiDel');
+  if(del) del.addEventListener('click', ()=>{ if(confirm('Удалить запись?')){ db.collection('fin_items').doc(id).delete().catch(()=>{}); closeGenericModal(); } });
+}
+
+function openFinMetaModal(dirSlug, cur){
+  closeGenericModal(); closeTaskModal();
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop'; backdrop.id = 'genericModalBackdrop';
+  backdrop.innerHTML = `<div class="modal-card" style="max-width:460px">
+    <div class="modal-head"><div style="flex:1;font-weight:600;font-size:15px">Потребность до запуска</div><button class="modal-close" id="fmClose">×</button></div>
+    <div class="modal-field"><div class="modal-label">Сумма, ₸</div><input id="fm_need" type="number" step="any" value="${finEsc(cur.need)}"/></div>
+    <div class="modal-field"><div class="modal-label">Источник</div><select id="fm_src" class="mkt-select">${['ищем','Подтверждён'].map(o=>`<option ${ (cur.sourceStatus||'ищем')===o?'selected':''}>${o}</option>`).join('')}</select></div>
+    <div class="modal-footer"><span></span><button class="btn" id="fmSave">Сохранить</button></div>
+  </div>`;
+  document.body.appendChild(backdrop);
+  backdrop.addEventListener('click', e=>{ if(e.target===backdrop) closeGenericModal(); });
+  backdrop.querySelector('#fmClose').addEventListener('click', closeGenericModal);
+  backdrop.querySelector('#fmSave').addEventListener('click', ()=>{
+    const raw = backdrop.querySelector('#fm_need').value;
+    db.collection('fin_meta').doc(dirSlug).set({ ...cur, direction:dirSlug, need: raw===''?null:Number(raw), sourceStatus: backdrop.querySelector('#fm_src').value, updatedAt: Date.now() }).catch(e=> alert('Не удалось сохранить: '+(e&&e.message||e)));
+    closeGenericModal();
+  });
+}
+
 // ---------- Маркетинг и продажи (per-direction KPI/воронка, честно редактируемые поля) ----------
 const MARKETING_METRICS = [
   ['contacts','Контакты','int'],
@@ -4775,7 +4974,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281745';
+const APP_VERSION = '202611281700';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
