@@ -3802,6 +3802,7 @@ const HR_KIND = { human:['Человек','good'], digital:['Цифровой','
 function renderHR(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   if(!db){ panel.innerHTML = '<div class="card"><div class="empty">База данных недоступна.</div></div>'; return; }
+  panel.innerHTML = '<div class="card"><div class="empty">Загрузка…</div></div>';
   let depts=[], roles=[], experts=[];
   const open = new Set();
   function draw(){
@@ -3896,7 +3897,6 @@ function renderHR(panel, slug){
   unsubs['hr-depts']=mk('hr_depts', a=>depts=a);
   unsubs['hr-roles']=mk('hr_roles', a=>roles=a);
   unsubs['hr-experts']=mk('hr_experts', a=>experts=a);
-  panel.innerHTML = '<div class="card"><div class="empty">Загрузка…</div></div>';
 }
 
 function renderApps(panel, dirSlug){
@@ -4541,7 +4541,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281530';
+const APP_VERSION = '202611281600';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
