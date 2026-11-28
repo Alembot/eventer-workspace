@@ -3805,38 +3805,58 @@ function renderHR(panel, slug){
   panel.innerHTML = '<div class="card"><div class="empty">Загрузка…</div></div>';
   let depts=[], roles=[], experts=[];
   const open = new Set();
+  let sel = null;
   function draw(){
     const rs = roles.map(d=>({id:d.id, ...d.data}));
     const byId = Object.fromEntries(rs.map(r=>[r.id,r]));
     const places = rs.reduce((a,r)=>a+(+r.qty||0),0), filled = rs.reduce((a,r)=>a+(+r.filled||0),0);
     const cnt = k=> rs.filter(r=>r.kind===k).reduce((a,r)=>a+(+r.qty||0),0);
-    const ds = depts.map(d=>({id:d.id, ...d.data})).sort((a,b)=>(a.order||0)-(b.order||0));
+    const allDs = depts.map(d=>({id:d.id, ...d.data})).sort((a,b)=>(a.order||0)-(b.order||0));
+    const leadD = allDs.find(d=>d.order===0) || allDs[0];
+    const ds = allDs.filter(d=>d!==leadD);
+    const ceo = leadD ? rs.filter(r=>r.dept===leadD.id).sort((a,b)=>(a.order||0)-(b.order||0))[0] : null;
+    if(sel && !ds.find(d=>d.id===sel)) sel = null;
     const kpi = (n,l)=>`<div class="card" style="padding:12px 16px;flex:1;min-width:110px"><div style="font-size:24px;font-weight:600">${n}</div><div style="font-size:12px;color:var(--fg-muted)">${l}</div></div>`;
+    const kindPill = r=>{ const k = HR_KIND[r.kind]||HR_KIND.undecided; return `<span class="pill ${k[1]}">${k[0]}</span>`; };
     const roleRow = r=>{
-      const k = HR_KIND[r.kind]||HR_KIND.undecided;
       const rep = r.reportsTo && byId[r.reportsTo] ? 'подчиняется: '+esc(byId[r.reportsTo].name) : '';
       const who = r.holder ? esc(r.holder) : ((+r.filled||0)>=(+r.qty||0) ? '' : 'вакансия');
       return `<div class="hr-role" data-id="${r.id}" style="display:flex;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--border);cursor:pointer">
         <div style="flex:1;min-width:0"><div style="font-weight:500">${esc(r.name)}${(+r.qty>1)?' <span style="color:var(--fg-muted)">× '+r.qty+'</span>':''}</div>
           <div style="font-size:12px;color:var(--fg-muted)">${[who,rep].filter(Boolean).join(' · ')}</div></div>
-        <span class="pill ${k[1]}">${k[0]}</span>
+        ${kindPill(r)}
         <span style="font-size:12.5px;color:var(--fg-muted);white-space:nowrap">план ${r.qty||0} · факт ${r.filled||0}</span></div>`;
     };
+    const deptCard = d=>{
+      const list = rs.filter(r=>r.dept===d.id).sort((a,b)=>(a.order||0)-(b.order||0));
+      const q = list.reduce((a,r)=>a+(+r.qty||0),0), f = list.reduce((a,r)=>a+(+r.filled||0),0);
+      const head = list.find(r=>r.reportsTo && ceo && r.reportsTo===ceo.id) || list[0];
+      const on = sel===d.id;
+      return `<div class="hr-dept card" data-d="${d.id}" style="flex:1;min-width:170px;cursor:pointer;padding:14px 16px;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-weight:600">${esc(d.name)}</div><span style="color:var(--fg-muted)">${on?'▲':'▼'}</span></div>
+        <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">${list.length} должн. · ${q} мест · занято ${f}</div>
+        <div style="font-size:12.5px;margin-top:6px">${head?esc(head.name)+(head.holder?' — '+esc(head.holder):''):'<span style="color:var(--fg-muted)">пока пусто</span>'}</div></div>`;
+    };
+    const selD = ds.find(d=>d.id===sel);
+    const selList = selD ? rs.filter(r=>r.dept===selD.id).sort((a,b)=>(a.order||0)-(b.order||0)) : [];
     panel.innerHTML = `
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         ${kpi(places,'мест по плану')}${kpi(cnt('human'),'для людей')}${kpi(cnt('digital'),'цифровых')}${kpi(cnt('undecided'),'не решено')}${kpi(filled,'занято')}
       </div>
-      ${ds.map(d=>{ const list = rs.filter(r=>r.dept===d.id).sort((a,b)=>(a.order||0)-(b.order||0)); const q = list.reduce((a,r)=>a+(+r.qty||0),0); const isOpen = open.has(d.id) || !open.size;
-        return `<div class="card" style="margin-bottom:12px"><div class="hr-dept" data-d="${d.id}" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer"><h3 style="margin:0">${esc(d.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${list.length} должн. · ${q} мест</span></div>${isOpen?list.map(roleRow).join(''):''}${isAdmin()?`<div style="display:flex;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><button class="btn ghost hr-add" data-d="${d.id}" style="padding:5px 10px;font-size:12.5px">+ Должность</button><button class="btn ghost hr-rn" data-d="${d.id}" style="padding:5px 10px;font-size:12.5px">Переименовать отдел</button></div>`:''}</div>`; }).join('')}
+      ${ceo?`<div style="display:flex;justify-content:center;margin-bottom:6px"><div class="hr-role card" data-id="${ceo.id}" style="cursor:pointer;text-align:center;min-width:240px;padding:14px 22px"><div style="font-weight:600;font-size:15px">${esc(ceo.name)}</div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">${esc(ceo.holder||'вакансия')}</div><div style="margin-top:6px">${kindPill(ceo)}</div></div></div><div style="width:1px;height:16px;background:var(--border);margin:0 auto"></div>`:''}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${ds.map(deptCard).join('')}</div>
+      ${selD?`<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><h3 style="margin:0">${esc(selD.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${selList.length} должн.</span></div>
+        ${selList.map(roleRow).join('')||'<div class="empty">В отделе пока нет должностей</div>'}
+        ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><button class="btn ghost hr-add" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">+ Должность</button><button class="btn ghost hr-rn" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">Переименовать отдел</button></div>`:''}</div>`:`<div class="empty" style="margin-bottom:12px">Нажми на отдел, чтобы раскрыть должности</div>`}
       ${isAdmin()?`<div style="margin-bottom:12px"><button class="btn ghost" id="hrAddDept" style="padding:6px 12px;font-size:13px">+ Отдел</button></div>`:''}
       <div class="card"><h3 style="margin:0 0 8px">Эксперты Академии <span style="font-size:12.5px;color:var(--fg-muted);font-weight:400">· ${experts.length}</span></h3>
         <div style="display:flex;flex-wrap:wrap;gap:6px">${experts.map(e=>({id:e.id,...e.data})).sort((a,b)=>(a.order||0)-(b.order||0)).map(e=>`<span class="pill">${esc(e.name)}${isAdmin()?` <button class="hr-exdel" data-id="${e.id}" title="Убрать" style="border:none;background:none;color:var(--fg-muted);padding:0 0 0 4px;cursor:pointer">×</button>`:''}</span>`).join('')||'<span class="empty">Пока никого</span>'}</div>
         ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="hrExName" placeholder="Имя эксперта" style="flex:1"/><button class="btn" id="hrExAdd">Добавить</button></div>`:''}</div>`;
-    panel.querySelectorAll('.hr-dept').forEach(el=>el.addEventListener('click',()=>{ const id=el.dataset.d; if(!open.size) ds.forEach(x=>open.add(x.id)); open.has(id)?open.delete(id):open.add(id); if(!open.size) open.add('_none'); draw(); }));
-    panel.querySelectorAll('.hr-role').forEach(el=>el.addEventListener('click',()=>openRole(byId[el.dataset.id], byId, ds)));
-    panel.querySelectorAll('.hr-add').forEach(el=>el.addEventListener('click',()=>editRole({dept:el.dataset.d,kind:'human',qty:1,filled:0}, byId, ds)));
-    panel.querySelectorAll('.hr-rn').forEach(el=>el.addEventListener('click',async ()=>{ const d=ds.find(x=>x.id===el.dataset.d); const n=prompt('Название отдела', d.name); if(n&&n.trim()&&n.trim()!==d.name) await db.collection('hr_depts').doc(d.id).update({name:n.trim()}).catch(()=>alert('Не сохранилось')); }));
-    const ad = panel.querySelector('#hrAddDept'); if(ad) ad.addEventListener('click',async ()=>{ const n=prompt('Название нового отдела'); if(n&&n.trim()) await db.collection('hr_depts').add({direction:slug, ts:Date.now(), name:n.trim(), order:ds.length}).catch(()=>alert('Не сохранилось')); });
+    panel.querySelectorAll('.hr-dept').forEach(el=>el.addEventListener('click',()=>{ sel = (sel===el.dataset.d) ? null : el.dataset.d; draw(); }));
+    panel.querySelectorAll('.hr-role').forEach(el=>el.addEventListener('click',()=>openRole(byId[el.dataset.id], byId, allDs)));
+    panel.querySelectorAll('.hr-add').forEach(el=>el.addEventListener('click',()=>editRole({dept:el.dataset.d,kind:'human',qty:1,filled:0}, byId, allDs)));
+    panel.querySelectorAll('.hr-rn').forEach(el=>el.addEventListener('click',async ()=>{ const d=allDs.find(x=>x.id===el.dataset.d); const n=prompt('Название отдела', d.name); if(n&&n.trim()&&n.trim()!==d.name) await db.collection('hr_depts').doc(d.id).update({name:n.trim()}).catch(()=>alert('Не сохранилось')); }));
+    const ad = panel.querySelector('#hrAddDept'); if(ad) ad.addEventListener('click',async ()=>{ const n=prompt('Название нового отдела'); if(n&&n.trim()) await db.collection('hr_depts').add({direction:slug, ts:Date.now(), name:n.trim(), order:allDs.length}).catch(()=>alert('Не сохранилось')); });
     const ea = panel.querySelector('#hrExAdd'); if(ea) ea.addEventListener('click',async ()=>{ const inp=panel.querySelector('#hrExName'); const n=inp.value.trim(); if(!n) return; await db.collection('hr_experts').add({direction:slug, ts:Date.now(), name:n, order:experts.length+1}).catch(()=>alert('Не сохранилось')); });
     panel.querySelectorAll('.hr-exdel').forEach(el=>el.addEventListener('click',async e=>{ e.stopPropagation(); await db.collection('hr_experts').doc(el.dataset.id).delete().catch(()=>alert('Не удалилось')); }));
   }
@@ -4541,7 +4561,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281600';
+const APP_VERSION = '202611281630';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
