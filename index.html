@@ -2236,6 +2236,8 @@ function render(){
 
 // ---------- Tasks (db-backed: filters w/ counts, project & priority buttons,
 // inline due-date edit, checklists, full-form modal on opening a task) ----------
+const DEPT_DIRS = ['afisha','academy'];
+const isDept = slug => DEPT_DIRS.includes(slug);
 const PROJECT_ORDER = { afisha:['Афиша Фронт','Афиша Бэк','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
 function projectNamesFor(slug, names){ const o=PROJECT_ORDER[slug]||[]; const u=[...new Set(names.filter(Boolean))]; return u.sort((a,b)=>{ const ia=o.indexOf(a), ib=o.indexOf(b); if(ia<0&&ib<0) return a.localeCompare(b,'ru'); if(ia<0) return 1; if(ib<0) return -1; return ia-ib; }); }
 const TASK_FILTERS = [['active','Активные'],['all','Все'],['overdue','Просроченные'],['postponed','Отложенные']];
@@ -2403,7 +2405,7 @@ function renderTasks(panel, dirSlug){
     <div class="card">
       <div class="task-toolbar">
         <div class="yeartabs" id="taskFilterTabs">${TASK_FILTERS.map(([k,l])=>`<button data-f="${k}" class="${k==='active'?'active':''}">${l} <span class="filter-count" data-c="${k}"></span></button>`).join('')}</div>
-        <select id="projectSelect"><option value="">Проекты</option></select>
+        <select id="projectSelect"><option value="">${isDept(dirSlug)?'Отделы':'Проекты'}</option></select>
         ${dirSlug==='academy' ? '' : '<button class="btn" id="addTask" style="margin-left:auto">Добавить</button>'}
       </div>
       <div class="list" id="taskList"><div class="empty">Загрузка…</div></div>
@@ -2504,7 +2506,7 @@ function renderTasks(panel, dirSlug){
           </div>
           <div class="task-title ${v.status==='done'?'done':''}">${(v.text||'').replace(/</g,'&lt;')}</div>
           <div class="task-meta">
-            <button class="task-proj">${v.project ? v.project.replace(/</g,'&lt;') : 'Без проекта'}</button>
+            <button class="task-proj">${v.project ? v.project.replace(/</g,'&lt;') : (isDept(dirSlug)?'Без отдела':'Без проекта')}</button>
             <button class="task-pp" title="${v.status==='postponed'?'Вернуть в активные':'Отложить'}">${v.status==='postponed'?'▶':'⏸'}</button>
             <button class="task-due" data-due="${v.due||''}">${v.due?(v.hasDueTime?fmtDueTime(v.due):fmtDue(v.due)):'+ срок'}</button>
             <button class="task-del" title="Удалить">×</button>
@@ -2573,9 +2575,9 @@ function renderTasks(panel, dirSlug){
         const known = projectNamesFor(dirSlug, [...dirProjectNames, ...allDocs.map(d=>d.data.project)]);
         const { menu, close } = openFloatingMenu(btn, m=>{
           m.innerHTML = `
-            <button class="fm-item ${!curProj?'sel':''}" data-v="">Без проекта</button>
+            <button class="fm-item ${!curProj?'sel':''}" data-v="">${isDept(dirSlug)?'Без отдела':'Без проекта'}</button>
             ${known.map(p=>`<button class="fm-item ${p===curProj?'sel':''}" data-v="${p.replace(/"/g,'&quot;')}">${p.replace(/</g,'&lt;')}</button>`).join('')}
-            ${dirSlug==='afisha' ? '' : '<div class="fm-sep"></div><div class="fm-addrow"><input type="text" placeholder="Новый проект…" class="fmNewProj"/><button class="btn" style="padding:5px 9px">+</button></div>'}`;
+            ${dirSlug==='afisha' ? '' : `<div class="fm-sep"></div><div class="fm-addrow"><input type="text" placeholder="${isDept(dirSlug)?'Новый отдел…':'Новый проект…'}" class="fmNewProj"/><button class="btn" style="padding:5px 9px">+</button></div>`}`;
           m.querySelectorAll('.fm-item').forEach(opt=>{
             opt.addEventListener('click', ()=>{ col.doc(id).update({ project: opt.dataset.v||null }).catch(()=>{}); close(); });
           });
@@ -2674,7 +2676,7 @@ function renderTasks(panel, dirSlug){
   function rebuildProjectSelect(){
     const projects = projectNamesFor(dirSlug, [...dirProjectNames, ...allDocs.map(d=>d.data.project)]);
     const curVal = projectSelect.value;
-    projectSelect.innerHTML = '<option value="">Проекты</option>' + projects.map(p=>`<option value="${p.replace(/"/g,'&quot;')}">${p}</option>`).join('');
+    projectSelect.innerHTML = `<option value="">${isDept(dirSlug)?'Отделы':'Проекты'}</option>` + projects.map(p=>`<option value="${p.replace(/"/g,'&quot;')}">${p}</option>`).join('');
     projectSelect.value = projects.includes(curVal) ? curVal : '';
   }
   const unsub = q.onSnapshot(snap=>{
@@ -2708,7 +2710,7 @@ function renderTasks(panel, dirSlug){
     openFloatingMenu(addBtnTop, m=>{
       m.innerHTML = `
         <button class="fm-item" data-v="task">Задача</button>
-        <button class="fm-item" data-v="project">Проект</button>`;
+        <button class="fm-item" data-v="project">${isDept(dirSlug)?'Отдел':'Проект'}</button>`;
       m.querySelector('[data-v="task"]').addEventListener('click', async ()=>{
         m.remove();
         try{
@@ -2736,8 +2738,8 @@ function openNewProjectPrompt(dirSlug, dirObj){
     <div class="modal-card" style="max-width:380px">
       <div class="modal-head">
         <div style="flex:1">
-          <div class="modal-label" style="margin-bottom:6px">Новый проект · ${dirObj?dirObj.name:''}</div>
-          <input type="text" id="npName" placeholder="Название проекта"/>
+          <div class="modal-label" style="margin-bottom:6px">${isDept(dirSlug)?'Новый отдел':'Новый проект'} · ${dirObj?dirObj.name:''}</div>
+          <input type="text" id="npName" placeholder="${isDept(dirSlug)?'Название отдела':'Название проекта'}"/>
         </div>
         <button class="modal-close" id="npClose">×</button>
       </div>
@@ -2757,7 +2759,7 @@ function openNewProjectPrompt(dirSlug, dirObj){
     try{
       await db.collection('projects').add({ name, direction: dirSlug, ts: Date.now() });
       close();
-    }catch(e){ alert('Не удалось создать проект: '+(e&&e.code||e)); }
+    }catch(e){ alert('Не удалось создать '+(isDept(dirSlug)?'отдел':'проект')+': '+(e&&e.code||e)); }
   }
   backdrop.querySelector('#npCreate').addEventListener('click', create);
   nameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') create(); });
@@ -2960,8 +2962,8 @@ function openTaskModal(col, id, getter){
       <div class="modal-body">
         ${collapsibleFieldHTML('mDesc', 'Описание', v.description, 'Описание задачи…')}
         <div class="modal-field">
-          <div class="modal-label">Проект</div>
-          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="Без проекта"/>
+          <div class="modal-label">${isDept(v.direction)?'Отдел':'Проект'}</div>
+          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}"/>
         </div>
         <div class="modal-row">
           <div class="modal-field" style="flex:1;min-width:100px">
@@ -4422,7 +4424,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281215';
+const APP_VERSION = '202611281300';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
