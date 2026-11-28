@@ -1073,8 +1073,7 @@ function tabsForDir(slug){
     ['learning','Обучение','https://eventer-academy-learning-map.k-rahimzhan.chatgpt.site'],
     ['finance','Финансы'],
     ['accounting','Бухгалтерия'],
-    ['hr','HR'],
-    ['team','Команда'],
+    ['team','HR'],
     ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
   ];
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
@@ -2231,7 +2230,6 @@ function render(){
   else if(state.tab==='messages' && dir.slug==='academy') renderAcademyMessageArchive(panel);
   else if(state.tab==='messages') renderMessages(panel, dir.slug);
   else if(state.tab==='team') renderHR(panel, dir.slug);
-  else if(state.tab==='hr' && dir.slug==='academy') renderEmbeddedApp(panel, ACADEMY_HR_URL, 'HR Академии');
   else if(state.tab==='accounting' && dir.slug==='academy') renderTasks(panel, 'accounting');
   else if(state.tab==='apps') renderApps(panel, dir.slug);
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
@@ -3594,9 +3592,8 @@ async function fetchYearFinance(year, refresh){
   return { expenses, revenue, opResult, netCash, programs, totalStudents, onlineStudents, offlineStudents, fetchedAt: Date.now() };
 }
 
-// HR и Бухгалтерия открываются внутри Академии, как «Финансы» (28.11.2026):
-// HR — встроенное приложение, Бухгалтерия — задачи службы бухгалтерии.
-const ACADEMY_HR_URL = 'https://eventer-hr-organization.k-rahimzhan.chatgpt.site/?scope=academy#direction/academy';
+// Бухгалтерия открывается внутри Академии, как «Финансы» (28.11.2026).
+// HR — собственная вкладка Workspace (бывшая «Команда»), без внешнего приложения на ChatGPT.
 function renderEmbeddedApp(panel, url, title){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   panel.innerHTML = `
@@ -4544,7 +4541,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281500';
+const APP_VERSION = '202611281530';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
