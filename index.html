@@ -3849,15 +3849,16 @@ function renderHR(panel, slug){
         ${selList.map(roleRow).join('')||'<div class="empty">В отделе пока нет должностей</div>'}
         ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><button class="btn ghost hr-add" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">+ Должность</button><button class="btn ghost hr-rn" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">Переименовать отдел</button></div>`:''}</div>`:`<div class="empty" style="margin-bottom:12px">Нажми на отдел, чтобы раскрыть должности</div>`}
       ${isAdmin()?`<div style="margin-bottom:12px"><button class="btn ghost" id="hrAddDept" style="padding:6px 12px;font-size:13px">+ Отдел</button></div>`:''}
-      <div class="card"><h3 style="margin:0 0 8px">Эксперты Академии <span style="font-size:12.5px;color:var(--fg-muted);font-weight:400">· ${experts.length}</span></h3>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">${experts.map(e=>({id:e.id,...e.data})).sort((a,b)=>(a.order||0)-(b.order||0)).map(e=>`<span class="pill">${esc(e.name)}${isAdmin()?` <button class="hr-exdel" data-id="${e.id}" title="Убрать" style="border:none;background:none;color:var(--fg-muted);padding:0 0 0 4px;cursor:pointer">×</button>`:''}</span>`).join('')||'<span class="empty">Пока никого</span>'}</div>
-        ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="hrExName" placeholder="Имя эксперта" style="flex:1"/><button class="btn" id="hrExAdd">Добавить</button></div>`:''}</div>`;
+      <div class="card"><h3 style="margin:0 0 8px">Эксперты Академии <span style="font-size:12.5px;color:var(--fg-muted);font-weight:400">· ${experts.filter(e=>e.data.status!=='negotiating').length} согласованы${experts.some(e=>e.data.status==='negotiating')?' · '+experts.filter(e=>e.data.status==='negotiating').length+' в согласовании':''}</span></h3>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${experts.map(e=>({id:e.id,...e.data})).sort((a,b)=>((a.status==='negotiating')-(b.status==='negotiating'))||((a.order||0)-(b.order||0))).map(e=>{ const neg = e.status==='negotiating'; return `<span class="pill ${neg?'good':''}" title="${neg?'В стадии согласования':'Согласован'}" ${neg?'style="background:rgba(60,160,90,.14)"':''}>${esc(e.name)}${neg?' · в согласовании':''}${isAdmin()&&neg?` <button class="hr-exok" data-id="${e.id}" title="Согласован" style="border:none;background:none;color:var(--good);padding:0 0 0 4px;cursor:pointer">✓</button>`:''}${isAdmin()?` <button class="hr-exdel" data-id="${e.id}" title="Убрать" style="border:none;background:none;color:var(--fg-muted);padding:0 0 0 4px;cursor:pointer">×</button>`:''}</span>`; }).join('')||'<span class="empty">Пока никого</span>'}</div>
+        ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="hrExName" placeholder="Имя эксперта" style="flex:1"/><label style="display:flex;align-items:center;gap:4px;font-size:12.5px;white-space:nowrap"><input type="checkbox" id="hrExNeg"/> в согласовании</label><button class="btn" id="hrExAdd">Добавить</button></div>`:''}</div>`;
     panel.querySelectorAll('.hr-dept').forEach(el=>el.addEventListener('click',()=>{ sel = (sel===el.dataset.d) ? null : el.dataset.d; draw(); }));
     panel.querySelectorAll('.hr-role').forEach(el=>el.addEventListener('click',()=>openRole(byId[el.dataset.id], byId, allDs)));
     panel.querySelectorAll('.hr-add').forEach(el=>el.addEventListener('click',()=>editRole({dept:el.dataset.d,kind:'human',qty:1,filled:0}, byId, allDs)));
     panel.querySelectorAll('.hr-rn').forEach(el=>el.addEventListener('click',async ()=>{ const d=allDs.find(x=>x.id===el.dataset.d); const n=prompt('Название отдела', d.name); if(n&&n.trim()&&n.trim()!==d.name) await db.collection('hr_depts').doc(d.id).update({name:n.trim()}).catch(()=>alert('Не сохранилось')); }));
     const ad = panel.querySelector('#hrAddDept'); if(ad) ad.addEventListener('click',async ()=>{ const n=prompt('Название нового отдела'); if(n&&n.trim()) await db.collection('hr_depts').add({direction:slug, ts:Date.now(), name:n.trim(), order:allDs.length}).catch(()=>alert('Не сохранилось')); });
-    const ea = panel.querySelector('#hrExAdd'); if(ea) ea.addEventListener('click',async ()=>{ const inp=panel.querySelector('#hrExName'); const n=inp.value.trim(); if(!n) return; await db.collection('hr_experts').add({direction:slug, ts:Date.now(), name:n, order:experts.length+1}).catch(()=>alert('Не сохранилось')); });
+    const ea = panel.querySelector('#hrExAdd'); if(ea) ea.addEventListener('click',async ()=>{ const inp=panel.querySelector('#hrExName'); const n=inp.value.trim(); if(!n) return; await db.collection('hr_experts').add({direction:slug, ts:Date.now(), name:n, order:experts.length+1, status:(panel.querySelector('#hrExNeg')&&panel.querySelector('#hrExNeg').checked)?'negotiating':'agreed'}).catch(()=>alert('Не сохранилось')); });
+    panel.querySelectorAll('.hr-exok').forEach(el=>el.addEventListener('click',async e=>{ e.stopPropagation(); await db.collection('hr_experts').doc(el.dataset.id).update({status:'agreed'}).catch(()=>alert('Не сохранилось')); }));
     panel.querySelectorAll('.hr-exdel').forEach(el=>el.addEventListener('click',async e=>{ e.stopPropagation(); await db.collection('hr_experts').doc(el.dataset.id).delete().catch(()=>alert('Не удалилось')); }));
   }
   function editRole(r, byId, ds){
@@ -4561,7 +4562,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281630';
+const APP_VERSION = '202611281700';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
