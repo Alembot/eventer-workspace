@@ -3812,11 +3812,53 @@ function renderHR(panel, slug){
         ${kpi(places,'мест по плану')}${kpi(cnt('human'),'для людей')}${kpi(cnt('digital'),'цифровых')}${kpi(cnt('undecided'),'не решено')}${kpi(filled,'занято')}
       </div>
       ${ds.map(d=>{ const list = rs.filter(r=>r.dept===d.id).sort((a,b)=>(a.order||0)-(b.order||0)); const q = list.reduce((a,r)=>a+(+r.qty||0),0); const isOpen = open.has(d.id) || !open.size;
-        return `<div class="card" style="margin-bottom:12px"><div class="hr-dept" data-d="${d.id}" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer"><h3 style="margin:0">${esc(d.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${list.length} должн. · ${q} мест</span></div>${isOpen?list.map(roleRow).join(''):''}</div>`; }).join('')}
+        return `<div class="card" style="margin-bottom:12px"><div class="hr-dept" data-d="${d.id}" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer"><h3 style="margin:0">${esc(d.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${list.length} должн. · ${q} мест</span></div>${isOpen?list.map(roleRow).join(''):''}${isAdmin()?`<div style="display:flex;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><button class="btn ghost hr-add" data-d="${d.id}" style="padding:5px 10px;font-size:12.5px">+ Должность</button><button class="btn ghost hr-rn" data-d="${d.id}" style="padding:5px 10px;font-size:12.5px">Переименовать отдел</button></div>`:''}</div>`; }).join('')}
+      ${isAdmin()?`<div style="margin-bottom:12px"><button class="btn ghost" id="hrAddDept" style="padding:6px 12px;font-size:13px">+ Отдел</button></div>`:''}
       <div class="card"><h3 style="margin:0 0 8px">Эксперты Академии <span style="font-size:12.5px;color:var(--fg-muted);font-weight:400">· ${experts.length}</span></h3>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">${experts.map(e=>({...e.data})).sort((a,b)=>(a.order||0)-(b.order||0)).map(e=>`<span class="pill">${esc(e.name)}</span>`).join('')||'<span class="empty">Пока никого</span>'}</div></div>`;
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${experts.map(e=>({id:e.id,...e.data})).sort((a,b)=>(a.order||0)-(b.order||0)).map(e=>`<span class="pill">${esc(e.name)}${isAdmin()?` <button class="hr-exdel" data-id="${e.id}" title="Убрать" style="border:none;background:none;color:var(--fg-muted);padding:0 0 0 4px;cursor:pointer">×</button>`:''}</span>`).join('')||'<span class="empty">Пока никого</span>'}</div>
+        ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="hrExName" placeholder="Имя эксперта" style="flex:1"/><button class="btn" id="hrExAdd">Добавить</button></div>`:''}</div>`;
     panel.querySelectorAll('.hr-dept').forEach(el=>el.addEventListener('click',()=>{ const id=el.dataset.d; if(!open.size) ds.forEach(x=>open.add(x.id)); open.has(id)?open.delete(id):open.add(id); if(!open.size) open.add('_none'); draw(); }));
     panel.querySelectorAll('.hr-role').forEach(el=>el.addEventListener('click',()=>openRole(byId[el.dataset.id], byId, ds)));
+    panel.querySelectorAll('.hr-add').forEach(el=>el.addEventListener('click',()=>editRole({dept:el.dataset.d,kind:'human',qty:1,filled:0}, byId, ds)));
+    panel.querySelectorAll('.hr-rn').forEach(el=>el.addEventListener('click',async ()=>{ const d=ds.find(x=>x.id===el.dataset.d); const n=prompt('Название отдела', d.name); if(n&&n.trim()&&n.trim()!==d.name) await db.collection('hr_depts').doc(d.id).update({name:n.trim()}).catch(()=>alert('Не сохранилось')); }));
+    const ad = panel.querySelector('#hrAddDept'); if(ad) ad.addEventListener('click',async ()=>{ const n=prompt('Название нового отдела'); if(n&&n.trim()) await db.collection('hr_depts').add({direction:slug, ts:Date.now(), name:n.trim(), order:ds.length}).catch(()=>alert('Не сохранилось')); });
+    const ea = panel.querySelector('#hrExAdd'); if(ea) ea.addEventListener('click',async ()=>{ const inp=panel.querySelector('#hrExName'); const n=inp.value.trim(); if(!n) return; await db.collection('hr_experts').add({direction:slug, ts:Date.now(), name:n, order:experts.length+1}).catch(()=>alert('Не сохранилось')); });
+    panel.querySelectorAll('.hr-exdel').forEach(el=>el.addEventListener('click',async e=>{ e.stopPropagation(); await db.collection('hr_experts').doc(el.dataset.id).delete().catch(()=>alert('Не удалилось')); }));
+  }
+  function editRole(r, byId, ds){
+    const isNew = !r.id;
+    const others = Object.values(byId).filter(x=>x.id!==r.id);
+    const bg = document.createElement('div'); bg.className='modal-backdrop';
+    const opt = (v,l,sel)=>`<option value="${esc(v)}" ${sel?'selected':''}>${esc(l)}</option>`;
+    bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${isNew?'Новая должность':'Изменить должность'}</div></div><button class="modal-close">×</button></div>
+      <div class="modal-body">
+        <div class="modal-label">Название</div><input type="text" id="hrN" value="${esc(r.name||'')}" style="width:100%;margin-bottom:10px"/>
+        <div class="modal-label">Отдел</div><select id="hrD" style="width:100%;margin-bottom:10px">${ds.map(d=>opt(d.id,d.name,d.id===r.dept)).join('')}</select>
+        <div class="modal-label">Кто работает на месте</div><select id="hrK" style="width:100%;margin-bottom:10px">${opt('human','Человек',r.kind==='human')}${opt('digital','Цифровой сотрудник',r.kind==='digital')}${opt('undecided','Не решено',r.kind==='undecided')}</select>
+        <div style="display:flex;gap:10px;margin-bottom:10px"><div style="flex:1"><div class="modal-label">Мест по плану</div><input type="number" min="0" id="hrQ" value="${r.qty??1}" style="width:100%"/></div><div style="flex:1"><div class="modal-label">Занято</div><input type="number" min="0" id="hrF" value="${r.filled??0}" style="width:100%"/></div></div>
+        <div class="modal-label">Кто на месте (имя)</div><input type="text" id="hrH" value="${esc(r.holder||'')}" style="width:100%;margin-bottom:10px"/>
+        <div class="modal-label">Подчиняется</div><select id="hrR" style="width:100%;margin-bottom:10px">${opt('','— никому',!r.reportsTo)}${others.map(x=>opt(x.id,x.name,x.id===r.reportsTo)).join('')}</select>
+        <div class="modal-label">Функции и результат</div><textarea id="hrRes" rows="5" style="width:100%;margin-bottom:10px">${esc(r.result||'')}</textarea>
+        <div class="modal-label">Примечание</div><textarea id="hrNote" rows="3" style="width:100%;margin-bottom:10px">${esc(r.note||'')}</textarea>
+      </div>
+      <div style="display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--border)">${!isNew?'<button class="btn ghost" id="hrDel" style="margin-right:auto">Удалить</button>':'<span style="margin-right:auto"></span>'}<button class="btn ghost" id="hrCancel">Отмена</button><button class="btn" id="hrSave">Сохранить</button></div></div>`;
+    document.body.appendChild(bg);
+    const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.querySelector('#hrCancel').onclick=close;
+    bg.querySelector('#hrSave').onclick=async ()=>{
+      const name = bg.querySelector('#hrN').value.trim(); if(!name){ alert('Нужно название'); return; }
+      const data = { name, dept:bg.querySelector('#hrD').value, kind:bg.querySelector('#hrK').value, qty:+bg.querySelector('#hrQ').value||0, filled:+bg.querySelector('#hrF').value||0, holder:bg.querySelector('#hrH').value.trim(), reportsTo:bg.querySelector('#hrR').value||null, result:bg.querySelector('#hrRes').value.trim(), note:bg.querySelector('#hrNote').value.trim() };
+      try{
+        if(isNew) await db.collection('hr_roles').add({ direction:slug, ts:Date.now(), order:99, ...data });
+        else await db.collection('hr_roles').doc(r.id).update(data);
+        close();
+      }catch(e){ alert('Не сохранилось: '+(e&&e.code||e)); }
+    };
+    const del = bg.querySelector('#hrDel');
+    if(del) del.onclick=async ()=>{
+      const subs = others.filter(x=>x.reportsTo===r.id);
+      if(!confirm('Удалить должность «'+r.name+'»?'+(subs.length?' У неё есть подчинённые ('+subs.length+') — они останутся без руководителя.':''))) return;
+      try{ for(const x of subs) await db.collection('hr_roles').doc(x.id).update({reportsTo:null}); await db.collection('hr_roles').doc(r.id).delete(); close(); }catch(e){ alert('Не удалилось'); }
+    };
   }
   function openRole(r, byId, ds){
     if(!r) return;
@@ -3831,9 +3873,10 @@ function renderHR(panel, slug){
         ${subs.length?`<div class="modal-label">Подчинённые</div><div style="margin-bottom:12px">${subs.map(x=>esc(x.name)).join(', ')}</div>`:''}
         <div class="modal-label">Функции и результат</div><div style="margin-bottom:12px;line-height:1.5">${esc(r.result||'—')}</div>
         ${r.note?`<div class="modal-label">Примечание</div><div style="margin-bottom:12px;line-height:1.5;color:var(--fg-muted)">${esc(r.note)}</div>`:''}
-      </div></div>`;
+      </div>${isAdmin()?'<div style="display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--border)"><button class="btn" id="hrEdit">Изменить</button></div>':''}</div>`;
     document.body.appendChild(bg);
     const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.addEventListener('click',e=>{ if(e.target===bg) close(); });
+    const eb = bg.querySelector('#hrEdit'); if(eb) eb.onclick=()=>{ close(); editRole(r, byId, ds); };
   }
   const mk = (coll, setter)=>{ const u = db.collection(coll).where('direction','==',slug).onSnapshot(snap=>{ setter(snap.docs.map(d=>({id:d.id, data:d.data()}))); draw(); }); return u; };
   unsubs['hr-depts']=mk('hr_depts', a=>depts=a);
@@ -4484,7 +4527,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281345';
+const APP_VERSION = '202611281420';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
