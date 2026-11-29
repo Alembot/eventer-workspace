@@ -3795,9 +3795,9 @@ function finPaymentRows(list, showDir){
 
 // ----- Вкладка «Финансы» в направлении -----
 // ===== Учёт юрлица Alem Entertainment (бывший Alem Finance) — вкладка «Финансы» Академии, только владелец =====
-const AF = { sec:'home', rep:'dds', ref:'cp', view:'ops', ops:[], allocs:[], projects:[], accounts:[], planned:[], audits:[], meta:null,
+const AF = { sec:'home', accSel:'', rep:'dds', ref:'cp', view:'ops', ops:[], allocs:[], projects:[], accounts:[], planned:[], audits:[], meta:null,
   f:{q:'', acc:'', prj:'', cat:'', year:'', lim:100}, rq:'', rYear:'' };
-const AF_SECS = [['home','Главная'],['ops','Операции'],['projects','Проекты'],['reports','Отчёты'],['refs','Справочники'],['rules','Правила']];
+const AF_SECS = [['home','Сводка'],['ops','Операции'],['projects','Проекты'],['reports','Отчёты'],['refs','Справочники'],['rules','Правила']];
 const AF_PST = { active:['В работе','good'], completed:['Завершён',''], planned:['План','warn'] };
 function afM(n, cur){ if(n==null||isNaN(n)) return '—'; return Math.round(n).toLocaleString('ru-RU').replace(/ /g,' ') + ' ' + (cur||'₸'); }
 function afD(s){ const m = String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3]+'.'+m[2]+'.'+m[1] : (s||'—'); }
@@ -3818,7 +3818,9 @@ function renderAlemFinance(panel){
 }
 function afDraw(panel){
   const nav = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${AF_SECS.map(([k,l])=>`<button data-afs="${k}" class="${AF.sec===k?'active':''}">${l}</button>`).join('')}</div>`;
-  panel.innerHTML = `<div class="banner" style="margin-bottom:12px">Alem Entertainment · учёт по банковским выпискам. Видит только владелец. Номера счетов скрыты, видны последние 4 цифры.</div>${nav}<div id="afBody"></div>`;
+  const chips = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:10px"><button data-afa="" class="${AF.accSel===''?'active':''}">Все счета</button>${AF.accounts.map(a=>`<button data-afa="${finEsc(a.id)}" class="${AF.accSel===a.id?'active':''}">${finEsc(a.name)}</button>`).join('')}</div>`;
+  panel.innerHTML = `<div class="banner" style="margin-bottom:12px">Alem Entertainment · учёт по банковским выпискам. Видит только владелец. Номера счетов скрыты, видны последние 4 цифры.</div>${chips}${nav}<div id="afBody"></div>`;
+  panel.querySelectorAll('[data-afa]').forEach(b=> b.addEventListener('click', ()=>{ AF.accSel = b.dataset.afa; AF.f.lim = 100; afDraw(panel); }));
   panel.querySelectorAll('[data-afs]').forEach(b=> b.addEventListener('click', ()=>{ AF.sec = b.dataset.afs; afDraw(panel); }));
   const body = panel.querySelector('#afBody');
   if(AF.sec==='home') afHome(body, panel);
@@ -3850,22 +3852,23 @@ function afOpModal(o){
 }
 function afHome(body, panel){
   const today = new Date().toISOString().slice(0,10);
-  const cur = {}; AF.accounts.forEach(a=>{ cur[a.currency] = (cur[a.currency]||0) + (+a.current_balance||0); });
-  const last = AF.ops.map(o=>o.date).sort().pop();
-  const overdue = AF.planned.filter(p=>p.status==='planned' && p.date < today);
-  const recent = AF.ops.slice().sort((a,b)=> (a.date<b.date?1:a.date>b.date?-1:(b.internal_number||0)-(a.internal_number||0))).slice(0,8);
+  const A = AF.accSel, accs = A ? AF.accounts.filter(a=>a.id===A) : AF.accounts, opsA = A ? AF.ops.filter(o=>o.account_id===A) : AF.ops, planA = A ? AF.planned.filter(p=>p.account_id===A) : AF.planned;
+  const cur = {}; accs.forEach(a=>{ cur[a.currency] = (cur[a.currency]||0) + (+a.current_balance||0); });
+  const last = opsA.map(o=>o.date).sort().pop();
+  const overdue = planA.filter(p=>p.status==='planned' && p.date < today);
+  const recent = opsA.slice().sort((a,b)=> (a.date<b.date?1:a.date>b.date?-1:(b.internal_number||0)-(a.internal_number||0))).slice(0,8);
   const balSub = Object.entries(cur).filter(([c,v])=>c!=='₸' && v).map(([c,v])=>afM(v,c)).join(' · ');
   body.innerHTML = `
     <div class="grid" style="margin-bottom:14px">
       ${finKpi('Остаток в тенге', afM(cur['₸']||0), balSub||'по всем счетам и кассе')}
-      ${finKpi('Операций', AF.ops.length, 'вся история с 2025 года')}
+      ${finKpi('Операций', opsA.length, 'вся история с 2025 года')}
       ${finKpi('Последняя операция', afD(last), 'дата последней выписки')}
       ${finKpi('Просрочено платежей', overdue.length, overdue.length?afM(overdue.reduce((s,p)=>s+Math.abs(p.amount),0)):'всё по плану', overdue.length?'bad':'')}
     </div>
     <div class="card" style="margin-bottom:12px"><h3 style="font-size:14px;margin:0 0 8px">Счета</h3>
-      <div class="list">${AF.accounts.map(a=>`<div class="item" style="justify-content:space-between;gap:10px"><div class="txt"><b>${finEsc(a.name)}</b> <span style="color:var(--fg-muted);font-size:12px">${finEsc(a.bank||'')} · ${finEsc(a.account_number||'')}</span></div><span class="num">${afM(a.current_balance, a.currency)}</span></div>`).join('')}</div></div>
+      <div class="list">${accs.map(a=>`<div class="item" style="justify-content:space-between;gap:10px"><div class="txt"><b>${finEsc(a.name)}</b> <span style="color:var(--fg-muted);font-size:12px">${finEsc(a.bank||'')} · ${finEsc(a.account_number||'')}</span></div><span class="num">${afM(a.current_balance, a.currency)}</span></div>`).join('')}</div></div>
     <div class="card" style="margin-bottom:12px"><h3 style="font-size:14px;margin:0 0 8px">Плановые платежи</h3>
-      <div class="list">${AF.planned.length? AF.planned.slice().sort((a,b)=>a.date<b.date?-1:1).map(p=>{ const od = p.status==='planned' && p.date<today;
+      <div class="list">${planA.length? planA.slice().sort((a,b)=>a.date<b.date?-1:1).map(p=>{ const od = p.status==='planned' && p.date<today;
         return `<div class="item" style="justify-content:space-between;gap:10px"><div class="txt"><b>${finEsc(p.counterparty||'—')}</b> <span style="color:var(--fg-muted);font-size:12px">${afD(p.date)} · ${finEsc(p.purpose||p.category||'')}</span></div><span style="display:flex;gap:6px;align-items:center;white-space:nowrap"><span class="num" style="${p.type==='income'?'color:var(--good)':''}">${p.type==='income'?'+':'−'}${afM(Math.abs(p.amount), p.currency)}</span><span class="pill ${od?'bad':''}">${od?'Просрочен':p.status==='paid'?'Оплачен':'План'}</span></span></div>`; }).join('') : '<div class="empty">Плановых платежей нет.</div>'}</div></div>
     <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="font-size:14px;margin:0">Последние операции</h3><button class="btn ghost" id="afAll" style="flex:none">Все операции</button></div>
       <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><tbody>${recent.map(afOpRow).join('')}</tbody></table></div></div>`;
@@ -3881,11 +3884,11 @@ function afOps(body){
     <div class="yeartabs" style="margin-bottom:10px"><button data-afv="ops" class="${AF.view==='ops'?'active':''}">Операции · ${AF.ops.length}</button><button data-afv="allocs" class="${AF.view==='allocs'?'active':''}">Разноски · ${AF.allocs.length}</button></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <input id="afQ" class="mkt-select" style="width:auto;flex:1;min-width:180px" placeholder="Поиск: контрагент, назначение, сумма" value="${finEsc(AF.f.q)}">
-      ${sel('afYear','Все годы',years.map(y=>[y,y]),AF.f.year)}${sel('afAccS','Все счета',AF.accounts.map(a=>[a.id,a.name]),AF.f.acc)}${sel('afPrj','Все проекты',AF.projects.map(p=>[p.id,p.name]),AF.f.prj)}${sel('afCat','Все статьи',cats.map(c=>[c,c]),AF.f.cat)}
+      ${sel('afYear','Все годы',years.map(y=>[y,y]),AF.f.year)}${sel('afPrj','Все проекты',AF.projects.map(p=>[p.id,p.name]),AF.f.prj)}${sel('afCat','Все статьи',cats.map(c=>[c,c]),AF.f.cat)}
     </div><div id="afOpsList"></div>`;
   const paint = ()=>{
     const f = AF.f, q = f.q.trim().toLowerCase();
-    let list = src().filter(o=> (!f.year || String(o.date||'').startsWith(f.year)) && (!f.acc || o.account_id===f.acc) && (!f.prj || o.project_id===f.prj) && (!f.cat || o.category===f.cat)
+    let list = src().filter(o=> (!f.year || String(o.date||'').startsWith(f.year)) && (!AF.accSel || o.account_id===AF.accSel) && (!f.prj || o.project_id===f.prj) && (!f.cat || o.category===f.cat)
       && (!q || (String(o.counterparty||'')+' '+String(o.purpose||'')+' '+Math.abs(o.amount)).toLowerCase().includes(q)));
     list = list.slice().sort((a,b)=> a.date<b.date?1:a.date>b.date?-1:(b.internal_number||0)-(a.internal_number||0));
     const t = afSum(list,'₸'), box = body.querySelector('#afOpsList');
@@ -3898,7 +3901,7 @@ function afOps(body){
   };
   body.querySelectorAll('[data-afv]').forEach(b=> b.addEventListener('click', ()=>{ AF.view = b.dataset.afv; AF.f.lim = 100; afOps(body); }));
   body.querySelector('#afQ').addEventListener('input', e=>{ AF.f.q = e.target.value; AF.f.lim = 100; paint(); });
-  [['afYear','year'],['afAccS','acc'],['afPrj','prj'],['afCat','cat']].forEach(([id,k])=> body.querySelector('#'+id).addEventListener('change', e=>{ AF.f[k] = e.target.value; AF.f.lim = 100; paint(); }));
+  [['afYear','year'],['afPrj','prj'],['afCat','cat']].forEach(([id,k])=> body.querySelector('#'+id).addEventListener('change', e=>{ AF.f[k] = e.target.value; AF.f.lim = 100; paint(); }));
   paint();
 }
 function afProjects(body, panel){
@@ -3913,7 +3916,7 @@ function afReports(body){
   const years = [...new Set(AF.ops.map(o=>String(o.date||'').slice(0,4)).filter(Boolean))].sort().reverse();
   let inner = '';
   if(AF.rep==='dds'){
-    const list = AF.ops.filter(o=> afCur(o)==='₸' && (!AF.rYear || String(o.date||'').startsWith(AF.rYear)));
+    const list = AF.ops.filter(o=> afCur(o)==='₸' && (!AF.accSel || o.account_id===AF.accSel) && (!AF.rYear || String(o.date||'').startsWith(AF.rYear)));
     const by = {}; list.forEach(o=>{ const k = o.category||'Без статьи'; const r = by[k] || (by[k]={inc:0,exp:0}); if(o.amount>0) r.inc+=o.amount; else r.exp-=o.amount; });
     const rows = Object.entries(by).sort((a,b)=>(b[1].inc+b[1].exp)-(a[1].inc+a[1].exp)); const t = afSum(list,'₸');
     inner = `<div class="row" style="gap:8px;margin-bottom:10px"><select id="afRY" class="mkt-select" style="width:auto"><option value="">Все годы</option>${years.map(y=>`<option ${y===AF.rYear?'selected':''}>${y}</option>`).join('')}</select><span style="color:var(--fg-muted);font-size:12.5px;align-self:center">Движение денег по статьям, только тенге</span></div>
@@ -3958,6 +3961,7 @@ function afRules(body){
 }
 
 function renderFinanceHub(panel, dirSlug){
+  if(dirSlug==='academy'){ renderAlemFinance(panel); return; }
   panel.innerHTML = `<div class="empty">Загружаю финансы…</div>`;
   let meta = null, items = [];
   const draw = ()=> drawFinanceHub(panel, dirSlug, meta||{}, items);
@@ -5201,7 +5205,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611290950';
+const APP_VERSION = '202611291010';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
