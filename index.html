@@ -3794,6 +3794,169 @@ function finPaymentRows(list, showDir){
 }
 
 // ----- Вкладка «Финансы» в направлении -----
+// ===== Учёт юрлица Alem Entertainment (бывший Alem Finance) — вкладка «Финансы» Академии, только владелец =====
+const AF = { sec:'home', rep:'dds', ref:'cp', view:'ops', ops:[], allocs:[], projects:[], accounts:[], planned:[], audits:[], meta:null,
+  f:{q:'', acc:'', prj:'', cat:'', year:'', lim:100}, rq:'', rYear:'' };
+const AF_SECS = [['home','Главная'],['ops','Операции'],['projects','Проекты'],['reports','Отчёты'],['refs','Справочники'],['rules','Правила']];
+const AF_PST = { active:['В работе','good'], completed:['Завершён',''], planned:['План','warn'] };
+function afM(n, cur){ if(n==null||isNaN(n)) return '—'; return Math.round(n).toLocaleString('ru-RU').replace(/ /g,' ') + ' ' + (cur||'₸'); }
+function afD(s){ const m = String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3]+'.'+m[2]+'.'+m[1] : (s||'—'); }
+function afAcc(id){ return AF.accounts.find(a=>a.id===id); }
+function afCur(o){ return o.currency || (afAcc(o.account_id)||{}).currency || '₸'; }
+function afSum(list, cur){ let inc=0, exp=0; list.forEach(o=>{ if(afCur(o)!==cur) return; if(o.amount>0) inc+=o.amount; else exp-=o.amount; }); return {inc, exp}; }
+function renderAlemFinance(panel){
+  if(!isRealAdmin()){ panel.innerHTML = '<div class="card"><div class="empty">Раздел доступен только владельцу.</div></div>'; return; }
+  panel.innerHTML = '<div class="empty">Загружаю учёт…</div>';
+  Object.keys(unsubs).filter(k=>k.startsWith('af_')).forEach(k=>{ try{unsubs[k]()}catch(e){}; delete unsubs[k]; });
+  const map = [['fin_accounts','accounts'],['fin_operations','ops'],['fin_allocations','allocs'],['fin_projects','projects'],['fin_planned','planned'],['fin_audits','audits']];
+  const loaded = {};
+  const done = k=>{ loaded[k]=1; if(Object.keys(loaded).length===map.length+1) afDraw(panel); };
+  map.forEach(([coll,key])=>{
+    unsubs['af_'+key] = db.collection(coll).onSnapshot(snap=>{ AF[key] = snap.docs.map(d=>({ ...d.data(), id:d.id })); done(key); }, ()=>{ AF[key]=[]; done(key); });
+  });
+  unsubs['af_meta'] = db.collection('fin_alem_meta').onSnapshot(snap=>{ AF.meta = snap.docs[0] ? snap.docs[0].data() : null; done('meta'); }, ()=>{ done('meta'); });
+}
+function afDraw(panel){
+  const nav = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${AF_SECS.map(([k,l])=>`<button data-afs="${k}" class="${AF.sec===k?'active':''}">${l}</button>`).join('')}</div>`;
+  panel.innerHTML = `<div class="banner" style="margin-bottom:12px">Alem Entertainment · учёт по банковским выпискам. Видит только владелец. Номера счетов скрыты, видны последние 4 цифры.</div>${nav}<div id="afBody"></div>`;
+  panel.querySelectorAll('[data-afs]').forEach(b=> b.addEventListener('click', ()=>{ AF.sec = b.dataset.afs; afDraw(panel); }));
+  const body = panel.querySelector('#afBody');
+  if(AF.sec==='home') afHome(body, panel);
+  else if(AF.sec==='ops') afOps(body);
+  else if(AF.sec==='projects') afProjects(body, panel);
+  else if(AF.sec==='reports') afReports(body);
+  else if(AF.sec==='refs') afRefs(body);
+  else afRules(body);
+}
+function afOpRow(o){
+  const a = afAcc(o.account_id), cur = afCur(o), pr = AF.projects.find(p=>p.id===o.project_id);
+  return `<tr class="af-row" data-id="${finEsc(o.id)}" style="border-top:1px solid var(--border);cursor:pointer">
+    <td style="padding:7px 8px 7px 0;white-space:nowrap">${afD(o.date)}</td>
+    <td style="padding:7px 8px;max-width:200px">${finEsc(o.counterparty||'—')}</td>
+    <td style="padding:7px 8px;max-width:320px;color:var(--fg-muted)">${finEsc(String(o.purpose||'').slice(0,90))}</td>
+    <td style="padding:7px 8px">${finEsc(o.category||'—')}</td>
+    <td style="padding:7px 8px;white-space:nowrap">${finEsc(pr?pr.name:'—')}</td>
+    <td style="padding:7px 8px;white-space:nowrap">${finEsc(a?a.name:'—')}</td>
+    <td class="num" style="padding:7px 0 7px 8px;text-align:right;white-space:nowrap;${o.amount>0?'color:var(--good)':''}">${o.amount>0?'+':'−'}${afM(Math.abs(o.amount), cur)}</td></tr>`;
+}
+function afOpModal(o){
+  const a = afAcc(o.account_id), pr = AF.projects.find(p=>p.id===o.project_id), cur = afCur(o);
+  const row = (l,v)=>`<div class="modal-label">${l}</div><div style="margin-bottom:12px;line-height:1.5;word-break:break-word">${v}</div>`;
+  const bg = document.createElement('div'); bg.className = 'modal-backdrop';
+  bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${afD(o.date)} · № ${finEsc(o.internal_number||'')}</div><h3 style="margin:0" class="num">${o.amount>0?'+':'−'}${afM(Math.abs(o.amount), cur)}</h3></div><button class="modal-close">×</button></div>
+    <div class="modal-body">${row('Контрагент', finEsc(o.counterparty||'—'))}${row('Назначение платежа', finEsc(o.purpose||'—'))}${row('Статья', finEsc(o.category||'—'))}${row('Проект', finEsc(pr?pr.name:'—'))}${row('Счёт', finEsc(a?a.name+' · '+(a.account_number||''):'—'))}${row('Источник', finEsc(o.source==='bank_import'?'банковская выписка':o.source==='allocation'?'разноска':(o.source||'—')))}${o.external_ref?row('Ссылка', '<span style="color:var(--fg-muted)">'+finEsc(o.external_ref)+'</span>'):''}</div></div>`;
+  document.body.appendChild(bg);
+  const close = ()=>bg.remove(); bg.querySelector('.modal-close').onclick = close; bg.addEventListener('click', e=>{ if(e.target===bg) close(); });
+}
+function afHome(body, panel){
+  const today = new Date().toISOString().slice(0,10);
+  const cur = {}; AF.accounts.forEach(a=>{ cur[a.currency] = (cur[a.currency]||0) + (+a.current_balance||0); });
+  const last = AF.ops.map(o=>o.date).sort().pop();
+  const overdue = AF.planned.filter(p=>p.status==='planned' && p.date < today);
+  const recent = AF.ops.slice().sort((a,b)=> (a.date<b.date?1:a.date>b.date?-1:(b.internal_number||0)-(a.internal_number||0))).slice(0,8);
+  const balSub = Object.entries(cur).filter(([c,v])=>c!=='₸' && v).map(([c,v])=>afM(v,c)).join(' · ');
+  body.innerHTML = `
+    <div class="grid" style="margin-bottom:14px">
+      ${finKpi('Остаток в тенге', afM(cur['₸']||0), balSub||'по всем счетам и кассе')}
+      ${finKpi('Операций', AF.ops.length, 'вся история с 2025 года')}
+      ${finKpi('Последняя операция', afD(last), 'дата последней выписки')}
+      ${finKpi('Просрочено платежей', overdue.length, overdue.length?afM(overdue.reduce((s,p)=>s+Math.abs(p.amount),0)):'всё по плану', overdue.length?'bad':'')}
+    </div>
+    <div class="card" style="margin-bottom:12px"><h3 style="font-size:14px;margin:0 0 8px">Счета</h3>
+      <div class="list">${AF.accounts.map(a=>`<div class="item" style="justify-content:space-between;gap:10px"><div class="txt"><b>${finEsc(a.name)}</b> <span style="color:var(--fg-muted);font-size:12px">${finEsc(a.bank||'')} · ${finEsc(a.account_number||'')}</span></div><span class="num">${afM(a.current_balance, a.currency)}</span></div>`).join('')}</div></div>
+    <div class="card" style="margin-bottom:12px"><h3 style="font-size:14px;margin:0 0 8px">Плановые платежи</h3>
+      <div class="list">${AF.planned.length? AF.planned.slice().sort((a,b)=>a.date<b.date?-1:1).map(p=>{ const od = p.status==='planned' && p.date<today;
+        return `<div class="item" style="justify-content:space-between;gap:10px"><div class="txt"><b>${finEsc(p.counterparty||'—')}</b> <span style="color:var(--fg-muted);font-size:12px">${afD(p.date)} · ${finEsc(p.purpose||p.category||'')}</span></div><span style="display:flex;gap:6px;align-items:center;white-space:nowrap"><span class="num" style="${p.type==='income'?'color:var(--good)':''}">${p.type==='income'?'+':'−'}${afM(Math.abs(p.amount), p.currency)}</span><span class="pill ${od?'bad':''}">${od?'Просрочен':p.status==='paid'?'Оплачен':'План'}</span></span></div>`; }).join('') : '<div class="empty">Плановых платежей нет.</div>'}</div></div>
+    <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="font-size:14px;margin:0">Последние операции</h3><button class="btn ghost" id="afAll" style="flex:none">Все операции</button></div>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><tbody>${recent.map(afOpRow).join('')}</tbody></table></div></div>`;
+  body.querySelector('#afAll').onclick = ()=>{ AF.sec='ops'; afDraw(panel); };
+  body.querySelectorAll('.af-row').forEach(el=> el.addEventListener('click', ()=>{ const o = AF.ops.find(x=>x.id===el.dataset.id); if(o) afOpModal(o); }));
+}
+function afOps(body){
+  const src = ()=> AF.view==='allocs' ? AF.allocs : AF.ops;
+  const years = [...new Set(AF.ops.concat(AF.allocs).map(o=>String(o.date||'').slice(0,4)).filter(Boolean))].sort().reverse();
+  const cats = [...new Set(AF.ops.map(o=>o.category).filter(Boolean))].sort();
+  const sel = (id, lbl, opts, v)=>`<select id="${id}" class="mkt-select" style="width:auto;min-width:130px"><option value="">${lbl}</option>${opts.map(([k,n])=>`<option value="${finEsc(k)}" ${k===v?'selected':''}>${finEsc(n)}</option>`).join('')}</select>`;
+  body.innerHTML = `
+    <div class="yeartabs" style="margin-bottom:10px"><button data-afv="ops" class="${AF.view==='ops'?'active':''}">Операции · ${AF.ops.length}</button><button data-afv="allocs" class="${AF.view==='allocs'?'active':''}">Разноски · ${AF.allocs.length}</button></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <input id="afQ" class="mkt-select" style="width:auto;flex:1;min-width:180px" placeholder="Поиск: контрагент, назначение, сумма" value="${finEsc(AF.f.q)}">
+      ${sel('afYear','Все годы',years.map(y=>[y,y]),AF.f.year)}${sel('afAccS','Все счета',AF.accounts.map(a=>[a.id,a.name]),AF.f.acc)}${sel('afPrj','Все проекты',AF.projects.map(p=>[p.id,p.name]),AF.f.prj)}${sel('afCat','Все статьи',cats.map(c=>[c,c]),AF.f.cat)}
+    </div><div id="afOpsList"></div>`;
+  const paint = ()=>{
+    const f = AF.f, q = f.q.trim().toLowerCase();
+    let list = src().filter(o=> (!f.year || String(o.date||'').startsWith(f.year)) && (!f.acc || o.account_id===f.acc) && (!f.prj || o.project_id===f.prj) && (!f.cat || o.category===f.cat)
+      && (!q || (String(o.counterparty||'')+' '+String(o.purpose||'')+' '+Math.abs(o.amount)).toLowerCase().includes(q)));
+    list = list.slice().sort((a,b)=> a.date<b.date?1:a.date>b.date?-1:(b.internal_number||0)-(a.internal_number||0));
+    const t = afSum(list,'₸'), box = body.querySelector('#afOpsList');
+    box.innerHTML = `<div class="grid" style="margin-bottom:12px">${finKpi('Найдено', list.length)}${finKpi('Поступления, ₸', afM(t.inc))}${finKpi('Выплаты, ₸', afM(t.exp))}${finKpi('Итого, ₸', afM(t.inc-t.exp), '', t.inc-t.exp<0?'bad':'')}</div>
+      <div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="color:var(--fg-muted);font-size:11.5px;text-align:left"><th style="font-weight:500;padding-bottom:6px">Дата</th><th style="font-weight:500">Контрагент</th><th style="font-weight:500">Назначение</th><th style="font-weight:500">Статья</th><th style="font-weight:500">Проект</th><th style="font-weight:500">Счёт</th><th style="font-weight:500;text-align:right">Сумма</th></tr></thead>
+      <tbody>${list.slice(0,f.lim).map(afOpRow).join('') || '<tr><td colspan="7" class="empty">Ничего не найдено.</td></tr>'}</tbody></table>
+      ${list.length>f.lim?`<div style="text-align:center;margin-top:10px"><button class="btn ghost" id="afMore" style="flex:none">Показать ещё (осталось ${list.length-f.lim})</button></div>`:''}</div>`;
+    box.querySelectorAll('.af-row').forEach(el=> el.addEventListener('click', ()=>{ const o = src().find(x=>x.id===el.dataset.id); if(o) afOpModal(o); }));
+    const m = box.querySelector('#afMore'); if(m) m.onclick = ()=>{ f.lim += 100; paint(); };
+  };
+  body.querySelectorAll('[data-afv]').forEach(b=> b.addEventListener('click', ()=>{ AF.view = b.dataset.afv; AF.f.lim = 100; afOps(body); }));
+  body.querySelector('#afQ').addEventListener('input', e=>{ AF.f.q = e.target.value; AF.f.lim = 100; paint(); });
+  [['afYear','year'],['afAccS','acc'],['afPrj','prj'],['afCat','cat']].forEach(([id,k])=> body.querySelector('#'+id).addEventListener('change', e=>{ AF.f[k] = e.target.value; AF.f.lim = 100; paint(); }));
+  paint();
+}
+function afProjects(body, panel){
+  body.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">${AF.projects.map(p=>{ const st = AF_PST[p.status]||[p.status||'—','']; const res = (+p.income||0)-(+p.expense||0);
+    return `<div class="card af-prj" data-id="${finEsc(p.id)}" style="cursor:pointer"><div class="row" style="justify-content:space-between;gap:8px;margin-bottom:8px"><b>${finEsc(p.name)}</b><span class="pill ${st[1]}">${st[0]}</span></div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px"><span style="color:var(--fg-muted)">Поступления</span><span class="num" style="color:var(--good)">${afM(p.income)}</span><span style="color:var(--fg-muted)">Расходы</span><span class="num">${afM(p.expense)}</span><span style="color:var(--fg-muted)">Результат</span><b class="num" style="${res<0?'color:var(--bad)':''}">${afM(res)}</b><span style="color:var(--fg-muted)">Операций</span><span class="num">${p.operation_count||0}</span></div></div>`; }).join('')}</div>
+    <div class="banner" style="margin-top:12px">Нажми на проект, чтобы открыть его операции. «Выпуск Qustar» — разовый проект продюсерского направления, завершён, остаётся в истории.</div>`;
+  body.querySelectorAll('.af-prj').forEach(el=> el.addEventListener('click', ()=>{ AF.f = {q:'',acc:'',prj:el.dataset.id,cat:'',year:'',lim:100}; AF.view='ops'; AF.sec='ops'; afDraw(panel); }));
+}
+function afReports(body){
+  const subs = [['dds','ДДС'],['opu','ОПУ по проектам'],['bal','Баланс'],['rec','Сверка']];
+  const years = [...new Set(AF.ops.map(o=>String(o.date||'').slice(0,4)).filter(Boolean))].sort().reverse();
+  let inner = '';
+  if(AF.rep==='dds'){
+    const list = AF.ops.filter(o=> afCur(o)==='₸' && (!AF.rYear || String(o.date||'').startsWith(AF.rYear)));
+    const by = {}; list.forEach(o=>{ const k = o.category||'Без статьи'; const r = by[k] || (by[k]={inc:0,exp:0}); if(o.amount>0) r.inc+=o.amount; else r.exp-=o.amount; });
+    const rows = Object.entries(by).sort((a,b)=>(b[1].inc+b[1].exp)-(a[1].inc+a[1].exp)); const t = afSum(list,'₸');
+    inner = `<div class="row" style="gap:8px;margin-bottom:10px"><select id="afRY" class="mkt-select" style="width:auto"><option value="">Все годы</option>${years.map(y=>`<option ${y===AF.rYear?'selected':''}>${y}</option>`).join('')}</select><span style="color:var(--fg-muted);font-size:12.5px;align-self:center">Движение денег по статьям, только тенге</span></div>
+      <div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="color:var(--fg-muted);font-size:11.5px;text-align:right"><th style="text-align:left;font-weight:500;padding-bottom:6px">Статья</th><th style="font-weight:500">Поступления</th><th style="font-weight:500">Выплаты</th><th style="font-weight:500">Итого</th></tr></thead><tbody>
+      ${rows.map(([k,r])=>`<tr style="border-top:1px solid var(--border);text-align:right"><td style="text-align:left;padding:6px 0">${finEsc(k)}</td><td class="num">${r.inc?afM(r.inc):'—'}</td><td class="num">${r.exp?afM(r.exp):'—'}</td><td class="num" style="${r.inc-r.exp<0?'color:var(--bad)':''}">${afM(r.inc-r.exp)}</td></tr>`).join('')}
+      <tr style="border-top:2px solid var(--border);text-align:right;font-weight:600"><td style="text-align:left;padding:7px 0">Всего</td><td class="num">${afM(t.inc)}</td><td class="num">${afM(t.exp)}</td><td class="num">${afM(t.inc-t.exp)}</td></tr></tbody></table></div>`;
+  } else if(AF.rep==='opu'){
+    inner = `<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="color:var(--fg-muted);font-size:11.5px;text-align:right"><th style="text-align:left;font-weight:500;padding-bottom:6px">Проект</th><th style="font-weight:500">Статус</th><th style="font-weight:500">Поступления</th><th style="font-weight:500">Расходы</th><th style="font-weight:500">Прибыль</th></tr></thead><tbody>
+      ${AF.projects.map(p=>{ const r=(+p.income||0)-(+p.expense||0), st=AF_PST[p.status]||[p.status,'']; return `<tr style="border-top:1px solid var(--border);text-align:right"><td style="text-align:left;padding:6px 0">${finEsc(p.name)}</td><td>${st[0]}</td><td class="num">${afM(p.income)}</td><td class="num">${afM(p.expense)}</td><td class="num" style="${r<0?'color:var(--bad)':''}">${afM(r)}</td></tr>`; }).join('')}</tbody></table></div><div class="banner" style="margin-top:12px">Прибыль по проектам кассовым методом, как в ПланФакте.</div>`;
+  } else if(AF.rep==='bal'){
+    inner = `<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="color:var(--fg-muted);font-size:11.5px;text-align:right"><th style="text-align:left;font-weight:500;padding-bottom:6px">Счёт</th><th style="font-weight:500">Начальный остаток</th><th style="font-weight:500">Текущий остаток</th></tr></thead><tbody>
+      ${AF.accounts.map(a=>`<tr style="border-top:1px solid var(--border);text-align:right"><td style="text-align:left;padding:6px 0">${finEsc(a.name)} <span style="color:var(--fg-muted)">${finEsc(a.account_number||'')}</span></td><td class="num">${afM(a.opening_balance,a.currency)}</td><td class="num">${afM(a.current_balance,a.currency)}</td></tr>`).join('')}</tbody></table></div>`;
+  } else {
+    const i = (AF.meta||{}).integrity||{};
+    inner = `<div class="banner warn" style="margin-bottom:12px">Требуется построчная сверка с ПланФактом: отчёты выше пока не считаются проверенными.</div>
+      <div class="grid" style="margin-bottom:12px">${finKpi('Операций', i.operation_count??AF.ops.length)}${finKpi('Разносок', i.allocation_count??AF.allocs.length)}${finKpi('Разноски без операции', i.orphan_allocation_count??0, '', (i.orphan_allocation_count?'bad':'good'))}${finKpi('Последняя операция', afD(i.last_operation_date))}</div>`;
+  }
+  body.innerHTML = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:12px">${subs.map(([k,l])=>`<button data-afr="${k}" class="${AF.rep===k?'active':''}">${l}</button>`).join('')}</div>${inner}`;
+  body.querySelectorAll('[data-afr]').forEach(b=> b.addEventListener('click', ()=>{ AF.rep = b.dataset.afr; afReports(body); }));
+  const ry = body.querySelector('#afRY'); if(ry) ry.addEventListener('change', e=>{ AF.rYear = e.target.value; afReports(body); });
+}
+function afRefs(body){
+  const subs = [['cp','Контрагенты'],['cat','Учётные статьи'],['acc','Счета'],['ent','Юрлица'],['goods','Товары'],['serv','Услуги']];
+  const group = key=>{ const m = {}; AF.ops.forEach(o=>{ const k = o[key]||'—'; const r = m[k]||(m[k]={n:0,inc:0,exp:0}); r.n++; if(afCur(o)==='₸'){ if(o.amount>0) r.inc+=o.amount; else r.exp-=o.amount; } }); return Object.entries(m).sort((a,b)=>b[1].n-a[1].n); };
+  const q = AF.rq.trim().toLowerCase();
+  const tbl = (rows)=>`<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="color:var(--fg-muted);font-size:11.5px;text-align:right"><th style="text-align:left;font-weight:500;padding-bottom:6px">Название</th><th style="font-weight:500">Операций</th><th style="font-weight:500">Поступления, ₸</th><th style="font-weight:500">Выплаты, ₸</th></tr></thead><tbody>${rows.map(([k,r])=>`<tr style="border-top:1px solid var(--border);text-align:right"><td style="text-align:left;padding:6px 0">${finEsc(k)}</td><td class="num">${r.n}</td><td class="num">${r.inc?afM(r.inc):'—'}</td><td class="num">${r.exp?afM(r.exp):'—'}</td></tr>`).join('')}</tbody></table></div>`;
+  let inner = '';
+  if(AF.ref==='cp'){ const rows = group('counterparty').filter(([k])=>!q||k.toLowerCase().includes(q)); inner = `<input id="afRQ" class="mkt-select" style="margin-bottom:10px" placeholder="Поиск контрагента" value="${finEsc(AF.rq)}"><div style="font-size:12px;color:var(--fg-muted);margin-bottom:6px">Контрагентов: ${rows.length}</div>${tbl(rows)}`; }
+  else if(AF.ref==='cat') inner = tbl(group('category'));
+  else if(AF.ref==='acc') inner = `<div class="card"><div class="list">${AF.accounts.map(a=>`<div class="item" style="justify-content:space-between;gap:10px"><div class="txt"><b>${finEsc(a.name)}</b> <span style="color:var(--fg-muted);font-size:12px">${finEsc(a.bank||'')} · ${finEsc(a.account_number||'')} · ${finEsc(a.currency)}</span></div><span class="num">${afM(a.current_balance,a.currency)}</span></div>`).join('')}</div></div>`;
+  else if(AF.ref==='ent') inner = `<div class="card"><div class="list"><div class="item"><div class="txt"><b>Alem Entertainment</b> <span style="color:var(--fg-muted);font-size:12px">юрлицо Академии</span></div></div></div></div>`;
+  else inner = `<div class="card"><div class="empty">Пока пусто, как и в исходном приложении.</div></div>`;
+  body.innerHTML = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:12px">${subs.map(([k,l])=>`<button data-afref="${k}" class="${AF.ref===k?'active':''}">${l}</button>`).join('')}</div>${inner}`;
+  body.querySelectorAll('[data-afref]').forEach(b=> b.addEventListener('click', ()=>{ AF.ref = b.dataset.afref; afRefs(body); }));
+  const rq = body.querySelector('#afRQ'); if(rq) rq.addEventListener('input', e=>{ AF.rq = e.target.value; const p = e.target.selectionStart; afRefs(body); const n = body.querySelector('#afRQ'); n.focus(); n.setSelectionRange(p,p); });
+}
+function afRules(body){
+  const AN = { accounting_policy:'Учётная политика', categories:'Статьи', overhead_allocation:'Распределение накладных' }, AA = { applied:'применено', normalized:'приведено в порядок', removed_from_projects:'убрано из проектов' };
+  const aud = AF.audits.slice().sort((a,b)=> String(a.created_at)<String(b.created_at)?1:-1);
+  body.innerHTML = `<div class="card" style="margin-bottom:12px"><h3 style="font-size:14px;margin:0 0 6px">Правила разноски</h3><div class="empty">Правил пока нет. Позже здесь будут правила автоматической разноски по статьям и проектам.</div></div>
+    <div class="card"><h3 style="font-size:14px;margin:0 0 6px">Журнал изменений</h3><div class="list">${aud.map(a=>`<div class="item" style="justify-content:space-between;gap:10px"><div class="txt"><b>${finEsc(AN[a.entity_type]||a.entity_type)}</b> <span style="color:var(--fg-muted);font-size:12px">${finEsc(AA[a.action]||a.action)}</span></div><span style="color:var(--fg-muted);font-size:12px;white-space:nowrap">${afD(a.created_at)}</span></div>`).join('')||'<div class="empty">Записей нет.</div>'}</div></div>`;
+}
+
 function renderFinanceHub(panel, dirSlug){
   panel.innerHTML = `<div class="empty">Загружаю финансы…</div>`;
   let meta = null, items = [];
@@ -3825,7 +3988,8 @@ function finCompute(items, meta){
 }
 function drawFinanceHub(panel, dirSlug, meta, items){
   const c = finCompute(items, meta);
-  const nav = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${FIN_SUBS.map(([k,l])=>`<button data-fsub="${k}" class="${finSub===k?'active':''}">${l}</button>`).join('')}</div>`;
+  const SUBS = (dirSlug==='academy' && isRealAdmin()) ? [['alem','Учёт Alem Entertainment'], ...FIN_SUBS] : FIN_SUBS;
+  const nav = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${SUBS.map(([k,l])=>`<button data-fsub="${k}" class="${finSub===k?'active':''}">${l}</button>`).join('')}</div>`;
   const pf = (f,p)=> `факт ${fmtMoney(f)} из ${fmtMoney(p)}${p?` · ${Math.round(f/p*100)}%`:''}`;
   let body = '';
   if(finSub==='summary'){
@@ -3847,6 +4011,8 @@ function drawFinanceHub(panel, dirSlug, meta, items){
       </div>
       ${c.overdue.length?`<div class="banner bad" style="margin-top:12px">Просроченных неоплаченных платежей: ${c.overdue.length} на ${fmtMoney(c.overdue.reduce((s,p)=>s+finNum(p.amount),0))}. См. «Платёжный календарь».</div>`:''}
       <div class="banner" style="margin-top:12px">Счёт у группы один. Остаток на счёте, лимиты проектов и финансирование ведёт финансовый директор группы в Финансовом отделе; здесь — деньги этого проекта.</div>`;
+  } else if(finSub==='alem'){
+    body = `<div id="afBox"></div>`;
   } else if(finSub==='model'){
     body = `<div id="finModelBox"></div>`;
   } else if(finSub==='budget'){
@@ -3880,6 +4046,7 @@ function drawFinanceHub(panel, dirSlug, meta, items){
   panel.innerHTML = nav + body;
   panel.querySelectorAll('[data-fsub]').forEach(b=> b.addEventListener('click', ()=>{ finSub = b.dataset.fsub; drawFinanceHub(panel, dirSlug, meta, items); }));
   if(finSub==='model') renderFinance(panel.querySelector('#finModelBox'), dirSlug);
+  if(finSub==='alem') renderAlemFinance(panel.querySelector('#afBox'));
   panel.querySelectorAll('[data-fadd]').forEach(b=> b.addEventListener('click', ()=> openFinItemModal(dirSlug, b.dataset.fadd, null, b.dataset.fadd==='payment'?{type:'Платёж',status:'План'}:{})));
   panel.querySelectorAll('.fin-row').forEach(el=> el.addEventListener('click', ()=>{ const it = items.find(d=>d.id===el.dataset.id); if(it) openFinItemModal(dirSlug, it.data.kind, it.id, it.data); }));
 }
@@ -5034,7 +5201,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611281800';
+const APP_VERSION = '202611290950';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
