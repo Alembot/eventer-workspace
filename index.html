@@ -1093,7 +1093,7 @@ function tabsForDirBase(slug){
   tabs.push(base[0]);
   if(DIRS_WITH_FINANCE_AND_MESSAGES.includes(slug)) tabs.push(['finance','Финансы']);
   if(DIRS_WITH_MARKETING.includes(slug)) tabs.push(['marketing','Маркетинг и продажи']);
-  if(slug==='finance') tabs.push(['budgets','Бюджеты'], ['cash','Платёжный календарь']);
+  if(slug==='finance'){ if(isRealAdmin()) tabs.push(['alem','Alem Entertainment']); tabs.push(['budgets','Бюджеты'], ['cash','Платёжный календарь']); }
   tabs.push(base[1], base[2], base[3]);
   // Вкладка «Сообщения» убрана 13.11.2026: Кайрату — только лента «Мне» на главной.
   return tabs;
@@ -2293,6 +2293,7 @@ function render(){
   else if(state.tab==='marketing' && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug);
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgets(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
+  else if(state.tab==='alem' && dir.slug==='finance') renderAlemFinance(panel);
   else if(state.tab==='messages' && dir.slug==='academy') renderAcademyMessageArchive(panel);
   else if(state.tab==='messages') renderMessages(panel, dir.slug);
   else if(state.tab==='processes') renderDirProcesses(panel, dir.slug);
@@ -3797,7 +3798,7 @@ function finPaymentRows(list, showDir){
 // ===== Учёт юрлица Alem Entertainment (бывший Alem Finance) — вкладка «Финансы» Академии, только владелец =====
 const AF = { sec:'home', accSel:'', rep:'dds', ref:'cp', view:'ops', ops:[], allocs:[], projects:[], accounts:[], planned:[], audits:[], meta:null,
   f:{q:'', acc:'', prj:'', cat:'', year:'', lim:100}, rq:'', rYear:'' };
-const AF_SECS = [['home','Главная'],['ops','Операции'],['projects','Проекты'],['reports','Отчёты'],['refs','Справочники'],['rules','Правила'],['model','Финансовая модель']];
+const AF_SECS = [['home','Главная'],['ops','Операции'],['projects','Проекты'],['reports','Отчёты'],['refs','Справочники'],['rules','Правила']];
 const AF_PST = { active:['В работе','good'], completed:['Завершён',''], planned:['План','warn'] };
 function afM(n, cur){ if(n==null||isNaN(n)) return '—'; return Math.round(n).toLocaleString('ru-RU').replace(/ /g,' ') + ' ' + (cur||'₸'); }
 function afD(s){ const m = String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3]+'.'+m[2]+'.'+m[1] : (s||'—'); }
@@ -3819,7 +3820,7 @@ function renderAlemFinance(panel){
 function afDraw(panel){
   const nav = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${AF_SECS.map(([k,l])=>`<button data-afs="${k}" class="${AF.sec===k?'active':''}">${l}</button>`).join('')}</div>`;
   const chips = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:10px"><button data-afa="" class="${AF.accSel===''?'active':''}">Все счета</button>${AF.accounts.map(a=>`<button data-afa="${finEsc(a.id)}" class="${AF.accSel===a.id?'active':''}">${finEsc(a.name)}</button>`).join('')}</div>`;
-  panel.innerHTML = `<div class="banner" style="margin-bottom:12px">Alem Entertainment · учёт по банковским выпискам. Видит только владелец. Номера счетов скрыты, видны последние 4 цифры.</div>${AF.sec==='model'?'':chips}${nav}<div id="afBody"></div>`;
+  panel.innerHTML = `<div class="banner" style="margin-bottom:12px">Alem Entertainment · учёт по банковским выпискам. Видит только владелец. Номера счетов скрыты, видны последние 4 цифры.</div>${chips}${nav}<div id="afBody"></div>`;
   panel.querySelectorAll('[data-afa]').forEach(b=> b.addEventListener('click', ()=>{ AF.accSel = b.dataset.afa; AF.f.lim = 100; afDraw(panel); }));
   panel.querySelectorAll('[data-afs]').forEach(b=> b.addEventListener('click', ()=>{ AF.sec = b.dataset.afs; afDraw(panel); }));
   const body = panel.querySelector('#afBody');
@@ -3828,7 +3829,6 @@ function afDraw(panel){
   else if(AF.sec==='projects') afProjects(body, panel);
   else if(AF.sec==='reports') afReports(body);
   else if(AF.sec==='refs') afRefs(body);
-  else if(AF.sec==='model') renderFinance(body, 'academy');
   else afRules(body);
 }
 function afOpRow(o){
@@ -3962,7 +3962,6 @@ function afRules(body){
 }
 
 function renderFinanceHub(panel, dirSlug){
-  if(dirSlug==='academy'){ renderAlemFinance(panel); return; }
   panel.innerHTML = `<div class="empty">Загружаю финансы…</div>`;
   let meta = null, items = [];
   const draw = ()=> drawFinanceHub(panel, dirSlug, meta||{}, items);
@@ -3993,7 +3992,8 @@ function finCompute(items, meta){
 }
 function drawFinanceHub(panel, dirSlug, meta, items){
   const c = finCompute(items, meta);
-  const SUBS = (dirSlug==='academy' && isRealAdmin()) ? [['alem','Учёт Alem Entertainment'], ...FIN_SUBS] : FIN_SUBS;
+  const SUBS = dirSlug==='academy' ? [['budget','Бюджет'],['model','Финансовая модель']] : FIN_SUBS;
+  if(!SUBS.some(([k])=>k===finSub)) finSub = SUBS[0][0];
   const nav = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${SUBS.map(([k,l])=>`<button data-fsub="${k}" class="${finSub===k?'active':''}">${l}</button>`).join('')}</div>`;
   const pf = (f,p)=> `факт ${fmtMoney(f)} из ${fmtMoney(p)}${p?` · ${Math.round(f/p*100)}%`:''}`;
   let body = '';
@@ -5206,7 +5206,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611291035';
+const APP_VERSION = '202611291115';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
