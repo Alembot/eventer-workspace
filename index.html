@@ -550,7 +550,7 @@ const MENTION_TARGETS = [
 
 const ACADEMY_SHEETS = {
   2026: '1iPnCtqxLoMNb3Ykh3sMHtB-AA27w35DYa1v_ZXI9RY8',
-  2027: '1u3L0masfYUKqwvD4ByxGqtYJxbzQfmFf8UUQuBZWXAs',
+  2027: '1pqRX-aD6Apax5ub8CKtlDQmiTAcNLejLQAKcRKCMzL4',
   2028: '1_p8DMjijzkbOo3Y6DZf2OOTTTz9jO2Um2bHvh2KEjME',
 };
 
@@ -2292,7 +2292,7 @@ function render(){
   if(state.tab==='home' && DIR_HOME_SLUGS.includes(dir.slug)) renderDirHome(panel, dir.slug);
   else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinanceHub(panel, dir.slug);
   else if(state.tab==='marketing' && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug);
-  else if(state.tab==='budgets' && dir.slug==='finance') renderBudgets(panel);
+  else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
   else if(state.tab==='alem' && dir.slug==='finance') renderAlemFinance(panel);
   else if(state.tab==='messages' && dir.slug==='academy') renderAcademyMessageArchive(panel);
@@ -3962,6 +3962,348 @@ function afRules(body){
     <div class="card"><h3 style="font-size:14px;margin:0 0 6px">Журнал изменений</h3><div class="list">${aud.map(a=>`<div class="item" style="justify-content:space-between;gap:10px"><div class="txt"><b>${finEsc(AN[a.entity_type]||a.entity_type)}</b> <span style="color:var(--fg-muted);font-size:12px">${finEsc(AA[a.action]||a.action)}</span></div><span style="color:var(--fg-muted);font-size:12px;white-space:nowrap">${afD(a.created_at)}</span></div>`).join('')||'<div class="empty">Записей нет.</div>'}</div></div>`;
 }
 
+// ===== Бюджет Академии как P&L: план из финансовой модели, факт из учёта Alem (29.11.2026) =====
+// Финансовый отдел → «Бюджеты» строит и утверждает; Академия → «Финансы» → «Бюджет» только читает снимок из collection 'fin_budget'.
+const BUD_SHEETS = { 2026: ACADEMY_SHEETS[2026], 2027: ACADEMY_SHEETS[2027] };
+const BUD_MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const BUD_PROJECT = 'pr-academy';
+// статья модели → статьи учёта Alem (то, что не названо, ведётся вручную по месяцам)
+const BUD_MAP = [
+  [/^Штатное расписание/i, ['Штатные сотрудники','Налоги и отчисления с заработной платы']],
+  [/^Реклама/i, ['Расходы на маркетинг и рекламу','Расходы на рекламный кабинет']],
+  [/^Обслуживание IT/i, ['Разработка IT проекта']],
+  [/^Лицензии/i, ['Подписка на программы']],
+  [/^Эксперт/i, ['Гонорар экспертов']],
+  [/контент.?фабрик/i, ['Производство контента продукта','Фото-видео съёмка']],
+  [/^Аренда учебного/i, ['Аренда площадки']],
+  [/^Вода и кофе/i, ['Питание']],
+  [/^Маркетинговое агентство/i, ['По договору']],
+  [/^BackOffice/i, ['Аутсорсинг услуг бухгалтерии']],
+  [/^Банковское обслуживание/i, ['Комиссия Банка']],
+  [/^Наставники/i, ['Гонорар']],
+];
+const BUD_FIN_CATS = /займ|заём|валют|зачислени|списани|конвертаци/i;
+const BUD_INCOME_CATS = ['Поступление от проектов','Прочие доходы'];
+const BUD_STATUS = {
+  draft:['Черновик',''],
+  approved:['Утверждён финансовым отделом','good'],
+  sent:['Направлен в Академию','warn'],
+  accepted:['Принят руководителем Академии','good'],
+};
+const BUD = { year:2027, per:'year', m:0 };
+function budN(n){ return n==null||isNaN(n) ? '—' : Math.round(n).toLocaleString('ru-RU').replace(/ /g,' '); }
+function budIdx(){
+  const all = [...Array(12).keys()];
+  if(BUD.per==='month') return [BUD.m];
+  if(BUD.per==='q') return [0,1,2].map(i=>Math.floor(BUD.m/3)*3+i);
+  if(BUD.per==='ytd') return all.filter(i=>i<=BUD.m);
+  return all;
+}
+function budSum(arr, idx){ return arr ? idx.reduce((s,i)=>s+(Number(arr[i])||0),0) : null; }
+function budCatsFor(name){ for(const [re,cats] of BUD_MAP) if(re.test(name)) return cats; return null; }
+
+// ---- план из Google Sheets (модель Академии) ----
+async function budFetchPlan(year){
+  const id = BUD_SHEETS[year];
+  if(!id) throw Object.assign(new Error('no_sheet'), { code:'no_sheet' });
+  const [pnl, pf] = await Promise.all([
+    gvizFetchValues(id, `P&L ${year}`, 'A1:O40'),
+    gvizFetchValues(id, 'План-факт', 'A1:AL40'),
+  ]);
+  const n = v=> { const x = (typeof v==='number') ? v : parseMoney(v); return x==null||isNaN(x) ? 0 : x; };
+  const monthsOf = r=> [...Array(12).keys()].map(i=> n(r[i+1]));
+  const isNum = v=> typeof v==='number' || (parseMoney(v)!==null);
+  const expenses = []; let revenue = Array(12).fill(0);
+  for(const r of pnl.values){
+    const name = String((r||[])[0]||'').trim();
+    if(!name || name==='Месяц №') continue;
+    if(name==='Итого расходы') break;
+    let cnt = 0; for(let i=1;i<=12;i++) if(isNum(r[i])) cnt++;
+    if(cnt<12) continue;
+    expenses.push({ name, plan: monthsOf(r) });
+  }
+  const revRow = findRow(pnl.values, 'Выручка'); if(revRow) revenue = monthsOf(revRow);
+  const income = [], taxes = [];
+  for(const r of pf.values){
+    const name = String((r||[])[0]||'').trim(), type = String((r||[])[1]||'').trim();
+    if(!name) continue;
+    const plan = [...Array(12).keys()].map(i=> n(r[2+3*i]));
+    if(type==='Доход') income.push({ name, plan });
+    else if(type==='Налог') taxes.push({ name, plan });
+  }
+  let warn = '';
+  if(!income.length) income.push({ name:'Выручка', plan: revenue });
+  else {
+    const a = income.reduce((s,x)=>s+x.plan.reduce((p,c)=>p+c,0),0), b = revenue.reduce((p,c)=>p+c,0);
+    if(b && Math.abs(a-b)/b > 0.01) warn = `Сумма доходов по продуктам во вкладке «План-факт» (${budN(a)} ₸) не равна «Выручке» в P&L (${budN(b)} ₸). Проверьте модель.`;
+  }
+  return { year, income, expenses, taxes, warn, fetchedAt: Date.now() };
+}
+
+// ---- факт из учёта Alem по проекту «Академия Eventer» ----
+function budCalcFact(plan, ops, manual){
+  manual = manual || {};
+  const catToArt = {};
+  plan.expenses.forEach(e=>{ const cats = budCatsFor(e.name); if(cats) cats.forEach(c=>{ if(!catToArt[c]) catToArt[c] = e.name; }); });
+  const zero = ()=> Array(12).fill(0);
+  const by = {}; plan.expenses.forEach(e=>{ by[e.name] = zero(); });
+  const incomeFact = zero(), other = zero(), otherCats = {};
+  let opsCount = 0;
+  ops.forEach(o=>{
+    if(o.project_id!==BUD_PROJECT) return;
+    const d = String(o.date||''); if(d.slice(0,4)!==String(plan.year)) return;
+    const m = Number(d.slice(5,7))-1; if(!(m>=0&&m<12)) return;
+    const cat = o.category||'', amt = Number(o.amount)||0;
+    if(BUD_FIN_CATS.test(cat) || !amt) return;
+    opsCount++;
+    if(amt>0){
+      if(BUD_INCOME_CATS.includes(cat)) incomeFact[m] += amt; else other[m] -= amt;
+    } else {
+      const art = catToArt[cat];
+      if(art) by[art][m] += -amt; else { other[m] += -amt; otherCats[cat] = (otherCats[cat]||0) - amt; }
+    }
+  });
+  const isManual = {};
+  plan.expenses.forEach(e=>{
+    if(!budCatsFor(e.name)){
+      isManual[e.name] = true;
+      const mm = manual[e.name] || {};
+      by[e.name] = [...Array(12).keys()].map(i=> Number(mm[i])||0);
+    }
+  });
+  return { income:incomeFact, by, other, otherCats, isManual, opsCount };
+}
+function budModel(plan, fact){
+  return {
+    year: plan.year, warn: plan.warn||'',
+    income: plan.income.map(x=>({ name:x.name, plan:x.plan })),
+    incomeFact: fact.income,
+    expenses: plan.expenses.map(e=>({ name:e.name, plan:e.plan, fact:fact.by[e.name], manual: !!fact.isManual[e.name] })),
+    other: fact.other, otherCats: fact.otherCats,
+    taxes: plan.taxes.map(x=>({ name:x.name, plan:x.plan })),
+    opsCount: fact.opsCount,
+  };
+}
+
+// ---- таблица план/факт (одна и для финансового отдела, и для Академии) ----
+function budTableHtml(M, canEdit){
+  const idx = budIdx();
+  const dev = (plan, fact, kind)=>{
+    if(fact==null) return ['', ''];
+    const diff = fact - plan;
+    if(!plan && !fact) return ['', ''];
+    const pct = plan ? diff/Math.abs(plan)*100 : null;
+    const bad = kind==='exp' ? diff>0.5 : diff<-0.5;
+    const col = Math.abs(diff)<0.5 ? '' : (bad ? 'var(--bad)' : 'var(--good)');
+    const t1 = `<span style="color:${col}">${diff>0?'+':''}${budN(diff)}</span>`;
+    const t2 = pct==null ? `<span style="color:var(--bad)">нет в плане</span>` : `<span style="color:${col}">${pct>0?'+':''}${pct.toFixed(0)}%</span>`;
+    return [t1, t2];
+  };
+  const td = 'padding:7px 8px;text-align:right;white-space:nowrap';
+  const row = (label, plan, fact, kind, o)=>{
+    o = o||{};
+    const p = budSum(plan, idx), f = fact==null ? null : budSum(fact, idx);
+    const [d1, d2] = dev(p, f, kind);
+    const bold = o.bold ? 'font-weight:600;' : '';
+    const bg = o.bold ? 'background:var(--surface-2);' : '';
+    const edit = o.edit && canEdit && BUD.per==='month' ? ` data-bedit="${finEsc(o.edit)}" style="${td};cursor:pointer;text-decoration:underline dotted"` : ` style="${td}"`;
+    return `<tr style="border-top:1px solid var(--border);${bold}${bg}">
+      <td style="padding:7px 8px;max-width:360px">${finEsc(label)}${o.note?` <span style="color:var(--fg-muted);font-size:11.5px;font-weight:400">${o.note}</span>`:''}</td>
+      <td class="num" style="${td}">${budN(p)}</td>
+      <td class="num"${edit}>${f==null?'—':budN(f)}</td>
+      <td class="num" style="${td}">${d1}</td>
+      <td class="num" style="${td}">${d2}</td></tr>`;
+  };
+  const head = t=> `<tr><td colspan="5" style="padding:12px 8px 4px;font-weight:600">${t}</td></tr>`;
+  const sumArr = (list, key)=> [...Array(12).keys()].map(i=> list.reduce((s,x)=>s+(Number(x[key]&&x[key][i])||0),0));
+  const incPlan = sumArr(M.income,'plan');
+  const expPlan = sumArr(M.expenses,'plan');
+  const expFact = [...Array(12).keys()].map(i=> M.expenses.reduce((s,e)=>s+(Number(e.fact&&e.fact[i])||0),0) + (Number(M.other&&M.other[i])||0));
+  const profPlan = incPlan.map((v,i)=>v-expPlan[i]);
+  const profFact = (M.incomeFact||[]).map((v,i)=>v-expFact[i]);
+  const taxPlan = sumArr(M.taxes||[],'plan');
+  const otherNote = Object.keys(M.otherCats||{}).length ? Object.entries(M.otherCats).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k])=>finEsc(k)).join(', ') : '';
+  const periodLabel = BUD.per==='year' ? `${M.year} год` : BUD.per==='month' ? `${BUD_MONTHS[BUD.m]} ${M.year}` : BUD.per==='q' ? `${Math.floor(BUD.m/3)+1} квартал ${M.year}` : `январь–${BUD_MONTHS[BUD.m].toLowerCase()} ${M.year}`;
+  return `<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:6px">Период: ${periodLabel} · суммы в тенге</div>
+  <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+    <thead><tr style="color:var(--fg-muted);font-size:12px"><th style="text-align:left;padding:6px 8px;font-weight:500">Статья</th><th style="text-align:right;padding:6px 8px;font-weight:500">План</th><th style="text-align:right;padding:6px 8px;font-weight:500">Факт</th><th style="text-align:right;padding:6px 8px;font-weight:500">Откл., ₸</th><th style="text-align:right;padding:6px 8px;font-weight:500">Откл., %</th></tr></thead>
+    <tbody>
+      ${head('Доходы')}
+      ${M.income.map(x=> row(x.name, x.plan, null, 'inc', { note: M.income.length>1 ? '' : '' })).join('')}
+      ${row('Итого доходы', incPlan, M.incomeFact, 'inc', { bold:true, note:'<span title="Факт по продуктам в учёте не делится">факт — общий</span>' })}
+      ${head('Расходы')}
+      ${M.expenses.map(e=> row(e.name, e.plan, e.fact, 'exp', e.manual ? { note:'вручную', edit:e.name } : {})).join('')}
+      ${row('Прочие расходы учёта (нет в модели)', Array(12).fill(0), M.other, 'exp', { note: otherNote })}
+      ${row('Итого расходы', expPlan, expFact, 'exp', { bold:true })}
+      ${head('Прибыль')}
+      ${row('Прибыль до налогов', profPlan, profFact, 'inc', { bold:true })}
+      ${taxPlan.some(v=>v) ? row('Налоги на доход (КПН, НДС) — по плану', taxPlan, null, 'exp') + row('Прибыль после налогов — по плану', profPlan.map((v,i)=>v-taxPlan[i]), null, 'inc', { bold:true }) : ''}
+    </tbody></table></div>
+  ${M.warn ? `<div class="banner warn" style="margin-top:10px">${finEsc(M.warn)}</div>` : ''}
+  <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Факт — из учёта Alem Entertainment по проекту «Академия Eventer»${M.opsCount!=null?` (${M.opsCount} операций за год)`:''}. Статьи с пометкой «вручную» не имеют пары в учёте.${canEdit && BUD.per!=='month' ? ' Чтобы ввести факт вручную, выберите период «Месяц».' : ''}</div>`;
+}
+function budControlsHtml(years){
+  const yb = years.map(y=>`<button data-by="${y}" class="${BUD.year===y?'active':''}">${y}</button>`).join('');
+  const pb = [['month','Месяц'],['q','Квартал'],['ytd','С начала года'],['year','Год']].map(([k,l])=>`<button data-bp="${k}" class="${BUD.per===k?'active':''}">${l}</button>`).join('');
+  const ms = `<select data-bm style="background:var(--surface-2);border:1px solid var(--border);border-radius:7px;color:var(--fg);padding:6px 8px;font:inherit;${BUD.per==='year'?'display:none':''}">${BUD_MONTHS.map((m,i)=>`<option value="${i}" ${BUD.m===i?'selected':''}>${m}</option>`).join('')}</select>`;
+  return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><div class="yeartabs" style="margin:0">${yb}</div><div class="yeartabs" style="margin:0;flex-wrap:wrap">${pb}</div>${ms}</div>`;
+}
+function budStatusHtml(doc){
+  const st = (doc && doc.status) || 'draft', [lab, cls] = BUD_STATUS[st] || BUD_STATUS.draft;
+  const when = ts=> ts ? new Date(ts).toLocaleDateString('ru-RU') : '';
+  let extra = '';
+  if(st==='approved' && doc.approvedAt) extra = ` · ${when(doc.approvedAt)}`;
+  if(st==='sent' && doc.sentAt) extra = ` · ${when(doc.sentAt)}`;
+  if(st==='accepted' && doc.acceptedAt) extra = ` · ${when(doc.acceptedAt)}, ${finEsc(doc.acceptedBy||'')}`;
+  return `<span class="pill ${cls}">${lab}${extra}</span>`;
+}
+function budCommentsHtml(doc){
+  const list = (doc && doc.comments) || [];
+  return `<div class="card" style="margin-top:12px"><h3 style="font-size:14px;margin:0 0 8px">Комментарии к бюджету</h3>
+    ${list.length ? list.map(c=>`<div style="margin-bottom:8px"><div style="font-size:12px;color:var(--fg-muted)">${finEsc(c.by||'')} · ${new Date(c.ts).toLocaleString('ru-RU')}</div><div>${finEsc(c.text)}</div></div>`).join('') : '<div class="empty">Комментариев пока нет.</div>'}
+    <div class="row" style="gap:8px;margin-top:8px"><input id="budCmt" placeholder="Комментарий к доходной или расходной части" style="flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;color:var(--fg);padding:8px 10px;font:inherit"><button class="btn" id="budCmtBtn" style="flex:none">Отправить</button></div></div>`;
+}
+function budWho(){ return (currentProfile && (currentProfile.email||currentProfile.id)) || 'пользователь'; }
+function budSaveDoc(doc){ return db.collection('fin_budget').doc(doc.id).set({ ...doc, direction:'academy', ts: Date.now() }); }
+function budBindCommon(panel, doc, refresh){
+  const cb = panel.querySelector('#budCmtBtn');
+  if(cb) cb.addEventListener('click', async ()=>{
+    const inp = panel.querySelector('#budCmt'), text = (inp.value||'').trim(); if(!text) return;
+    const d = { ...doc, comments:[...(doc.comments||[]), { ts:Date.now(), by:budWho(), text }] };
+    try{ await budSaveDoc(d); }catch(e){ alert('Не удалось сохранить комментарий'); }
+  });
+  panel.querySelectorAll('[data-by]').forEach(b=> b.addEventListener('click', ()=>{ BUD.year = Number(b.dataset.by); refresh(true); }));
+  panel.querySelectorAll('[data-bp]').forEach(b=> b.addEventListener('click', ()=>{ BUD.per = b.dataset.bp; refresh(false); }));
+  const ms = panel.querySelector('[data-bm]'); if(ms) ms.addEventListener('change', ()=>{ BUD.m = Number(ms.value); refresh(false); });
+}
+
+// ---- Финансовый отдел → Бюджеты → «Бюджет Академии» ----
+function renderBudgetPL(panel){
+  if(!isRealAdmin()){ panel.innerHTML = '<div class="card"><div class="empty">Раздел доступен финансовому отделу.</div></div>'; return; }
+  panel.innerHTML = '<div class="empty">Загружаю план из финансовой модели и факт из учёта…</div>';
+  const S = { ops:null, doc:null, plan:null, planErr:'', docs:{} };
+  const keyOps = 'bud_ops', keyDoc = 'bud_doc';
+  [keyOps, keyDoc].forEach(k=>{ if(unsubs[k]){ try{unsubs[k]()}catch(e){} delete unsubs[k]; } });
+  let saving = false, lastSaved = '';
+  const docId = ()=> 'academy_'+BUD.year;
+  async function loadPlan(){
+    S.plan = null; S.planErr = '';
+    try{ S.plan = await budFetchPlan(BUD.year); }
+    catch(e){ S.planErr = e.code==='not_granted' ? 'Нет доступа к таблице модели (нужен доступ «по ссылке»)' : 'Не удалось прочитать финансовую модель'; }
+    draw();
+  }
+  function current(){
+    const doc = S.docs[docId()] || null;
+    const frozen = doc && doc.status && doc.status!=='draft' && doc.model && doc.model.plan;
+    const plan = frozen ? doc.model.plan : S.plan;
+    if(!plan) return { doc, M:null };
+    const fact = budCalcFact(plan, S.ops||[], (doc&&doc.manual)||{});
+    return { doc, plan, M: budModel(plan, fact), frozen };
+  }
+  async function maybeSave(c){
+    if(saving || !c.M || !S.ops) return;
+    const doc = c.doc || { id: docId(), status:'draft', comments:[], history:[], manual:{}, year:BUD.year };
+    const snap = JSON.stringify({ M:c.M, st:doc.status });
+    if(snap===lastSaved) return;
+    const stored = doc.model ? JSON.stringify({ M:doc.model.view, st:doc.status }) : '';
+    if(snap===stored){ lastSaved = snap; return; }
+    saving = true;
+    try{ await budSaveDoc({ ...doc, model:{ plan: c.plan, view: c.M }, updatedAt: Date.now() }); lastSaved = snap; }catch(e){ console.error('budget save failed', e); }
+    saving = false;
+  }
+  function draw(){
+    if(!S.ops || (!S.plan && !S.planErr && !S.docs[docId()])){ return; }
+    const c = current();
+    const doc = c.doc, st = (doc&&doc.status)||'draft';
+    const years = Object.keys(BUD_SHEETS).map(Number);
+    let body;
+    if(!c.M) body = `<div class="banner bad">${finEsc(S.planErr||'План не загружен')}</div>`;
+    else {
+      const btn = (a,l,cls)=> `<button class="btn ${cls||''}" data-bact="${a}" style="flex:none">${l}</button>`;
+      const acts = st==='draft' ? btn('approve','Утвердить бюджет')
+        : st==='approved' ? btn('send','Направить в Академию') + btn('draft','Вернуть в черновик','ghost')
+        : btn('draft','Вернуть в черновик','ghost');
+      const diffNote = (c.frozen && S.plan) ? (()=>{ const a = c.plan.expenses.reduce((s,e)=>s+e.plan.reduce((p,x)=>p+x,0),0), b = S.plan.expenses.reduce((s,e)=>s+e.plan.reduce((p,x)=>p+x,0),0); return Math.abs(a-b)>1 ? `<div class="banner warn">В финансовой модели план расходов изменился: ${budN(b)} ₸ вместо ${budN(a)} ₸ в утверждённом бюджете. Чтобы взять новый план, верните бюджет в черновик.</div>` : ''; })() : '';
+      body = `<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <div>${budStatusHtml(doc)}${c.frozen?' <span style="font-size:12px;color:var(--fg-muted)">план закреплён утверждением</span>':''}</div>
+          <div class="row" style="gap:8px">${acts}</div></div>
+        ${diffNote}${budControlsHtml(years)}${budTableHtml(c.M, true)}${budCommentsHtml(doc)}`;
+    }
+    panel.innerHTML = `<div class="banner" style="margin-bottom:12px">Бюджет Академии: план берётся из финансовой модели, факт — из учёта Alem. Финансовый отдел утверждает бюджет и направляет его руководителю Академии; тот видит его в Финансах → Бюджет, комментирует и принимает к исполнению.</div>
+      ${body}`;
+    if(c.M){
+      budBindCommon(panel, doc||{ id:docId() }, (reload)=>{ if(reload) loadPlan(); else draw(); });
+      panel.querySelectorAll('[data-bact]').forEach(b=> b.addEventListener('click', async ()=>{
+        const a = b.dataset.bact; const base = doc || { id:docId(), status:'draft', comments:[], history:[], manual:{}, year:BUD.year };
+        const lab = { approve:'Утвердить бюджет '+BUD.year+'? План будет закреплён.', send:'Направить бюджет руководителю Академии?', draft:'Вернуть бюджет в черновик? План снова будет браться из модели.' }[a];
+        if(!confirm(lab)) return;
+        const d = { ...base, model:{ plan:c.plan, view:c.M }, history:[...(base.history||[]), { ts:Date.now(), by:budWho(), action:a }] };
+        if(a==='approve'){ d.status='approved'; d.approvedAt=Date.now(); }
+        if(a==='send'){ d.status='sent'; d.sentAt=Date.now(); }
+        if(a==='draft'){ d.status='draft'; delete d.approvedAt; delete d.sentAt; delete d.acceptedAt; delete d.acceptedBy; if(S.plan) d.model = { plan:S.plan, view:budModel(S.plan, budCalcFact(S.plan, S.ops||[], base.manual||{})) }; }
+        try{ await budSaveDoc(d); }catch(e){ alert('Не удалось сохранить'); }
+      }));
+      panel.querySelectorAll('[data-bedit]').forEach(td=> td.addEventListener('click', async ()=>{
+        const name = td.dataset.bedit, base = doc || { id:docId(), status:'draft', comments:[], history:[], manual:{}, year:BUD.year };
+        const cur = ((base.manual||{})[name]||{})[BUD.m] || 0;
+        const v = prompt(`Факт «${name}» за ${BUD_MONTHS[BUD.m].toLowerCase()} ${BUD.year}, ₸`, String(cur));
+        if(v===null) return;
+        const num = parseMoney(v); if(num===null){ alert('Нужна сумма цифрами'); return; }
+        const manual = { ...(base.manual||{}), [name]: { ...((base.manual||{})[name]||{}), [BUD.m]: num } };
+        try{ await budSaveDoc({ ...base, manual, model: base.model || { plan:c.plan, view:c.M } }); }catch(e){ alert('Не удалось сохранить'); }
+      }));
+      maybeSave(c);
+    }
+  }
+  unsubs[keyOps] = db.collection('fin_operations').onSnapshot(snap=>{ S.ops = snap.docs.map(d=>({ ...d.data(), id:d.id })); draw(); }, ()=>{ S.ops = []; draw(); });
+  unsubs[keyDoc] = db.collection('fin_budget').onSnapshot(snap=>{ S.docs = {}; snap.docs.forEach(d=>{ S.docs[d.id] = { ...d.data(), id:d.id }; }); draw(); }, ()=>{ S.docs = {}; draw(); });
+  loadPlan();
+}
+
+// ---- Академия → Финансы → «Бюджет»: только чтение утверждённого бюджета ----
+function renderBudgetRead(panel){
+  panel.innerHTML = '<div class="empty">Загружаю бюджет…</div>';
+  const key = 'bud_read';
+  if(unsubs[key]){ try{unsubs[key]()}catch(e){} delete unsubs[key]; }
+  let docs = [];
+  const adminView = isRealAdmin();
+  function draw(){
+    const visible = docs.filter(d=> adminView || d.status==='sent' || d.status==='accepted').sort((a,b)=> (b.year||0)-(a.year||0));
+    if(!visible.length){
+      panel.innerHTML = `<div class="card"><div class="empty">Бюджет ещё не направлен финансовым отделом. Как только он будет утверждён и отправлен, он появится здесь: доходы и расходы, план и факт.</div></div>`;
+      return;
+    }
+    if(!visible.some(d=>d.year===BUD.year)) BUD.year = visible[0].year;
+    const doc = visible.find(d=>d.year===BUD.year);
+    const M = doc.model && doc.model.view;
+    const st = doc.status;
+    let acts = '';
+    if(st==='sent') acts = `<button class="btn" id="budAccept" style="flex:none">Принять бюджет и начать исполнение</button>`;
+    panel.innerHTML = `<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div>${budStatusHtml(doc)}</div><div class="row" style="gap:8px">${acts}</div></div>
+      ${st==='sent' ? '<div class="banner warn">Финансовый отдел направил бюджет на ваше рассмотрение. Посмотрите доходную и расходную части, оставьте комментарии и примите бюджет к исполнению.</div>' : ''}
+      ${budControlsHtml(visible.map(d=>d.year).sort())}
+      ${M ? budTableHtml(M, false) : '<div class="empty">Данные бюджета пусты.</div>'}
+      ${budCommentsHtml(doc)}`;
+    budBindCommon(panel, doc, ()=>draw());
+    const ab = panel.querySelector('#budAccept');
+    if(ab) ab.addEventListener('click', async ()=>{
+      if(!confirm(`Принять бюджет ${doc.year}: доходную и расходную части — и начать исполнять?`)) return;
+      const d = { ...doc, status:'accepted', acceptedAt:Date.now(), acceptedBy:budWho(), history:[...(doc.history||[]), { ts:Date.now(), by:budWho(), action:'accept' }] };
+      try{ await budSaveDoc(d); }catch(e){ alert('Не удалось сохранить'); }
+    });
+  }
+  unsubs[key] = db.collection('fin_budget').where('direction','==','academy').onSnapshot(snap=>{ docs = snap.docs.map(d=>({ ...d.data(), id:d.id })); draw(); }, ()=>{ docs = []; draw(); });
+}
+
+// ---- Финансовый отдел → «Бюджеты»: P&L Академии + прежние лимиты по статьям (для заявок) ----
+let budTab = 'pl';
+function renderBudgetsTab(panel){
+  panel.innerHTML = `<div class="yeartabs" style="margin-bottom:14px"><button data-bt="pl" class="${budTab==='pl'?'active':''}">Бюджет Академии</button><button data-bt="lim" class="${budTab==='lim'?'active':''}">Лимиты по статьям для заявок</button></div><div id="budBox"></div>`;
+  panel.querySelectorAll('[data-bt]').forEach(b=> b.addEventListener('click', ()=>{ budTab = b.dataset.bt; renderBudgetsTab(panel); }));
+  const box = panel.querySelector('#budBox');
+  if(budTab==='pl') renderBudgetPL(box); else renderBudgets(box);
+}
+
 function renderFinanceHub(panel, dirSlug){
   panel.innerHTML = `<div class="empty">Загружаю финансы…</div>`;
   let meta = null, items = [];
@@ -4021,6 +4363,8 @@ function drawFinanceHub(panel, dirSlug, meta, items){
     body = `<div id="afBox"></div>`;
   } else if(finSub==='model'){
     body = `<div id="finModelBox"></div>`;
+  } else if(finSub==='budget' && dirSlug==='academy'){
+    body = `<div id="budPLBox"></div>`;
   } else if(finSub==='budget'){
     const rowsFor = grp=> items.filter(d=>d.data.kind==='budget' && d.data.group===grp).sort((a,b)=> (a.data.month||'')<(b.data.month||'')?-1:1);
     body = `
@@ -4053,6 +4397,7 @@ function drawFinanceHub(panel, dirSlug, meta, items){
   panel.querySelectorAll('[data-fsub]').forEach(b=> b.addEventListener('click', ()=>{ finSub = b.dataset.fsub; drawFinanceHub(panel, dirSlug, meta, items); }));
   if(finSub==='model') renderFinance(panel.querySelector('#finModelBox'), dirSlug);
   if(finSub==='alem') renderAlemFinance(panel.querySelector('#afBox'));
+  if(finSub==='budget' && dirSlug==='academy') renderBudgetRead(panel.querySelector('#budPLBox'));
   panel.querySelectorAll('[data-fadd]').forEach(b=> b.addEventListener('click', ()=> openFinItemModal(dirSlug, b.dataset.fadd, null, b.dataset.fadd==='payment'?{type:'Платёж',status:'План'}:{})));
   panel.querySelectorAll('.fin-row').forEach(el=> el.addEventListener('click', ()=>{ const it = items.find(d=>d.id===el.dataset.id); if(it) openFinItemModal(dirSlug, it.data.kind, it.id, it.data); }));
 }
@@ -5207,7 +5552,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611291140';
+const APP_VERSION = '202611291200';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
