@@ -3990,7 +3990,7 @@ const BUD_STATUS = {
   sent:['Направлен в Академию','warn'],
   accepted:['Принят руководителем Академии','good'],
 };
-const BUD = { year:2027, per:'year', m:0 };
+const BUD = { year:2027, per:'year', m:0, open:{ inc:false, exp:false } };
 function budN(n){ return n==null||isNaN(n) ? '—' : Math.round(n).toLocaleString('ru-RU').replace(/ /g,' '); }
 function budIdx(){
   const all = [...Array(12).keys()];
@@ -4107,8 +4107,10 @@ function budTableHtml(M, canEdit){
     const bold = o.bold ? 'font-weight:600;' : '';
     const bg = o.bold ? 'background:var(--surface-2);' : '';
     const edit = o.edit && canEdit && BUD.per==='month' ? ` data-bedit="${finEsc(o.edit)}" style="${td};cursor:pointer;text-decoration:underline dotted"` : ` style="${td}"`;
+    const tg = o.toggle ? `<button data-btog="${o.toggle}" title="${BUD.open[o.toggle]?'Свернуть':'Развернуть'}" style="width:22px;height:22px;margin-right:8px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--fg);cursor:pointer;line-height:1;padding:0;font-weight:600">${BUD.open[o.toggle]?'−':'+'}</button>` : '';
+    const ind = o.indent ? 'padding-left:38px;' : '';
     return `<tr style="border-top:1px solid var(--border);${bold}${bg}">
-      <td style="padding:7px 8px;max-width:360px">${finEsc(label)}${o.note?` <span style="color:var(--fg-muted);font-size:11.5px;font-weight:400">${o.note}</span>`:''}</td>
+      <td style="padding:7px 8px;max-width:360px;${ind}">${tg}${finEsc(label)}${o.note?` <span style="color:var(--fg-muted);font-size:11.5px;font-weight:400">${o.note}</span>`:''}</td>
       <td class="num" style="${td}">${budN(p)}</td>
       <td class="num"${edit}>${f==null?'—':budN(f)}</td>
       <td class="num" style="${td}">${d1}</td>
@@ -4128,13 +4130,10 @@ function budTableHtml(M, canEdit){
   <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
     <thead><tr style="color:var(--fg-muted);font-size:12px"><th style="text-align:left;padding:6px 8px;font-weight:500">Статья</th><th style="text-align:right;padding:6px 8px;font-weight:500">План</th><th style="text-align:right;padding:6px 8px;font-weight:500">Факт</th><th style="text-align:right;padding:6px 8px;font-weight:500">Откл., ₸</th><th style="text-align:right;padding:6px 8px;font-weight:500">Откл., %</th></tr></thead>
     <tbody>
-      ${head('Доходы')}
-      ${M.income.map(x=> row(x.name, x.plan, null, 'inc', { note: M.income.length>1 ? '' : '' })).join('')}
-      ${row('Итого доходы', incPlan, M.incomeFact, 'inc', { bold:true, note:'<span title="Факт по продуктам в учёте не делится">факт — общий</span>' })}
-      ${head('Расходы')}
-      ${M.expenses.map(e=> row(e.name, e.plan, e.fact, 'exp', e.manual ? { note:'вручную', edit:e.name } : {})).join('')}
-      ${row('Прочие расходы учёта (нет в модели)', Array(12).fill(0), M.other, 'exp', { note: otherNote })}
-      ${row('Итого расходы', expPlan, expFact, 'exp', { bold:true })}
+      ${row('Доходы', incPlan, M.incomeFact, 'inc', { bold:true, toggle:'inc', note:'<span title="Факт по продуктам в учёте не делится">факт — общий</span>' })}
+      ${BUD.open.inc ? M.income.map(x=> row(x.name, x.plan, null, 'inc', { indent:true })).join('') : ''}
+      ${row('Расходы', expPlan, expFact, 'exp', { bold:true, toggle:'exp' })}
+      ${BUD.open.exp ? M.expenses.map(e=> row(e.name, e.plan, e.fact, 'exp', Object.assign({ indent:true }, e.manual ? { note:'вручную', edit:e.name } : {}))).join('') + row('Прочие расходы учёта (нет в модели)', Array(12).fill(0), M.other, 'exp', { note: otherNote, indent:true }) : ''}
       ${head('Прибыль')}
       ${row('Прибыль до налогов', profPlan, profFact, 'inc', { bold:true })}
       ${taxPlan.some(v=>v) ? row('Налоги на доход (КПН, НДС) — по плану', taxPlan, null, 'exp') + row('Прибыль после налогов — по плану', profPlan.map((v,i)=>v-taxPlan[i]), null, 'inc', { bold:true }) : ''}
@@ -4172,6 +4171,7 @@ function budBindCommon(panel, doc, refresh){
     const d = { ...doc, comments:[...(doc.comments||[]), { ts:Date.now(), by:budWho(), text }] };
     try{ await budSaveDoc(d); }catch(e){ alert('Не удалось сохранить комментарий'); }
   });
+  panel.querySelectorAll('[data-btog]').forEach(b=> b.addEventListener('click', ()=>{ BUD.open[b.dataset.btog] = !BUD.open[b.dataset.btog]; refresh(false); }));
   panel.querySelectorAll('[data-by]').forEach(b=> b.addEventListener('click', ()=>{ BUD.year = Number(b.dataset.by); refresh(true); }));
   panel.querySelectorAll('[data-bp]').forEach(b=> b.addEventListener('click', ()=>{ BUD.per = b.dataset.bp; refresh(false); }));
   const ms = panel.querySelector('[data-bm]'); if(ms) ms.addEventListener('change', ()=>{ BUD.m = Number(ms.value); refresh(false); });
@@ -5552,7 +5552,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611291200';
+const APP_VERSION = '202611291215';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
