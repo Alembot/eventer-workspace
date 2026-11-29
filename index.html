@@ -913,7 +913,7 @@ function parseRoute(){
     const h = (location.hash||'').replace('#','');
     const [dir, tab] = h.split('/');
     state.dir = empDir;
-    state.tab = (dir===empDir && tab) ? tab : (DIR_HOME_SLUGS.includes(empDir)?'home':'tasks');
+    state.tab = (dir===empDir && tab) ? tab : defTab(empDir);
     return;
   }
   const h = (location.hash||'').replace('#','');
@@ -929,7 +929,7 @@ function parseRoute(){
   // а не в Академию (решение Кайрата 07.11.2026: приложение всегда открывается с Главной)
   if(!DIRECTIONS.find(d=>d.slug===dir)){ state.dir = 'home'; state.tab = null; return; }
   state.dir = dir;
-  state.tab = tab || (DIR_HOME_SLUGS.includes(dir)?'home':'tasks');
+  state.tab = tab || defTab(dir);
 }
 window.addEventListener('hashchange', ()=>{ parseRoute(); render(); });
 
@@ -973,7 +973,7 @@ function renderRail(){
   ul.innerHTML = html;
   ul.querySelectorAll('.rail-item').forEach(el=>{
     el.addEventListener('click', ()=>{
-      location.hash = el.dataset.dir==='team' ? '#team' : el.dataset.dir==='processes' ? '#processes/requests' : '#'+el.dataset.dir+'/'+(DIR_HOME_SLUGS.includes(el.dataset.dir)?'home':'tasks');
+      location.hash = el.dataset.dir==='team' ? '#team' : el.dataset.dir==='processes' ? '#processes/requests' : '#'+el.dataset.dir+'/'+defTab(el.dataset.dir);
     });
   });
   const brand = document.getElementById('railBrand');
@@ -1093,7 +1093,7 @@ function tabsForDirBase(slug){
   tabs.push(base[0]);
   if(DIRS_WITH_FINANCE_AND_MESSAGES.includes(slug)) tabs.push(['finance','Финансы']);
   if(DIRS_WITH_MARKETING.includes(slug)) tabs.push(['marketing','Маркетинг и продажи']);
-  if(slug==='finance'){ if(isRealAdmin()) tabs.push(['alem','Alem Entertainment']); tabs.push(['budgets','Бюджеты'], ['cash','Платёжный календарь']); }
+  if(slug==='finance'){ if(isRealAdmin()) tabs.unshift(['alem','Главная']); tabs.push(['budgets','Бюджеты'], ['cash','Платёжный календарь']); }
   tabs.push(base[1], base[2], base[3]);
   // Вкладка «Сообщения» убрана 13.11.2026: Кайрату — только лента «Мне» на главной.
   return tabs;
@@ -2019,6 +2019,7 @@ function renderProcesses(panel){
 //   collection 'messages', direction, chat:true, thread ('g:<slug>' или 'dm:<ключ1>|<ключ2>' — ключи по алфавиту),
 //   participants (только для личного), author, authorKey, text, ts, ask:true (если нужно согласование Кайрата).
 const DIR_HOME_SLUGS = ['afisha','academy'];
+function defTab(slug){ return DIR_HOME_SLUGS.includes(slug) ? 'home' : (slug==='finance' && isRealAdmin() ? 'alem' : 'tasks'); }
 const CHAT_RMS = { afisha:[['rm:afisha-app','Менеджер фронта'],['rm:afisha-db','Менеджер бэка'],['rm:afisha-marketing','Маркетолог'],['rm:afisha-content','Продюсер контент-фабрики'],['rm:afisha-special','Продюсер спецпроектов'],['rm:afisha-journal','Главный редактор журнала'],['rm:afisha-design','Веб-дизайнер'],['rm:afisha-partners','Менеджер по партнёрам'],['rm:afisha-eventer','Менеджер Eventer']],
   academy:[['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
 const DIR_HEAD_NAMES = { afisha:'Главный менеджер Афиши', academy:'Главный менеджер Академии' };
@@ -5206,7 +5207,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611291115';
+const APP_VERSION = '202611291140';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
