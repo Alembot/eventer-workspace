@@ -4623,7 +4623,7 @@ function mktDevSpan(fact, plan){
 // KPI/воронка/чек-лист — в документе collection 'marketing' (doc = direction);
 // списки — в collection 'mkt_items' с полем kind.
 const MKT_GROUPS = [
-  ['Маркетинг', [['kpi','KPI'],['funnel','Воронка'],['campaigns','Рекламные кампании'],['readiness','Готовность к запуску']]],
+  ['Маркетинг', [['kpi','KPI'],['funnel','Воронка'],['campaigns','Рекламные кампании'],['readiness','Готовность к запуску'],['mplan','Маркетинг-план'],['strategy','Коммуникационная стратегия'],['research','Исследования'],['content','Контент-план'],['creatives','Креативы и тесты']]],
   ['Продажи',   [['scripts','Скрипты'],['objections','Возражения'],['consults','Консультации'],['orgs','Организации'],['plan','План продаж']]],
 ];
 const MKT_LISTS = {
@@ -4631,8 +4631,32 @@ const MKT_LISTS = {
     ['name','Название','text'],['channel','Канал','text'],
     ['target','Куда ведёт','select',['Игра','Онбординг','Страница Event Producer','Страница Bootcamp']],
     ['budget','Бюджет, ₸','money'],['spent','Потрачено, ₸','money'],
+    ['impr','Показы','int'],['leads','Лиды','int'],['booked','Записи на консультацию','int'],
     ['status','Статус','select',['Черновик','На согласовании','Идёт','Остановлена']]],
-    meta: v=>[v.channel, v.target, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:''] , badge:'status' },
+    meta: v=>[v.channel, v.target, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:'', v.leads!=null?`лидов ${fmtInt(v.leads)}`:'', (v.spent&&v.leads)?`цена лида ${fmtInt(v.spent/v.leads)} ₸`:''] , badge:'status' },
+  mplan: { add:'Добавить пункт плана', empty:'Плана пока нет. Добавьте, что запускаем и когда: кампании по неделям, бюджет, ответственные.', title:'name', fields:[
+    ['name','Что делаем','text'],['period','Когда (неделя, месяц)','text'],['owner','Ответственный','text'],
+    ['budget','Бюджет, ₸','money'],['goal','Цель (лиды, записи, студенты)','text'],['note','Комментарий','area'],
+    ['status','Статус','select',['Запланировано','В работе','Готово','Отложено']]],
+    meta: v=>[v.period, v.owner, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.goal], body:'note', badge:'status' },
+  strategy: { add:'Добавить раздел стратегии', empty:'Стратегии пока нет. Разделы: кому говорим, что именно, каким тоном, через какие каналы, чего не говорим.', title:'name', fields:[
+    ['name','Раздел','text'],['body','Текст','area'],['link','Ссылка на документ','text']],
+    meta: v=>[v.link], body:'body' },
+  research: { add:'Добавить исследование', empty:'Исследований пока нет. Итоги мая, аудитория, конкуренты, интервью со студентами.', title:'name', fields:[
+    ['name','Название','text'],['type','Тип','select',['Аудитория','Конкуренты','Интервью','Итоги кампании','Рынок']],
+    ['date','Дата','date'],['body','Главные выводы','area'],['link','Ссылка на файл','text']],
+    meta: v=>[v.type, v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'', v.link], body:'body' },
+  content: { add:'Добавить материал', empty:'Контент-плана пока нет. Планируйте ролики и посты: формат, тема, кто делает, что вышло.', title:'name', fields:[
+    ['name','Тема','text'],['format','Формат','select',['Reels','Пост','Карусель','Stories','Эфир']],
+    ['date','Дата выхода','date'],['owner','Кто делает','text'],['link','Ссылка на материал','text'],
+    ['views','Просмотры','int'],['clicks','Переходы','int'],['leads','Заявки','int'],
+    ['status','Статус','select',['Идея','Снимаем','Готово','Опубликовано']]],
+    meta: v=>[v.format, v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'', v.owner, v.views!=null?`просмотров ${fmtInt(v.views)}`:'', v.clicks!=null?`переходов ${fmtInt(v.clicks)}`:'', v.leads!=null?`заявок ${fmtInt(v.leads)}`:''], badge:'status' },
+  creatives: { add:'Добавить креатив', empty:'Креативов пока нет. Для каждого объявления: аудитория, угол, результат теста.', title:'name', fields:[
+    ['name','Креатив','text'],['angle','Угол (о чём говорит)','text'],['audience','Аудитория','text'],['campaign','Кампания','text'],
+    ['spent','Потрачено, ₸','money'],['leads','Лиды','int'],['booked','Записи на консультацию','int'],
+    ['note','Вывод','area'],['status','Статус','select',['Тест','Победитель','Слабый','Выключен']]],
+    meta: v=>[v.angle, v.audience, v.leads!=null?`лидов ${fmtInt(v.leads)}`:'', (v.spent&&v.leads)?`цена лида ${fmtInt(v.spent/v.leads)} ₸`:''], body:'note', badge:'status' },
   scripts: { add:'Добавить скрипт', empty:'Скриптов пока нет.', title:'name', fields:[
     ['name','Название','text'],['when','Когда используется','text'],['body','Текст скрипта','area']],
     meta: v=>[v.when], body:'body' },
@@ -5038,6 +5062,15 @@ function drawMarketing(panel, dirSlug, v, items){
     if(mktSub==='plan' && rows.length){
       const p = rows.reduce((s,r)=>s+(Number(r.data.plan)||0),0), f = rows.reduce((s,r)=>s+(Number(r.data.fact)||0),0);
       summary = `<div class="grid" style="margin-bottom:12px"><div class="kpi"><div class="label">План, студентов</div><div class="value num">${fmtInt(p)}</div></div><div class="kpi"><div class="label">Факт</div><div class="value num">${fmtInt(f)}</div><div class="sub">${mktDevSpan(f,p)}</div></div></div>`;
+    }
+    if(mktSub==='campaigns' && rows.length){
+      const sum = k=> rows.reduce((x,r)=> x+(Number(r.data[k])||0), 0);
+      const b = sum('budget'), sp = sum('spent'), ld = sum('leads');
+      summary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px"><span class="pill">бюджет ${fmtMoney(b)}</span><span class="pill">потрачено ${fmtMoney(sp)}</span><span class="pill">лидов ${fmtInt(ld)}</span>${ld&&sp?`<span class="pill">цена лида ${fmtInt(sp/ld)} ₸</span>`:''}</div>`;
+    }
+    if(mktSub==='content' && rows.length){
+      const by = {}; rows.forEach(r=>{ const f=r.data.format||'—'; by[f] = by[f]||{all:0,done:0}; by[f].all++; if(r.data.status==='Опубликовано') by[f].done++; });
+      summary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${Object.entries(by).map(([k,o])=>`<span class="pill">${escHtml(k)}: вышло ${o.done} из ${o.all}</span>`).join('')}</div>`;
     }
     if(mktSub==='orgs' && rows.length){
       const st = {}; rows.forEach(r=>{ const k=r.data.stage||'—'; st[k]=(st[k]||0)+1; });
@@ -5911,7 +5944,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301710';
+const APP_VERSION = '202611301750';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
