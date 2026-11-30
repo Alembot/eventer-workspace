@@ -1080,7 +1080,7 @@ function tabsForDir(slug){
 function tabsForDirBase(slug){
   if(slug==='academy') return [
     ['home','Главная'],['tasks','Задачи'],['messages','Архив сообщений'],
-    ['marketing','Маркетинг и продажи'],
+    ['marketing','Маркетинг'],['sales','Продажи'],
     ['learning','Обучение','https://eventer-academy-learning-map.k-rahimzhan.chatgpt.site'],
     ['finance','Финансы'],
     ['accounting','Бухгалтерия'],
@@ -1092,7 +1092,7 @@ function tabsForDirBase(slug){
   const tabs = DIR_HOME_SLUGS.includes(slug) ? [['home','Главная']] : [];
   tabs.push(base[0]);
   if(DIRS_WITH_FINANCE_AND_MESSAGES.includes(slug)) tabs.push(['finance','Финансы']);
-  if(DIRS_WITH_MARKETING.includes(slug)) tabs.push(['marketing','Маркетинг и продажи']);
+  if(DIRS_WITH_MARKETING.includes(slug)) tabs.push(['marketing','Маркетинг'],['sales','Продажи']);
   if(slug==='finance'){ if(isRealAdmin()) tabs.unshift(['alem','Главная']); tabs.push(['budgets','Бюджеты'], ['cash','Платёжный календарь']); }
   tabs.push(base[1], base[2], base[3]);
   // Вкладка «Сообщения» убрана 13.11.2026: Кайрату — только лента «Мне» на главной.
@@ -2291,7 +2291,7 @@ function render(){
   refreshProcBadge();
   if(state.tab==='home' && DIR_HOME_SLUGS.includes(dir.slug)) renderDirHome(panel, dir.slug);
   else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinanceHub(panel, dir.slug);
-  else if(state.tab==='marketing' && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug);
+  else if((state.tab==='marketing' || state.tab==='sales') && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug, state.tab);
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
   else if(state.tab==='alem' && dir.slug==='finance') renderAlemFinance(panel);
@@ -4909,7 +4909,11 @@ function openSalePayModal(dirSlug, id, cur){
 }
 
 let mktSub = 'kpi';
-function renderMarketing(panel, dirSlug){
+let mktMode = 'marketing';
+function mktGroupSubs(){ const g = MKT_GROUPS.find(x=> x[0]===(mktMode==='sales'?'Продажи':'Маркетинг')); return g ? g[1] : []; }
+function renderMarketing(panel, dirSlug, mode){
+  mktMode = mode==='sales' ? 'sales' : 'marketing';
+  if(!mktGroupSubs().some(x=>x[0]===mktSub)) mktSub = mktGroupSubs()[0][0];
   panel.innerHTML = `<div class="empty">Загружаю раздел «Маркетинг и продажи»…</div>`;
   let mainDoc = null, items = [];
   const draw = ()=> drawMarketing(panel, dirSlug, mainDoc||{}, items);
@@ -4924,10 +4928,10 @@ function renderMarketing(panel, dirSlug){
   }, ()=>{ SALES.pay = []; if(mainDoc) draw(); });
 }
 function mktSubnav(){
-  return `<div class="mkt-nav">${MKT_GROUPS.map(([g,subs])=>`
-    <div class="mkt-group"><div class="mkt-group-label">${g}</div>
+  const subs = mktGroupSubs();
+  return `<div class="mkt-nav"><div class="mkt-group">
       <div class="yeartabs" style="margin-bottom:0;flex-wrap:wrap">${subs.map(([k,l])=>`<button data-sub="${k}" class="${mktSub===k?'active':''}">${l}</button>`).join('')}</div>
-    </div>`).join('')}</div>`;
+    </div></div>`;
 }
 function drawMarketing(panel, dirSlug, v, items){
   let body = '';
@@ -5944,7 +5948,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301750';
+const APP_VERSION = '202611301820';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
