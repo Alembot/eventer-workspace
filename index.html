@@ -5225,6 +5225,42 @@ const LRN_STAGES = [['shot','Снято'],['edited','Смонтировано'],
 function lrnStageCounts(items){
   const r = {}; LRN_STAGES.forEach(([k])=>{ r[k] = items.filter(l=>l.data[k]).length; }); return r;
 }
+function lrnMatCounts(items){
+  const ls = items.filter(l=>l.data.kind!=='kairat');
+  const known = ls.filter(l=>typeof l.data.test==='boolean');
+  return { n: ls.length, known: known.length,
+    test: known.filter(l=>l.data.test).length,
+    prac: known.filter(l=>l.data.practice).length,
+    mats: known.filter(l=>(l.data.mats||0)>0).length,
+    tpl: known.filter(l=>(l.data.tpl||0)>0).length };
+}
+function lrnLessonMat(d, td, isK){
+  if(isK) return `<td style="${td}"></td><td style="${td}"></td><td style="${td}"></td>`;
+  if(typeof d.test!=='boolean') return `<td style="${td};color:var(--fg-muted)" colspan="3" title="В таблице «Метко» вкладки этого урока нет">нет данных</td>`;
+  const y = '<span style="color:var(--good)">✓</span>', n = '<span style="color:var(--warn)">—</span>';
+  const mt = d.mats ? `${d.mats}${d.tpl?` <span title="шаблоны / примеры" style="color:var(--fg-muted)">(шабл. ${d.tpl})</span>`:''}` : n;
+  return `<td style="${td};text-align:center">${d.test?y:n}</td><td style="${td};text-align:center">${d.practice?y:n}</td><td style="${td};text-align:center;white-space:nowrap">${mt}</td>`;
+}
+function lrnPackCard(ls){
+  const c = lrnMatCounts(ls), miss = ls.filter(l=>typeof l.data.test!=='boolean').map(l=>l.data.lid).join(', ');
+  const noT = ls.filter(l=>l.data.test===false).map(l=>l.data.lid).join(', ');
+  const noP = ls.filter(l=>l.data.practice===false).length;
+  const li = (name, val, cls)=>`<div style="display:flex;gap:8px;padding:3px 0;font-size:13px"><span style="min-width:210px;font-weight:500">${name}</span><span class="${cls||''}" style="color:var(--fg-muted)">${val}</span></div>`;
+  return `<div class="card" style="padding:12px 16px;margin-bottom:12px"><div style="font-weight:600;margin-bottom:4px">Упаковка курса: тесты, практика, глоссарий, раздатка</div>
+    ${li('Тесты после уроков', `есть у ${c.test} из ${c.known} проверенных уроков${noT?'; нет у: '+lrnEsc(noT):''}`)}
+    ${li('Практические задания', `настоящее задание у ${c.prac} из ${c.known}; ещё ${noP} без задания (по методике практика не после каждого урока)`)}
+    ${li('Материалы к урокам', `у ${c.mats} уроков; шаблоны, сметы и примеры — у ${c.tpl}`)}
+    ${li('Глоссарий терминов курса', 'не найден: в плане курса стоит как доп. материал к уроку 1.0, готового файла нет', 'warn')}
+    ${li('Раздатка, что студент забирает с собой', 'список не определён — нужно собрать (шаблоны смет, чек-листы, схемы)', 'warn')}
+    ${miss?li('Уроки без данных в «Метко»', lrnEsc(miss)):''}
+  </div>`;
+}
+function lrnMatCells(items, td){
+  const c = lrnMatCounts(items);
+  if(!c.n) return `<td style="${td}"></td><td style="${td}"></td><td style="${td}"></td>`;
+  const f = v=>`<td style="${td};white-space:nowrap">${v}<span style="color:var(--fg-muted)">/${c.n}</span></td>`;
+  return f(c.test)+f(c.prac)+f(c.mats);
+}
 function lrnDrawProgram(body, dirSlug){
   const all = LRN.lessons;
   if(!all.length){ body.innerHTML = `<div class="empty">Уроки пока не загружены.</div>`; return; }
@@ -5233,7 +5269,7 @@ function lrnDrawProgram(body, dirSlug){
   const th = 'text-align:left;padding:5px 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);font-weight:500;border-bottom:1px solid var(--border);white-space:nowrap';
   const td = 'padding:4px 8px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle';
   const sumRow = (name, items)=>{ const c = lrnStageCounts(items), t = items.length;
-    return `<tr><td style="${td};font-weight:600">${name}</td><td style="${td}">${t}</td>${LRN_STAGES.map(([k])=>`<td style="${td};white-space:nowrap"><b>${c[k]}</b><span style="color:var(--fg-muted)">/${t}</span></td>`).join('')}<td style="${td}">${lrnBar(LRN_STAGES.reduce((s,[k])=>s+c[k],0), t*4)}</td></tr>`; };
+    return `<tr><td style="${td};font-weight:600">${name}</td><td style="${td}">${t}</td>${LRN_STAGES.map(([k])=>`<td style="${td};white-space:nowrap"><b>${c[k]}</b><span style="color:var(--fg-muted)">/${t}</span></td>`).join('')}<td style="${td}">${lrnBar(LRN_STAGES.reduce((s,[k])=>s+c[k],0), t*4)}</td>${lrnMatCells(items, td)}</tr>`; };
   let rows = '';
   mods.forEach(m=>{
     const t = m.items.length, op = LRN.open[m.n], c = lrnStageCounts(m.items);
@@ -5242,7 +5278,7 @@ function lrnDrawProgram(body, dirSlug){
     rows += `<tr class="lrn-mod" data-mod="${m.n}" style="cursor:pointer;background:var(--surface-2)">
       <td style="${td};font-weight:600;white-space:nowrap">${op?'▾':'▸'} ${lrnEsc(m.name)} <span style="font-weight:400;font-size:11.5px;color:var(--fg-muted)">${sub}</span></td><td style="${td}">${t}</td>
       ${LRN_STAGES.map(([k])=>`<td style="${td};white-space:nowrap">${c[k]}<span style="color:var(--fg-muted)">/${t}</span></td>`).join('')}
-      <td style="${td}">${lrnBar(LRN_STAGES.reduce((s,[k])=>s+c[k],0), t*4)}</td></tr>`;
+      <td style="${td}">${lrnBar(LRN_STAGES.reduce((s,[k])=>s+c[k],0), t*4)}</td>${lrnMatCells(m.items, td)}</tr>`;
     if(op) m.items.forEach(l=>{
       const d = l.data, isK = d.kind==='kairat';
       const ck = k=>`<td style="${td};text-align:center"><input type="checkbox" data-id="${l.id}" data-k="${k}" ${d[k]?'checked':''}></td>`;
@@ -5250,20 +5286,21 @@ function lrnDrawProgram(body, dirSlug){
       rows += `<tr style="${isK?'background:rgba(120,120,160,.06)':''}"><td style="${td};padding-left:24px"><div>${isK?'🎬 ':`<span style="color:var(--fg-muted)">${lrnEsc(d.lid)}</span> `}${lrnEsc(d.title)}</div>
         <div style="font-size:11.5px;color:var(--fg-muted)">${expert}${d.note?` · <span style="color:var(--warn)">${lrnEsc(d.note)}</span>`:''}</div></td><td style="${td}"></td>
         ${LRN_STAGES.map(([k])=>ck(k)).join('')}
-        <td style="${td};white-space:nowrap"><button class="side-add-btn" data-link="${l.id}" title="${d.link?lrnEsc(d.link):'Добавить ссылку на видео / презентацию'}" style="${d.link?'border-color:var(--accent);color:var(--accent)':''}">🔗</button>${d.link?` <a href="${lrnEsc(d.link)}" target="_blank" rel="noopener" style="font-size:12px">открыть</a>`:''}</td></tr>`;
+        <td style="${td};white-space:nowrap"><button class="side-add-btn" data-link="${l.id}" title="${d.link?lrnEsc(d.link):'Добавить ссылку на видео / презентацию'}" style="${d.link?'border-color:var(--accent);color:var(--accent)':''}">🔗</button>${d.link?` <a href="${lrnEsc(d.link)}" target="_blank" rel="noopener" style="font-size:12px">открыть</a>`:''}</td>${lrnLessonMat(d, td, isK)}</tr>`;
     });
   });
   body.innerHTML = `
     <div class="card" style="padding:12px 16px;margin-bottom:12px">
       <div style="font-weight:600">Event Producer · Онлайн и Очно</div>
       <div style="font-size:12.5px;color:var(--fg-muted);margin-top:2px">Программа: 11 модулей, 56 уроков и 13 видео Кайрата (вступление, 11 вводных и заключение) — всего 69 видео. Старт — конец января 2027. Состав один для онлайн и очно. Источник — реестр «Структура 3.0 — Event Producer».</div>
-      <div style="font-size:12px;color:var(--warn);margin-top:6px">Колонка «Снято» взята из таблицы на 05.10.2026 и могла устареть. Остальные отметки пока пустые — отметьте актуальное.</div>
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:6px">Статусы видео — из трекера «Видео.Ивент-продюсер» (22.09.2026) и таблицы «Метко»; могут отставать от реальности — отмечайте актуальное. Тесты, практика и материалы — из «Метко».</div>
     </div>
+    ${lrnPackCard(ls)}
     <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:980px;margin-bottom:14px">
-      <thead><tr><th style="${th}">Что считаем</th><th style="${th}">Всего</th>${LRN_STAGES.map(([,l])=>`<th style="${th}">${l}</th>`).join('')}<th style="${th}">Готовность</th></tr></thead>
+      <thead><tr><th style="${th}">Что считаем</th><th style="${th}">Всего</th>${LRN_STAGES.map(([,l])=>`<th style="${th}">${l}</th>`).join('')}<th style="${th}">Готовность</th><th style="${th}">Тест</th><th style="${th}">Практика</th><th style="${th}">Материалы</th></tr></thead>
       <tbody>${sumRow('Видео Кайрата', kv)}${sumRow('Уроки экспертов', ls)}${sumRow('Все 69 видео', all)}</tbody></table></div>
     <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:980px">
-      <thead><tr><th style="${th}">Блок / видео</th><th style="${th}">Видео</th>${LRN_STAGES.map(([,l])=>`<th style="${th}">${l}</th>`).join('')}<th style="${th}">Ссылка</th></tr></thead>
+      <thead><tr><th style="${th}">Блок / видео</th><th style="${th}">Видео</th>${LRN_STAGES.map(([,l])=>`<th style="${th}">${l}</th>`).join('')}<th style="${th}">Ссылка</th><th style="${th}">Тест</th><th style="${th}">Практика</th><th style="${th}">Материалы</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Нажмите на блок — раскроются видео. Отметки сохраняются сразу. 🔗 — ссылка на видео или презентацию.</div>`;
   body.querySelectorAll('.lrn-mod').forEach(r=>r.addEventListener('click', ()=>{ const n = r.dataset.mod; LRN.open[n] = !LRN.open[n]; lrnDrawProgram(body, dirSlug); }));
@@ -6097,7 +6134,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301525';
+const APP_VERSION = '202611301545';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
