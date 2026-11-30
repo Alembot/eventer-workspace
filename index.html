@@ -4144,9 +4144,9 @@ function budTableHtml(M, canEdit){
   ${M.warn ? `<div class="banner warn" style="margin-top:10px">${finEsc(M.warn)}</div>` : ''}
   <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Факт — из учёта Alem Entertainment по проекту «Академия Eventer»${M.opsCount!=null?` (${M.opsCount} операций за год)`:''}. Статьи с пометкой «вручную» не имеют пары в учёте${canEdit?': раскройте месяцы и нажмите на сумму факта, чтобы ввести её':''}.</div>`;
 }
-function budControlsHtml(years){
+function budControlsHtml(years, withModel){
   const yb = years.map(y=>`<button data-by="${y}" class="${BUD.year===y?'active':''}">${y}</button>`).join('');
-  return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><div class="yeartabs" style="margin:0">${yb}</div><div class="yeartabs" style="margin:0 0 0 auto"><button data-bpct class="${BUD.pct?'active':''}" title="Показывать отклонение в процентах">Отклонение в %</button></div></div>`;
+  return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><div class="yeartabs" style="margin:0">${yb}</div><div class="yeartabs" style="margin:0 0 0 auto">${withModel && BUD_SHEETS[BUD.year] ? `<a class="btn" href="https://docs.google.com/spreadsheets/d/${BUD_SHEETS[BUD.year]}/edit" target="_blank" rel="noopener" style="text-decoration:none;padding:6px 14px">Открыть финансовую модель</a>` : ''}<button data-bpct class="${BUD.pct?'active':''}" title="Показывать отклонение в процентах">Отклонение в %</button></div></div>`;
 }
 function budStatusHtml(doc){
   const st = (doc && doc.status) || 'draft', [lab, cls] = BUD_STATUS[st] || BUD_STATUS.draft;
@@ -4228,7 +4228,7 @@ function renderBudgetPL(panel){
       body = `<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
           <div>${budStatusHtml(doc)}${c.frozen?' <span style="font-size:12px;color:var(--fg-muted)">план закреплён утверждением</span>':''}</div>
           <div class="row" style="gap:8px">${acts}</div></div>
-        ${diffNote}${budControlsHtml(years)}${budTableHtml(c.M, true)}${budCommentsHtml(doc)}`;
+        ${diffNote}${budControlsHtml(years, true)}${budTableHtml(c.M, true)}${budCommentsHtml(doc)}`;
     }
     panel.innerHTML = `<div class="banner" style="margin-bottom:12px">Бюджет Академии: план берётся из финансовой модели, факт — из учёта Alem. Финансовый отдел утверждает бюджет и направляет его руководителю Академии; тот видит его в Финансах → Бюджет, комментирует и принимает к исполнению.</div>
       ${body}`;
@@ -4336,9 +4336,9 @@ function finCompute(items, meta){
 }
 function drawFinanceHub(panel, dirSlug, meta, items){
   const c = finCompute(items, meta);
-  const SUBS = dirSlug==='academy' ? [['budget','Бюджет'],['model','Финансовая модель']] : FIN_SUBS;
+  const SUBS = dirSlug==='academy' ? [['budget','Бюджет']] : FIN_SUBS;
   if(!SUBS.some(([k])=>k===finSub)) finSub = SUBS[0][0];
-  const nav = `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${SUBS.map(([k,l])=>`<button data-fsub="${k}" class="${finSub===k?'active':''}">${l}</button>`).join('')}</div>`;
+  const nav = SUBS.length<2 ? '' : `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${SUBS.map(([k,l])=>`<button data-fsub="${k}" class="${finSub===k?'active':''}">${l}</button>`).join('')}</div>`;
   const pf = (f,p)=> `факт ${fmtMoney(f)} из ${fmtMoney(p)}${p?` · ${Math.round(f/p*100)}%`:''}`;
   let body = '';
   if(finSub==='summary'){
@@ -5773,7 +5773,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611300810';
+const APP_VERSION = '202611300820';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
