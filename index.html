@@ -303,13 +303,20 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-threads{max-height:60vh;overflow:auto}
 @media(min-width:901px){
 .dh-n{font-weight:600;margin-left:3px}.dh-cnt{font-size:12.5px;color:var(--fg-muted)}.dh-cnt b{color:var(--fg)}
-.cal-bar{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}.cal-past{font-size:12.5px;color:var(--fg-muted);display:flex;gap:5px;align-items:center}
+.cal-bar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.cal-navb{display:flex;gap:4px}.cal-title{font-size:15px;font-weight:600}
 .cal-form{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.cal-form input[type=text],.cal-form input[type=date],.cal-form input[type=time],.cal-form select{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit}.cal-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cal-day{font-size:12px;font-weight:600;color:var(--fg-muted);padding:12px 0 4px}.cal-day::first-letter{text-transform:uppercase}.cal-day:first-child{padding-top:0}.cal-ev{cursor:pointer}.cal-ev .del{border:0;background:none;color:var(--fg-muted);font-size:18px;cursor:pointer}
-.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal-tg{--n:1;font-size:12px}.cal-tgh,.cal-tgr{display:grid;grid-template-columns:56px repeat(var(--n),minmax(0,1fr))}
+.cal-dh{padding:6px 4px;text-align:center;font-weight:600;color:var(--fg-muted);border-bottom:1px solid var(--border);cursor:pointer}.cal-dh.tod{color:var(--accent)}
+.cal-scroll{max-height:560px;overflow:auto}.cal-tgr{min-height:44px;border-top:1px solid var(--border)}.cal-allday{min-height:34px;background:var(--surface-2)}
+.cal-hr{font-size:11px;color:var(--fg-muted);padding:4px 6px 0 0;text-align:right}
+.cal-cell{border-left:1px solid var(--border);padding:2px 3px;cursor:pointer;min-width:0}.cal-cell:hover{background:var(--surface-2)}.cal-cell.nowh{box-shadow:inset 0 2px 0 var(--bad)}
+.cal-e{display:block;background:#7F77DD26;border-left:3px solid #7F77DD;border-radius:4px;padding:2px 5px;margin:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-size:12px}.cal-e.rem{background:#BA751722;border-left-color:#BA7517}.cal-e small{color:var(--fg-muted)}
 .cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-h{font-size:11px;color:var(--fg-muted);text-align:center}
-.cal-c{min-height:84px;border:1px solid var(--border);border-radius:8px;padding:4px;overflow:hidden;cursor:pointer;font-size:11.5px}.cal-c.oth{opacity:.45}.cal-c.tod{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.cal-c i{font-style:normal;font-weight:600;display:block;font-size:12px}.cal-c a{display:block;background:#7F77DD22;border-radius:4px;padding:1px 4px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.cal-c em{font-style:normal;color:var(--fg-muted)}
-@media(max-width:700px){.cal-c{min-height:56px}.cal-c a{font-size:10px}}
+.cal-c{min-height:92px;border:1px solid var(--border);border-radius:8px;padding:4px;overflow:hidden;cursor:pointer;font-size:11.5px}.cal-c.oth{opacity:.45}.cal-c.tod{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.cal-c i{font-style:normal;font-weight:600;display:block;font-size:12px;cursor:pointer}.cal-c em{font-style:normal;color:var(--fg-muted);cursor:pointer}
+.cal-y{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.cal-ymh{display:flex;justify-content:space-between;cursor:pointer;margin-bottom:4px;text-transform:capitalize}.cal-ymh em{font-style:normal;font-size:11px;background:#7F77DD;color:#fff;border-radius:9px;padding:0 6px}
+.cal-yg{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center;font-size:11px}.cal-yd{padding:2px 0;border-radius:4px;cursor:pointer}.cal-yd.has{background:#7F77DD33;font-weight:600}.cal-yd.tod{outline:1px solid var(--accent)}
+@media(max-width:900px){.cal-y{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.cal-c{min-height:56px}.cal-tgh,.cal-tgr{grid-template-columns:40px repeat(var(--n),minmax(0,1fr))}.cal-e small{display:none}}
 .dh-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .dh-mt{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:14px 16px}
 .dh-mn{font-size:30px;font-weight:600;line-height:1.1}.dh-ml{font-size:12.5px;color:var(--fg-muted);margin-top:4px}
@@ -3424,13 +3431,17 @@ function renderAcademyMessageArchive(panel){
   mountAcademyChats(panel);
 }
 
-// ---------- Календарь Академии: все события направления, добавление, список и месяц ----------
+// ---------- Календарь Академии: День / Неделя / Месяц / Год, добавление событий ----------
 function renderAcademyCalendar(panel){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const MON = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+  const MONG = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  const DOW = ['пн','вт','ср','чт','пт','сб','вс'];
   panel.innerHTML = `
     <div class="cal-bar">
-      <div class="dh-filters" id="calMode"><button type="button" data-m="list" class="on">Список</button><button type="button" data-m="month">Месяц</button></div>
-      <label class="cal-past"><input type="checkbox" id="calPast"> прошедшие</label>
+      <div class="dh-filters" id="calMode"><button type="button" data-m="day">День</button><button type="button" data-m="week">Неделя</button><button type="button" data-m="month">Месяц</button><button type="button" data-m="year">Год</button></div>
+      <div class="cal-navb"><button class="btn ghost" data-nav="-1">←</button><button class="btn ghost" data-nav="0">Сегодня</button><button class="btn ghost" data-nav="1">→</button></div>
+      <b id="calTitle" class="cal-title"></b>
       <button class="btn" id="calAdd" style="margin-left:auto">+ Событие</button>
     </div>
     <div class="card cal-form" id="calForm" style="display:none">
@@ -3446,53 +3457,86 @@ function renderAcademyCalendar(panel){
     </div>
     <div id="calBody" class="card"><div class="empty">Загрузка…</div></div>`;
   if(!db){ panel.querySelector('#calBody').innerHTML='<div class="empty">База данных недоступна.</div>'; return; }
-  const col = db.collection('events'), body = panel.querySelector('#calBody');
-  let docs = [], mode = 'list', showPast = false, ym = new Date(); ym.setDate(1); ym.setHours(0,0,0,0);
-  const gone = v=>{ if(!v.when) return false; if(v.hasTime) return v.when+3600000 < Date.now(); return new Date(v.when).setHours(23,59,59,999) < Date.now(); };
-  const tm = v=> v.hasTime ? new Date(v.when).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'весь день';
+  const col = db.collection('events'), body = panel.querySelector('#calBody'), $ = id=> panel.querySelector('#'+id);
+  let docs = [], mode = 'day';
+  let cur = new Date(); cur.setHours(0,0,0,0);
+  const day0 = d=> new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const iso = d=> d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const live = ()=> docs.filter(d=> d.data.when && !d.data.done && !d.data.archived);
+  const evOn = (a,b)=> live().filter(x=> x.data.when>=a && x.data.when<b);
   const open = id=> openEventModal(col, id, ()=>docs.find(d=>d.id===id));
+  const hhmm = v=> new Date(v.when).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  const chip = x=> `<a class="cal-e ${x.data.type==='reminder'?'rem':''}" data-id="${esc(x.id)}">${x.data.hasTime?'<small>'+hhmm(x.data)+'</small> ':''}${esc(x.data.title||'Событие')}</a>`;
+  const weekStart = d=>{ const w = new Date(d); w.setDate(w.getDate()-((w.getDay()+6)%7)); return w; };
+  function addAt(dateIso, time){ $('calForm').style.display='flex'; $('cfDate').value=dateIso; $('cfTime').value=time||''; $('cfTitle').focus(); }
+  function bind(){
+    body.querySelectorAll('.cal-e').forEach(a=> a.onclick=e=>{ e.stopPropagation(); open(a.dataset.id); });
+    body.querySelectorAll('[data-add]').forEach(c=> c.onclick=()=> addAt(c.dataset.add, c.dataset.time));
+    body.querySelectorAll('[data-go]').forEach(c=> c.onclick=e=>{ e.stopPropagation(); const [m,v]=c.dataset.go.split('|'); cur=new Date(v+'T00:00:00'); mode=m; draw(); });
+  }
+  function grid(days){
+    const now = new Date(), tdy = day0(now);
+    const cols = days.length;
+    let h = `<div class="cal-tg" style="--n:${cols}"><div class="cal-tgh"><span></span>${days.map(d=>`<div class="cal-dh ${day0(d)===tdy?'tod':''}" ${cols>1?`data-go="day|${iso(d)}"`:''}>${DOW[(d.getDay()+6)%7]} ${d.getDate()}</div>`).join('')}</div>`;
+    h += `<div class="cal-tgr cal-allday"><span class="cal-hr">весь день</span>${days.map(d=>{ const a=day0(d); const ev=evOn(a,a+86400000).filter(x=>!x.data.hasTime); return `<div class="cal-cell" data-add="${iso(d)}">${ev.map(chip).join('')}</div>`; }).join('')}</div>`;
+    h += `<div class="cal-scroll" id="calScroll">`;
+    for(let hr=0;hr<24;hr++){
+      h += `<div class="cal-tgr"><span class="cal-hr">${String(hr).padStart(2,'0')}:00</span>${days.map(d=>{ const a=day0(d)+hr*3600000; const ev=evOn(a,a+3600000).filter(x=>x.data.hasTime); const nowLine = day0(d)===tdy && now.getHours()===hr; return `<div class="cal-cell ${nowLine?'nowh':''}" data-add="${iso(d)}" data-time="${String(hr).padStart(2,'0')}:00">${ev.map(chip).join('')}</div>`; }).join('')}</div>`;
+    }
+    return h + '</div></div>';
+  }
   function draw(){
-    const rows = docs.filter(d=> d.data.when && !d.data.done && !d.data.archived && (showPast || !gone(d.data)));
-    if(mode==='month'){
-      const first = new Date(ym), start = new Date(first); start.setDate(1-((first.getDay()+6)%7));
-      const title = first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+    panel.querySelectorAll('#calMode [data-m]').forEach(b=> b.classList.toggle('on', b.dataset.m===mode));
+    if(mode==='day'){
+      $('calTitle').textContent = cur.getDate()+' '+MONG[cur.getMonth()]+' '+cur.getFullYear()+', '+['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'][cur.getDay()];
+      body.innerHTML = grid([cur]);
+    } else if(mode==='week'){
+      const w0 = weekStart(cur), days = [...Array(7)].map((_,i)=>{ const d=new Date(w0); d.setDate(d.getDate()+i); return d; });
+      const w6 = days[6];
+      $('calTitle').textContent = days[0].getDate()+(days[0].getMonth()!==w6.getMonth()?' '+MONG[days[0].getMonth()]:'')+' – '+w6.getDate()+' '+MONG[w6.getMonth()]+' '+w6.getFullYear();
+      body.innerHTML = grid(days);
+    } else if(mode==='month'){
+      const first = new Date(cur.getFullYear(), cur.getMonth(), 1), start = new Date(first); start.setDate(1-((first.getDay()+6)%7));
+      $('calTitle').textContent = MON[cur.getMonth()]+' '+cur.getFullYear();
       let cells = '';
       for(let i=0;i<42;i++){
-        const d = new Date(start); d.setDate(start.getDate()+i);
-        const a = d.setHours(0,0,0,0), b = a+86400000;
-        const ev = docs.filter(x=> x.data.when>=a && x.data.when<b && !x.data.done && !x.data.archived);
-        const isToday = a===new Date().setHours(0,0,0,0);
-        cells += `<div class="cal-c ${d.getMonth()!==first.getMonth()?'oth':''} ${isToday?'tod':''}" data-date="${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}"><i>${d.getDate()}</i>${ev.slice(0,3).map(x=>`<a data-id="${esc(x.id)}">${esc(x.data.title||'Событие')}</a>`).join('')}${ev.length>3?`<em>ещё ${ev.length-3}</em>`:''}</div>`;
+        const d = new Date(start); d.setDate(start.getDate()+i); const a = day0(d);
+        const ev = evOn(a,a+86400000);
+        cells += `<div class="cal-c ${d.getMonth()!==first.getMonth()?'oth':''} ${a===day0(new Date())?'tod':''}" data-add="${iso(d)}"><i data-go="day|${iso(d)}">${d.getDate()}</i>${ev.slice(0,3).map(chip).join('')}${ev.length>3?`<em data-go="day|${iso(d)}">ещё ${ev.length-3}</em>`:''}</div>`;
       }
-      body.innerHTML = `<div class="cal-nav"><button class="btn ghost" data-nav="-1">←</button><b style="text-transform:capitalize">${esc(title)}</b><button class="btn ghost" data-nav="1">→</button></div><div class="cal-g">${['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<span class="cal-h">${x}</span>`).join('')}${cells}</div>`;
-      body.querySelectorAll('[data-nav]').forEach(b=> b.onclick=()=>{ ym.setMonth(ym.getMonth()+Number(b.dataset.nav)); draw(); });
-      body.querySelectorAll('.cal-c a').forEach(a=> a.onclick=e=>{ e.stopPropagation(); open(a.dataset.id); });
-      body.querySelectorAll('.cal-c').forEach(c=> c.onclick=()=>{ panel.querySelector('#calForm').style.display='flex'; panel.querySelector('#cfDate').value=c.dataset.date; panel.querySelector('#cfTitle').focus(); });
-      return;
+      body.innerHTML = `<div class="cal-g">${DOW.map(x=>`<span class="cal-h">${x}</span>`).join('')}${cells}</div>`;
+    } else {
+      const y = cur.getFullYear(); $('calTitle').textContent = y;
+      let h = '<div class="cal-y">';
+      for(let m=0;m<12;m++){
+        const first = new Date(y,m,1), lead=(first.getDay()+6)%7, n=new Date(y,m+1,0).getDate();
+        const cnt = evOn(first.getTime(), new Date(y,m+1,1).getTime()).length;
+        let c = DOW.map(x=>`<span class="cal-h">${x}</span>`).join('') + '<span></span>'.repeat(lead);
+        for(let d=1; d<=n; d++){ const dt=new Date(y,m,d), a=day0(dt), has=evOn(a,a+86400000).length; c += `<span class="cal-yd ${has?'has':''} ${a===day0(new Date())?'tod':''}" data-go="day|${iso(dt)}">${d}</span>`; }
+        h += `<div class="cal-ym"><div class="cal-ymh" data-go="month|${iso(first)}"><b>${MON[m]}</b>${cnt?`<em>${cnt}</em>`:''}</div><div class="cal-yg">${c}</div></div>`;
+      }
+      body.innerHTML = h+'</div>';
     }
-    if(!rows.length){ body.innerHTML = '<div class="empty">Событий нет.</div>'; return; }
-    const dayStart = new Date().setHours(0,0,0,0); let last = '';
-    body.innerHTML = rows.map(({id,data:v})=>{
-      const k = Math.round((new Date(v.when).setHours(0,0,0,0)-dayStart)/86400000);
-      const day = k===0?'Сегодня':k===1?'Завтра':new Date(v.when).toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long'});
-      const head = day!==last ? `<div class="cal-day">${esc(day)}</div>` : ''; last = day;
-      const sub = [v.type==='reminder'?'Напоминание':'Встреча'+(v.online?' · онлайн':''), v.participants, v.note].filter(Boolean).join(' · ');
-      return `${head}<div class="dh-ev cal-ev" data-id="${esc(id)}"><div class="dh-evd">${esc(tm(v))}</div><div class="dh-evb" style="flex:1"><b>${esc(v.title||'Событие')}</b><span>${esc(sub)}</span></div><button class="del" title="Удалить">×</button></div>`;
-    }).join('');
-    body.querySelectorAll('.cal-ev').forEach(r=>{
-      r.onclick = e=>{ if(e.target.closest('.del')) return; open(r.dataset.id); };
-      r.querySelector('.del').onclick = e=>{ e.stopPropagation(); col.doc(r.dataset.id).delete().catch(()=>{}); };
-    });
+    bind();
+    const sc = $('calScroll'); if(sc){ sc.scrollTop = Math.max(0,(mode==='day'||mode==='week'? (day0(cur)===day0(new Date())? new Date().getHours()-1 : 7) : 7))*44; }
   }
   unsubs['cal-events'] = col.where('direction','==','academy').orderBy('when','asc').onSnapshot(snap=>{
-    docs = snap.docs.map(d=>({id:d.id, data:d.data()})); draw();
+    docs = snap.docs.map(d=>({id:d.id, data:d.data()})); const sc=$('calScroll'), t=sc?sc.scrollTop:null; draw(); if(t!=null && $('calScroll')) $('calScroll').scrollTop=t;
   }, err=>{ body.innerHTML = `<div class="empty">Нет доступа (${esc(err.code||'')}).</div>`; });
-  panel.querySelectorAll('#calMode [data-m]').forEach(b=> b.onclick=()=>{ mode=b.dataset.m; panel.querySelectorAll('#calMode [data-m]').forEach(x=>x.classList.toggle('on',x===b)); draw(); });
-  panel.querySelector('#calPast').onchange = e=>{ showPast = e.target.checked; draw(); };
-  const form = panel.querySelector('#calForm'), $ = id=> panel.querySelector('#'+id);
+  panel.querySelectorAll('#calMode [data-m]').forEach(b=> b.onclick=()=>{ mode=b.dataset.m; draw(); });
+  panel.querySelectorAll('[data-nav]').forEach(b=> b.onclick=()=>{
+    const k = Number(b.dataset.nav);
+    if(k===0){ cur = new Date(); cur.setHours(0,0,0,0); }
+    else if(mode==='day') cur.setDate(cur.getDate()+k);
+    else if(mode==='week') cur.setDate(cur.getDate()+7*k);
+    else if(mode==='month'){ cur.setDate(1); cur.setMonth(cur.getMonth()+k); }
+    else cur.setFullYear(cur.getFullYear()+k);
+    draw();
+  });
+  const form = $('calForm');
   const syncOn = ()=>{ $('cfOnlineW').style.display = $('cfType').value==='meeting' ? '' : 'none'; if($('cfType').value!=='meeting') $('cfOnline').checked=false; };
   $('cfType').onchange = syncOn; syncOn();
-  $('calAdd').onclick = ()=>{ form.style.display = form.style.display==='none'?'flex':'none'; if(form.style.display!=='none') $('cfTitle').focus(); };
+  $('calAdd').onclick = ()=>{ if(form.style.display==='none'){ addAt(iso(cur),''); } else form.style.display='none'; };
   $('cfCancel').onclick = ()=>{ form.style.display='none'; };
   async function save(){
     const title = $('cfTitle').value.trim(); if(!title){ $('cfTitle').focus(); return; }
@@ -6266,7 +6310,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301920';
+const APP_VERSION = '202611301950';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
