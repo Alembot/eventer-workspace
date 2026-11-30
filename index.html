@@ -4721,7 +4721,6 @@ function drawSalesPlan(box, dirSlug){
   const planQty = plan ? SALES_FORMATS.reduce((s,k)=> s+tot(plan.cnt[k]), 0) : null;
   const planSum = plan ? SALES_FORMATS.reduce((s,k)=> s+tot(plan.rev[k]), 0) : null;
   const pctOf = (f, p)=> p ? `${salesPct(f, p)} от плана года` : '';
-  const sheetUrl = `https://docs.google.com/spreadsheets/d/${BUD_SHEETS[SALES.year]}/edit`;
   const pays = SALES.pay.map(x=>({ id:x.id, ...x.data })).sort((a,b)=> String(b.date||'').localeCompare(String(a.date||'')) || (b.ts||0)-(a.ts||0));
   const payRows = pays.length ? pays.slice(0,60).map(p=>`
     <div class="item sale-row" data-id="${finEsc(p.id)}" style="cursor:pointer;flex-direction:column;gap:3px">
@@ -4733,7 +4732,6 @@ function drawSalesPlan(box, dirSlug){
       <div class="banner" style="flex:1;min-width:240px;margin:0">План — из финансовой модели (лист «План выручки»), факт — оплаты по дате оплаты. Пока нет выгрузки из CRM, оплаты вносятся вручную.</div>
       <div class="row" style="gap:8px;flex:none;flex-wrap:wrap">
         <a class="btn" href="${SALES_CRM_URL}" target="_blank" rel="noopener" style="text-decoration:none">Открыть CRM</a>
-        <a class="btn" href="${sheetUrl}" target="_blank" rel="noopener" style="text-decoration:none">Финансовая модель</a>
       </div>
     </div>
     ${SALES.loading ? `<div class="banner">Читаю план из модели…</div>` : ''}
@@ -5775,7 +5773,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611300800';
+const APP_VERSION = '202611300810';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
