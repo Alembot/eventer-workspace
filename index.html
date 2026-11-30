@@ -4511,26 +4511,72 @@ function openFinMetaModal(dirSlug, cur, pickDir){
 }
 
 // ---------- Маркетинг и продажи (per-direction KPI/воронка, честно редактируемые поля) ----------
+// Утверждённая цепочка (решение academy_dec_funnel_kpi_20261130):
+// Показы → Контакты → Лиды → Записаны на консультацию → Были на консультации → Студенты → Выручка.
+// Консультация — статус внутри лида; лид может оплатить и без неё.
+const MKT_CONV = {
+  showContact:0.002, contactLead:0.6, leadBooked:0.30, bookedCame:0.70, camePaid:0.14,
+  leadBookedAlarm:0.20, bookedCameAlarm:0.55, camePaidAlarm:0.10,
+  leadStudent:0.03, leadStudentAlarm:0.015,
+  contactCost:1200, leadCost:2000, leadCostAlarm:2650, cacAlarm:88000, workDays:250
+};
 const MARKETING_METRICS = [
+  ['impressions','Показы','int'],
   ['contacts','Контакты','int'],
   ['leads','Лиды','int'],
-  ['students','Студенты','int'],
-  ['adSpend','Расходы на рекламу','money'],
-  ['impressions','Показы','int'],
-  ['clicks','Переходы на сайт','int'],
-  ['anonVisitors','Посетители без контакта','int'],
-  ['cpc','CPC','money'],
-  ['cpl','CPL','money'],
+  ['booked','Записаны на консультацию','int'],
+  ['came','Были на консультации','int'],
+  ['students','Студенты (оплатили)','int'],
   ['revenue','Выручка','money'],
-  ['cac','CAC','money'],
+  ['adSpend','Расходы на рекламу','money'],
 ];
 const MARKETING_FUNNEL = [
-  ['visitor','Посетитель'],
-  ['contact','Контакт'],
-  ['lead','Лид'],
-  ['payment','Выбор оплаты'],
-  ['student','Студент'],
+  ['impressions','Показы'],
+  ['contacts','Контакты'],
+  ['leads','Лиды'],
+  ['booked','Записаны на консультацию'],
+  ['came','Были на консультации'],
+  ['students','Студенты'],
 ];
+// План за год из плана продаж: S студентов → лиды = S/3%, контакты = лиды/60%, показы = контакты/0,2%
+function mktPlanYear(S, rev){
+  const C = MKT_CONV;
+  const leads = S / C.leadStudent;
+  const booked = leads * C.leadBooked;
+  const came = booked * C.bookedCame;
+  const contacts = leads / C.contactLead;
+  return { impressions: contacts / C.showContact, contacts, leads, booked, came, students:S, revenue:rev, adSpend: contacts * C.contactCost };
+}
+function mktPlanData(redraw){
+  if(!SALES.plan && !SALES.loading && !SALES.planErr){
+    SALES.loading = true;
+    salesFetchPlan(SALES.year).then(p=>{ SALES.plan = p; }).catch(e=>{
+      const c = e && e.code;
+      SALES.planErr = c==='not_granted' ? 'Модель закрыта для чтения (нужен доступ «по ссылке»).' : 'Не удалось прочитать план продаж из модели.';
+    }).finally(()=>{ SALES.loading = false; redraw(); });
+  }
+  if(!SALES.plan) return null;
+  const tot = a=> (a||[]).reduce((x,y)=> x+(Number(y)||0), 0);
+  const S = SALES_FORMATS.reduce((x,k)=> x+tot(SALES.plan.cnt[k]), 0);
+  const R = SALES_FORMATS.reduce((x,k)=> x+tot(SALES.plan.rev[k]), 0);
+  return mktPlanYear(S, R);
+}
+let mktMonth = (()=>{ const d = new Date(); return d.getFullYear()===2027 ? d.getMonth() : 0; })();
+const MKT_MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+function mktFactMonth(v, m){ return ((v.mktFacts||{})[`${SALES.year}-${String(m+1).padStart(2,'0')}`]) || {}; }
+function mktFactYear(v, key){
+  let sum = null;
+  for(let m=0;m<12;m++){ const x = mktFactMonth(v,m)[key]; if(x!=null && x!=='' && !isNaN(x)){ sum = (sum||0) + Number(x); } }
+  return sum;
+}
+function mktPct(x){ return x==null || !isFinite(x) ? '—' : (x*100).toFixed(x<0.01?2:1).replace('.',',')+'%'; }
+// статус: good/warn/bad по факту против цели и тревожной границы (higher=true: больше — лучше)
+function mktStatus(val, target, alarm, higher){
+  if(val==null || !isFinite(val)) return '';
+  const ok = higher ? val>=target : val<=target;
+  const bad = higher ? val<alarm : val>alarm;
+  return ok ? 'good' : bad ? 'bad' : 'warn';
+}
 function mktFmt(v, unit){
   if(v==null || v==='' || isNaN(v)) return '—';
   return unit==='money' ? fmtMoney(Number(v)) : fmtInt(Number(v));
@@ -4834,30 +4880,91 @@ function mktSubnav(){
     </div>`).join('')}</div>`;
 }
 function drawMarketing(panel, dirSlug, v, items){
-  const metrics = v.metrics || {}, funnel = v.funnel || {};
   let body = '';
-  if(mktSub==='kpi'){
-    body = `
-      <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:12px">
-        <div class="banner" style="flex:1">Показатели вносятся вручную — прямой интеграции с CRM Академии пока нет.</div>
-        <button class="btn" id="mktEdit" style="flex:none">✎ Редактировать показатели</button>
-      </div>
-      <div class="grid">${MARKETING_METRICS.map(([key,label,unit])=>{ const m = metrics[key]||{};
-        return `<div class="kpi"><div class="label">${label}</div><div class="value num">${mktFmt(m.fact,unit)}</div><div class="sub">план ${mktFmt(m.plan,unit)} ${mktDevSpan(m.fact,m.plan)}</div></div>`; }).join('')}</div>`;
-  } else if(mktSub==='funnel'){
-    const top = Number((funnel.visitor||{}).fact)||0;
-    body = `
-      <div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn" id="mktEdit">✎ Редактировать показатели</button></div>
-      <div class="card">
-        <h3 style="margin-bottom:10px;font-size:14px">Воронка продаж</h3>
-        ${MARKETING_FUNNEL.map(([key,label],i)=>{ const f = funnel[key]||{};
-          const prev = i ? Number((funnel[MARKETING_FUNNEL[i-1][0]]||{}).fact) : null;
-          const conv = (i && prev && f.fact!=null) ? `<span style="color:var(--fg-muted);font-size:11.5px"> · ${(Number(f.fact)/prev*100).toFixed(1)}% от предыдущего</span>` : '';
-          const w = top && f.fact!=null ? Math.max(4, Math.round(Number(f.fact)/top*100)) : 0;
-          return `<div class="exp-row" style="flex-wrap:wrap"><span>${label}${conv}</span><span class="num">${mktFmt(f.fact,'int')} <span style="color:var(--fg-muted)">из плана ${mktFmt(f.plan,'int')}</span> ${mktDevSpan(f.fact,f.plan)}</span>
-            <div class="mkt-bar"><div style="width:${w}%"></div></div></div>`; }).join('')}
-        <div class="banner" style="margin-top:12px;margin-bottom:0">Пауза и «Закрыто без покупки» — статусы CRM, не этапы воронки.</div>
+  if(mktSub==='kpi' || mktSub==='funnel'){
+    const py = mktPlanData(()=>{ if(panel.isConnected) drawMarketing(panel, dirSlug, v, items); });
+    const fm = mktFactMonth(v, mktMonth), C = MKT_CONV;
+    const monthSel = `<select id="mktMonthSel" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border,#ccc);background:var(--bg-card,transparent);color:inherit">${MKT_MONTHS.map((n,i)=>`<option value="${i}" ${i===mktMonth?'selected':''}>${n} ${SALES.year}</option>`).join('')}</select>`;
+    const head = `
+      <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:12px;flex-wrap:wrap">
+        <div class="banner" style="flex:1;min-width:240px;margin:0">${py ? `План рассчитан из плана продаж (${fmtInt(py.students)} студентов в ${SALES.year} году) и утверждённых конверсий. Факт вносится вручную, пока нет выгрузки из CRM.` : (SALES.planErr || 'Читаю план продаж…')}</div>
+        <div class="row" style="gap:8px;flex:none;flex-wrap:wrap">${monthSel}<button class="btn" id="mktEdit">✎ Внести факт за месяц</button></div>
       </div>`;
+    if(!py){ body = head; }
+    else if(mktSub==='kpi'){
+      const rows = MARKETING_METRICS.map(([key,label,unit])=>{
+        const pm = py[key]/12, py_ = py[key];
+        const f = fm[key], fy = mktFactYear(v,key);
+        return `<tr><td>${label}</td><td class="num" style="text-align:right"><b>${mktFmt(f,unit)}</b> ${mktDevSpan(f,pm)}</td><td class="num" style="text-align:right;color:var(--fg-muted)">${mktFmt(pm,unit)}</td><td class="num" style="text-align:right">${mktFmt(fy,unit)}</td><td class="num" style="text-align:right;color:var(--fg-muted)">${mktFmt(py_,unit)}</td></tr>`;
+      }).join('');
+      const nf = k=> (fm[k]==null||fm[k]==='') ? null : Number(fm[k]);
+      const ratio = (a,b)=> (nf(a)!=null && nf(b)) ? nf(a)/nf(b) : null;
+      const cpl = (nf('adSpend')!=null && nf('leads')) ? nf('adSpend')/nf('leads') : null;
+      const cpc = (nf('adSpend')!=null && nf('contacts')) ? nf('adSpend')/nf('contacts') : null;
+      const cac = (nf('adSpend')!=null && nf('students')) ? nf('adSpend')/nf('students') : null;
+      const planCac = py.adSpend/py.students;
+      const conv = [
+        ['Показ → контакт', ratio('contacts','impressions'), C.showContact, C.showContact/2, true, mktPct(C.showContact)],
+        ['Контакт → лид', ratio('leads','contacts'), C.contactLead, C.contactLead*0.75, true, mktPct(C.contactLead)],
+        ['Лид → запись на консультацию', ratio('booked','leads'), C.leadBooked, C.leadBookedAlarm, true, mktPct(C.leadBooked)+' (тревога < '+mktPct(C.leadBookedAlarm)+')'],
+        ['Запись → пришли', ratio('came','booked'), C.bookedCame, C.bookedCameAlarm, true, mktPct(C.bookedCame)+' (тревога < '+mktPct(C.bookedCameAlarm)+')'],
+        ['Пришли → оплатили', ratio('students','came'), C.camePaid, C.camePaidAlarm, true, mktPct(C.camePaid)+' (тревога < '+mktPct(C.camePaidAlarm)+')'],
+        ['Лид → студент', ratio('students','leads'), C.leadStudent, C.leadStudentAlarm, true, mktPct(C.leadStudent)+' (тревога < '+mktPct(C.leadStudentAlarm)+')'],
+        ['Стоимость контакта', cpc, C.contactCost, C.contactCost*1.5, false, fmtMoney(C.contactCost)],
+        ['Стоимость лида (CPL)', cpl, C.leadCost, C.leadCostAlarm, false, fmtMoney(C.leadCost)+' (тревога > '+fmtMoney(C.leadCostAlarm)+')'],
+        ['Стоимость студента (CAC)', cac, planCac, C.cacAlarm, false, fmtMoney(planCac)+' (тревога > '+fmtMoney(C.cacAlarm)+')'],
+      ];
+      const money = new Set(['Стоимость контакта','Стоимость лида (CPL)','Стоимость студента (CAC)']);
+      const convRows = conv.map(([n,val,t,al,hi,txt])=>{
+        const st = mktStatus(val,t,al,hi);
+        const shown = val==null ? '—' : money.has(n) ? fmtMoney(val) : mktPct(val);
+        return `<tr><td>${n}</td><td class="num" style="text-align:right">${st?`<span class="pill ${st}">${shown}</span>`:shown}</td><td class="num" style="text-align:right;color:var(--fg-muted)">${txt}</td></tr>`;
+      }).join('');
+      const perDay = py.came/C.workDays;
+      body = head + `
+        <div class="card" style="margin-bottom:12px;overflow-x:auto">
+          <h3 style="margin-bottom:8px;font-size:14px">Цепочка: план и факт</h3>
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead><tr style="color:var(--fg-muted);text-align:left"><th>Показатель</th><th style="text-align:right">Факт, ${MKT_MONTHS[mktMonth].toLowerCase()}</th><th style="text-align:right">План в месяц</th><th style="text-align:right">Факт за год</th><th style="text-align:right">План за год</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <div class="card" style="margin-bottom:12px;overflow-x:auto">
+          <h3 style="margin-bottom:8px;font-size:14px">Конверсии и стоимость: факт месяца против цели</h3>
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead><tr style="color:var(--fg-muted);text-align:left"><th>Шаг</th><th style="text-align:right">Факт</th><th style="text-align:right">Цель</th></tr></thead>
+            <tbody>${convRows}</tbody>
+          </table>
+        </div>
+        <div class="banner" style="margin:0">Нагрузка на консультации: около ${fmtInt(py.came/12)} в месяц, примерно ${Math.round(perDay)} в рабочий день. Делят двое: Кайрат 5–6 в день, остальное Мольдир.</div>`;
+    } else {
+      const stages = MARKETING_FUNNEL.map(([key,label],i)=>{
+        const f = fm[key]==null||fm[key]==='' ? null : Number(fm[key]);
+        const pm = py[key]/12;
+        return { key,label,f,pm };
+      });
+      const targets = [null, C.showContact, C.contactLead, C.leadBooked, C.bookedCame, C.camePaid];
+      const alarms = [null, C.showContact/2, C.contactLead*0.75, C.leadBookedAlarm, C.bookedCameAlarm, C.camePaidAlarm];
+      let worst = -1, worstGap = 1;
+      stages.forEach((st,i)=>{ if(i && st.f!=null && stages[i-1].f){ const r = (st.f/stages[i-1].f)/targets[i]; if(r<worstGap){ worstGap=r; worst=i; } } });
+      body = head + `
+        <div class="card">
+          <h3 style="margin-bottom:10px;font-size:14px">Воронка за ${MKT_MONTHS[mktMonth].toLowerCase()} ${SALES.year}</h3>
+          ${stages.map((st,i)=>{
+            const done = st.f!=null && st.pm ? Math.round(st.f/st.pm*100) : 0;
+            let conv = '';
+            if(i){
+              const prev = stages[i-1];
+              const r = (st.f!=null && prev.f) ? st.f/prev.f : null;
+              const stt = r==null ? '' : mktStatus(r, targets[i], alarms[i], true);
+              conv = `<span style="color:var(--fg-muted);font-size:11.5px"> · от предыдущего: ${r==null?'—':`<span class="pill ${stt}">${mktPct(r)}</span>`} (цель ${mktPct(targets[i])})</span>`;
+            }
+            return `<div class="exp-row" style="flex-wrap:wrap;${i===worst?'outline:1px solid var(--bad);border-radius:8px;padding:4px 6px':''}"><span>${st.label}${conv}</span><span class="num">${mktFmt(st.f,'int')} <span style="color:var(--fg-muted)">из плана ${mktFmt(st.pm,'int')}</span> ${mktDevSpan(st.f,st.pm)}</span>
+              <div class="mkt-bar"><div style="width:${Math.min(100,Math.max(done?4:0,done))}%"></div></div></div>`; }).join('')}
+          ${worst>0 ? `<div class="banner bad" style="margin-top:12px;margin-bottom:0">Слабое место: «${stages[worst].label}» — конверсия ${mktPct(stages[worst].f/stages[worst-1].f)} при цели ${mktPct(targets[worst])}.</div>` : ''}
+          <div class="banner" style="margin-top:12px;margin-bottom:0">Консультация — статус внутри лида: лид может оплатить и без неё. Пауза и «Закрыто без покупки» — статусы CRM, не этапы воронки.</div>
+        </div>`;
+    }
   } else if(mktSub==='readiness'){
     const list = Array.isArray(v.readiness) && v.readiness.length ? v.readiness : MKT_READINESS_DEFAULT;
     const done = list.filter(x=>x.done).length;
@@ -4907,7 +5014,9 @@ function drawMarketing(panel, dirSlug, v, items){
   panel.querySelectorAll('.mkt-nav button[data-sub]').forEach(b=> b.addEventListener('click', ()=>{ mktSub = b.dataset.sub; drawMarketing(panel, dirSlug, v, items); }));
   if(mktSub==='plan') drawSalesPlan(panel.querySelector('#salesBox'), dirSlug);
   const edit = panel.querySelector('#mktEdit');
-  if(edit) edit.addEventListener('click', ()=> openMarketingModal(dirSlug, { metrics, funnel, rest:v }));
+  if(edit) edit.addEventListener('click', ()=> openMarketingModal(dirSlug, { rest:v, month:mktMonth }));
+  const msel = panel.querySelector('#mktMonthSel');
+  if(msel) msel.addEventListener('change', ()=>{ mktMonth = Number(msel.value); drawMarketing(panel, dirSlug, v, items); });
   if(mktSub==='readiness'){
     const list = (Array.isArray(v.readiness) && v.readiness.length ? v.readiness : MKT_READINESS_DEFAULT).map(x=>({...x}));
     panel.querySelectorAll('input[data-i]').forEach(cb=> cb.addEventListener('change', ()=>{
@@ -4954,58 +5063,34 @@ function openMktItemModal(dirSlug, kind, id, cur){
 
 function openMarketingModal(dirSlug, cur){
   closeGenericModal(); closeTaskModal();
+  const v = cur.rest || {}, m = cur.month, fm = mktFactMonth(v, m);
+  const mk = `${SALES.year}-${String(m+1).padStart(2,'0')}`;
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.id = 'genericModalBackdrop';
   backdrop.innerHTML = `
-    <div class="modal-card" style="max-width:680px">
+    <div class="modal-card" style="max-width:560px">
       <div class="modal-head">
-        <div style="flex:1;font-weight:600;font-size:15px">Показатели маркетинга</div>
+        <div style="flex:1;font-weight:600;font-size:15px">Факт за ${MKT_MONTHS[m].toLowerCase()} ${SALES.year}</div>
         <button class="modal-close" id="mktClose">×</button>
       </div>
+      <div class="banner">Вносите итог за месяц. Стоимость лида, студента и конверсии считаются сами. Пока CRM не подключена — из отчёта Михаила и рекламного кабинета.</div>
       <div class="modal-row" style="flex-wrap:wrap">
-        ${MARKETING_METRICS.map(([key,label])=>{
-          const m = cur.metrics[key] || {};
-          return `<div class="modal-field" style="flex:1;min-width:150px">
+        ${MARKETING_METRICS.map(([key,label])=>`<div class="modal-field" style="flex:1;min-width:200px">
             <div class="modal-label">${label}</div>
-            <input type="number" step="any" id="mk_${key}_fact" value="${m.fact??''}" placeholder="факт"/>
-            <input type="number" step="any" id="mk_${key}_plan" value="${m.plan??''}" placeholder="план" style="margin-top:6px"/>
-          </div>`;
-        }).join('')}
+            <input type="number" step="any" id="mk_${key}" value="${fm[key]??''}" placeholder="факт за месяц"/>
+          </div>`).join('')}
       </div>
-      <div class="modal-field"><div class="modal-label">Воронка (факт / план)</div></div>
-      <div class="modal-row" style="flex-wrap:wrap">
-        ${MARKETING_FUNNEL.map(([key,label])=>{
-          const f = cur.funnel[key] || {};
-          return `<div class="modal-field" style="flex:1;min-width:150px">
-            <div class="modal-label">${label}</div>
-            <input type="number" step="any" id="mf_${key}_fact" value="${f.fact??''}" placeholder="факт"/>
-            <input type="number" step="any" id="mf_${key}_plan" value="${f.plan??''}" placeholder="план" style="margin-top:6px"/>
-          </div>`;
-        }).join('')}
-      </div>
-      <div class="modal-footer">
-        <span></span>
-        <button class="btn" id="mktSave">Сохранить</button>
-      </div>
+      <div class="modal-footer"><span></span><button class="btn" id="mktSave">Сохранить</button></div>
     </div>`;
   document.body.appendChild(backdrop);
   backdrop.addEventListener('click', e=>{ if(e.target===backdrop) closeGenericModal(); });
   backdrop.querySelector('#mktClose').addEventListener('click', closeGenericModal);
   backdrop.querySelector('#mktSave').addEventListener('click', ()=>{
-    const metrics = {};
-    MARKETING_METRICS.forEach(([key])=>{
-      const fact = backdrop.querySelector(`#mk_${key}_fact`).value;
-      const plan = backdrop.querySelector(`#mk_${key}_plan`).value;
-      metrics[key] = { fact: fact===''?null:Number(fact), plan: plan===''?null:Number(plan) };
-    });
-    const funnel = {};
-    MARKETING_FUNNEL.forEach(([key])=>{
-      const fact = backdrop.querySelector(`#mf_${key}_fact`).value;
-      const plan = backdrop.querySelector(`#mf_${key}_plan`).value;
-      funnel[key] = { fact: fact===''?null:Number(fact), plan: plan===''?null:Number(plan) };
-    });
-    db.collection('marketing').doc(dirSlug).set({ ...(cur.rest||{}), direction: dirSlug, metrics, funnel, updatedAt: Date.now() }).catch(()=>{});
+    const cell = {};
+    MARKETING_METRICS.forEach(([key])=>{ const x = backdrop.querySelector(`#mk_${key}`).value; cell[key] = x===''?null:Number(x); });
+    const mktFacts = { ...(v.mktFacts||{}), [mk]: cell };
+    db.collection('marketing').doc(dirSlug).set({ ...v, direction: dirSlug, mktFacts, updatedAt: Date.now() }).catch(e=> alert('Не удалось сохранить: '+(e&&e.message||e)));
     closeGenericModal();
   });
 }
@@ -5775,7 +5860,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611300840';
+const APP_VERSION = '202611301120';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
