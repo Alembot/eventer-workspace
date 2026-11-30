@@ -4558,10 +4558,13 @@ function mktPlanData(redraw){
     }).finally(()=>{ SALES.loading = false; if(MKT_REDRAW) MKT_REDRAW(); });
   }
   if(!SALES.plan) return null;
-  const tot = a=> (a||[]).reduce((x,y)=> x+(Number(y)||0), 0);
-  const S = SALES_FORMATS.reduce((x,k)=> x+tot(SALES.plan.cnt[k]), 0);
-  const R = SALES_FORMATS.reduce((x,k)=> x+tot(SALES.plan.rev[k]), 0);
-  return mktPlanYear(S, R);
+  const mS = m=> SALES_FORMATS.reduce((x,k)=> x+(Number(SALES.plan.cnt[k][m])||0), 0);
+  const mR = m=> SALES_FORMATS.reduce((x,k)=> x+(Number(SALES.plan.rev[k][m])||0), 0);
+  const months = Array.from({length:12}, (_,m)=> mktPlanYear(mS(m), mR(m)));
+  const year = {};
+  Object.keys(months[0]).forEach(k=>{ year[k] = months.reduce((x,o)=> x+o[k], 0); });
+  year.m = months;
+  return year;
 }
 let mktMonth = (()=>{ const d = new Date(); return d.getFullYear()===2027 ? d.getMonth() : 0; })();
 const MKT_MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -4902,9 +4905,8 @@ function drawMarketing(panel, dirSlug, v, items){
       const cell = (val, unit, st)=> `<td style="${td}${st?';background:'+pillBg[st]:''}">${val==null?'':mktFmt(val,unit)}</td>`;
       let rows = '';
       MARKETING_METRICS.forEach(([key,label,unit])=>{
-        const pm = py[key]/12;
         const fy = mktFactYear(v,key);
-        rows += `<tr><td rowspan="2" style="${lab};font-weight:600;vertical-align:middle">${label}</td><td style="${th};color:var(--fg-muted)">план</td><td style="${td};font-weight:600">${mktFmt(py[key],unit)}</td>${SH.map(()=>`<td style="${td};color:var(--fg-muted)">${mktFmt(pm,unit)}</td>`).join('')}</tr>`;
+        rows += `<tr><td rowspan="2" style="${lab};font-weight:600;vertical-align:middle">${label}</td><td style="${th};color:var(--fg-muted)">план</td><td style="${td};font-weight:600">${mktFmt(py[key],unit)}</td>${SH.map((_,m)=>`<td style="${td};color:var(--fg-muted)">${mktFmt(py.m[m][key],unit)}</td>`).join('')}</tr>`;
         rows += `<tr><td style="${th}">факт</td><td style="${td};font-weight:600">${fy==null?'':mktFmt(fy,unit)} ${fy==null?'':mktDevSpan(fy,py[key])}</td>${SH.map((_,m)=>{ const x = mktFactMonth(v,m)[key]; return `<td style="${td};padding:0"><input class="mktCell" data-m="${m}" data-k="${key}" type="number" step="any" value="${x??''}" style="width:78px;border:0;background:transparent;text-align:right;padding:3px 6px;font:inherit;color:inherit"/></td>`; }).join('')}</tr>`;
       });
       const mv = (m,k)=>{ const x = mktFactMonth(v,m)[k]; return (x==null||x==='')?null:Number(x); };
@@ -4943,11 +4945,11 @@ function drawMarketing(panel, dirSlug, v, items){
           </table>
           <div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Тревога: запись &lt; ${mktPct(C.leadBookedAlarm)}, пришли &lt; ${mktPct(C.bookedCameAlarm)}, оплатили &lt; ${mktPct(C.camePaidAlarm)}, лид→студент &lt; ${mktPct(C.leadStudentAlarm)}, CPL &gt; ${fmtMoney(C.leadCostAlarm)}, CAC &gt; ${fmtMoney(C.cacAlarm)}.</div>
         </div>
-        <div class="banner" style="margin:0">Консультаций около ${fmtInt(py.came/12)} в месяц, ~${Math.round(perDay)} в рабочий день. Делят двое: Кайрат 5–6 в день, остальное Мольдир.</div>`;
+        <div class="banner" style="margin:0">Консультаций в среднем около ${fmtInt(py.came/12)} в месяц, ~${Math.round(perDay)} в рабочий день (в пик-месяцы больше). Делят двое: Кайрат 5–6 в день, остальное Мольдир.</div>`;
     } else {
       const stages = MARKETING_FUNNEL.map(([key,label],i)=>{
         const f = fm[key]==null||fm[key]==='' ? null : Number(fm[key]);
-        const pm = py[key]/12;
+        const pm = py.m[mktMonth][key];
         return { key,label,f,pm };
       });
       const targets = [null, C.showContact, C.contactLead, C.leadBooked, C.bookedCame, C.camePaid];
@@ -5872,7 +5874,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301345';
+const APP_VERSION = '202611301420';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
