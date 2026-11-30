@@ -5221,42 +5221,51 @@ function drawLearning(panel, dirSlug){
   else if(LRN.sub==='bootcamp') lrnDrawBootcamp(body, dirSlug);
   else lrnDrawProgram(body, dirSlug);
 }
+const LRN_STAGES = [['shot','Снято'],['edited','Смонтировано'],['pres','Презентация согласована'],['packed','Упаковано, в LMS']];
+function lrnStageCounts(items){
+  const r = {}; LRN_STAGES.forEach(([k])=>{ r[k] = items.filter(l=>l.data[k]).length; }); return r;
+}
 function lrnDrawProgram(body, dirSlug){
-  const mods = lrnModules(), all = LRN.lessons;
+  const all = LRN.lessons;
   if(!all.length){ body.innerHTML = `<div class="empty">Уроки пока не загружены.</div>`; return; }
-  const T = all.length, v = lrnCount(all,'video'), s = lrnCount(all,'slides'), c = lrnCount(all,'checked');
+  const mods = lrnModules();
+  const kv = all.filter(l=>l.data.kind==='kairat'), ls = all.filter(l=>l.data.kind!=='kairat');
   const th = 'text-align:left;padding:5px 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);font-weight:500;border-bottom:1px solid var(--border);white-space:nowrap';
   const td = 'padding:4px 8px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle';
-  const cell = (n,t)=> `<td style="${td};white-space:nowrap">${n}<span style="color:var(--fg-muted)">/${t}</span></td>`;
+  const sumRow = (name, items)=>{ const c = lrnStageCounts(items), t = items.length;
+    return `<tr><td style="${td};font-weight:600">${name}</td><td style="${td}">${t}</td>${LRN_STAGES.map(([k])=>`<td style="${td};white-space:nowrap"><b>${c[k]}</b><span style="color:var(--fg-muted)">/${t}</span></td>`).join('')}<td style="${td}">${lrnBar(LRN_STAGES.reduce((s,[k])=>s+c[k],0), t*4)}</td></tr>`; };
   let rows = '';
   mods.forEach(m=>{
-    const t = m.items.length, op = LRN.open[m.n];
-    const mv = lrnCount(m.items,'video'), ms = lrnCount(m.items,'slides'), mc = lrnCount(m.items,'checked');
-    const ready = Math.round((mv+ms+mc)/(t*3)*100);
+    const t = m.items.length, op = LRN.open[m.n], c = lrnStageCounts(m.items);
+    const nk = m.items.filter(l=>l.data.kind==='kairat').length, nl = t-nk;
+    const sub = m.n===0||m.n===12 ? '1 видео Кайрата' : `видео Кайрата + ${nl} ${nl===1?'урок':nl<5?'урока':'уроков'}`;
     rows += `<tr class="lrn-mod" data-mod="${m.n}" style="cursor:pointer;background:var(--surface-2)">
-      <td style="${td};font-weight:600;white-space:nowrap">${op?'▾':'▸'} ${lrnEsc(m.name)}</td><td style="${td}">${t}</td>${cell(mv,t)}${cell(ms,t)}${cell(mc,t)}<td style="${td}">${lrnBar(mv+ms+mc, t*3)}</td></tr>`;
+      <td style="${td};font-weight:600;white-space:nowrap">${op?'▾':'▸'} ${lrnEsc(m.name)} <span style="font-weight:400;font-size:11.5px;color:var(--fg-muted)">${sub}</span></td><td style="${td}">${t}</td>
+      ${LRN_STAGES.map(([k])=>`<td style="${td};white-space:nowrap">${c[k]}<span style="color:var(--fg-muted)">/${t}</span></td>`).join('')}
+      <td style="${td}">${lrnBar(LRN_STAGES.reduce((s,[k])=>s+c[k],0), t*4)}</td></tr>`;
     if(op) m.items.forEach(l=>{
-      const d = l.data;
+      const d = l.data, isK = d.kind==='kairat';
       const ck = k=>`<td style="${td};text-align:center"><input type="checkbox" data-id="${l.id}" data-k="${k}" ${d[k]?'checked':''}></td>`;
-      rows += `<tr><td style="${td};padding-left:24px;white-space:nowrap;color:var(--fg-muted)">${lrnEsc(d.lid)}</td>
-        <td colspan="1" style="${td}" ><div>${lrnEsc(d.title)}</div><div style="font-size:11.5px;color:var(--fg-muted)">${d.expert?lrnEsc(d.expert):'<span style="color:var(--warn)">эксперт не назначен</span>'}</div></td>
-        ${ck('video')}${ck('slides')}${ck('checked')}
-        <td style="${td}"><button class="side-add-btn" data-link="${l.id}" title="${d.link?lrnEsc(d.link):'Добавить ссылку на материалы'}" style="${d.link?'border-color:var(--accent);color:var(--accent)':''}">🔗</button>${d.link?` <a href="${lrnEsc(d.link)}" target="_blank" rel="noopener" style="font-size:12px">открыть</a>`:''}</td></tr>`;
+      const expert = d.expert ? lrnEsc(d.expert) : '<span style="color:var(--warn)">эксперт не назначен</span>';
+      rows += `<tr style="${isK?'background:rgba(120,120,160,.06)':''}"><td style="${td};padding-left:24px"><div>${isK?'🎬 ':`<span style="color:var(--fg-muted)">${lrnEsc(d.lid)}</span> `}${lrnEsc(d.title)}</div>
+        <div style="font-size:11.5px;color:var(--fg-muted)">${expert}${d.note?` · <span style="color:var(--warn)">${lrnEsc(d.note)}</span>`:''}</div></td><td style="${td}"></td>
+        ${LRN_STAGES.map(([k])=>ck(k)).join('')}
+        <td style="${td};white-space:nowrap"><button class="side-add-btn" data-link="${l.id}" title="${d.link?lrnEsc(d.link):'Добавить ссылку на видео / презентацию'}" style="${d.link?'border-color:var(--accent);color:var(--accent)':''}">🔗</button>${d.link?` <a href="${lrnEsc(d.link)}" target="_blank" rel="noopener" style="font-size:12px">открыть</a>`:''}</td></tr>`;
     });
   });
   body.innerHTML = `
     <div class="card" style="padding:12px 16px;margin-bottom:12px">
       <div style="font-weight:600">Event Producer · Онлайн и Очно</div>
-      <div style="font-size:12.5px;color:var(--fg-muted);margin-top:2px">Единая программа для новичков и работающих в индустрии. Планируемый старт — конец января 2027. Состав уроков один и тот же для онлайн и очно; формат задаётся в расписании. Содержание уроков: реестр «Структура 3.0 — Event Producer».</div>
-      <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:10px;font-size:13px">
-        <div><b>${T}</b> строк в программе</div><div>Видео записано: <b>${v}</b>/${T}</div><div>Презентация готова: <b>${s}</b>/${T}</div><div>Проверено в роли студента: <b>${c}</b>/${T}</div>
-      </div>
-      <div style="max-width:420px">${lrnBar(v+s+c, T*3)}</div>
+      <div style="font-size:12.5px;color:var(--fg-muted);margin-top:2px">Программа: 11 модулей, 56 уроков и 13 видео Кайрата (вступление, 11 вводных и заключение) — всего 69 видео. Старт — конец января 2027. Состав один для онлайн и очно. Источник — реестр «Структура 3.0 — Event Producer».</div>
+      <div style="font-size:12px;color:var(--warn);margin-top:6px">Колонка «Снято» взята из таблицы на 05.10.2026 и могла устареть. Остальные отметки пока пустые — отметьте актуальное.</div>
     </div>
-    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:900px">
-      <thead><tr><th style="${th}">Модуль / урок</th><th style="${th}">Уроков</th><th style="${th}">Видео записано</th><th style="${th}">Презентация</th><th style="${th}">Проверено студентом</th><th style="${th}">Готовность</th></tr></thead>
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:980px;margin-bottom:14px">
+      <thead><tr><th style="${th}">Что считаем</th><th style="${th}">Всего</th>${LRN_STAGES.map(([,l])=>`<th style="${th}">${l}</th>`).join('')}<th style="${th}">Готовность</th></tr></thead>
+      <tbody>${sumRow('Видео Кайрата', kv)}${sumRow('Уроки экспертов', ls)}${sumRow('Все 69 видео', all)}</tbody></table></div>
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:980px">
+      <thead><tr><th style="${th}">Блок / видео</th><th style="${th}">Видео</th>${LRN_STAGES.map(([,l])=>`<th style="${th}">${l}</th>`).join('')}<th style="${th}">Ссылка</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Нажмите на модуль — раскроются уроки. Отметки сохраняются сразу. 🔗 — ссылка на материалы урока (видео, презентация).</div>`;
+    <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Нажмите на блок — раскроются видео. Отметки сохраняются сразу. 🔗 — ссылка на видео или презентацию.</div>`;
   body.querySelectorAll('.lrn-mod').forEach(r=>r.addEventListener('click', ()=>{ const n = r.dataset.mod; LRN.open[n] = !LRN.open[n]; lrnDrawProgram(body, dirSlug); }));
   body.querySelectorAll('input[type=checkbox][data-id]').forEach(cb=>cb.addEventListener('change', ()=>{
     const l = LRN.lessons.find(x=>x.id===cb.dataset.id); if(!l) return;
@@ -5266,7 +5275,7 @@ function lrnDrawProgram(body, dirSlug){
   }));
   body.querySelectorAll('[data-link]').forEach(b=>b.addEventListener('click', ()=>{
     const l = LRN.lessons.find(x=>x.id===b.dataset.link); if(!l) return;
-    const v = prompt('Ссылка на материалы урока '+l.data.lid+' (пусто — убрать):', l.data.link||''); if(v===null) return;
+    const v = prompt('Ссылка на видео или презентацию (пусто — убрать):', l.data.link||''); if(v===null) return;
     l.data.link = v.trim(); l.data.ts = Date.now();
     db.collection('learning').doc(l.id).set(l.data).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e)));
     lrnDrawProgram(body, dirSlug);
@@ -6088,7 +6097,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301935';
+const APP_VERSION = '202611301525';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
