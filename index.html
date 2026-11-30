@@ -5186,7 +5186,7 @@ function openMarketingModal(dirSlug, cur){
 
 // ---------- Обучение (Академия): программа, готовность уроков, расписание, Bootcamp ----------
 // уроки — collection 'learning' (по одному документу на урок), расписание — 'learning_sched'.
-let LRN = { lessons:[], sched:[], sub:'program', open:{} };
+let LRN = { lessons:[], sched:[], sub:'program', open:{}, cur:null };
 const LRN_FORMATS = ['Онлайн','Очно','Bootcamp'];
 const LRN_STATUS = ['План','Подтверждено','Проведено','Отменено'];
 const lrnEsc = s=> String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -5246,45 +5246,84 @@ function lrnTile(num, of, label, tone){
     <div style="font-size:10.5px;color:var(--fg-muted);margin:2px 0 6px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap">${label}</div>
     <div style="height:3px;border-radius:2px;background:var(--border)"><div style="height:3px;border-radius:2px;width:${pct}%;background:${tone==='warn'?'var(--warn)':'var(--accent)'}"></div></div></div>`;
 }
+const LRN_TOPICS = {0:'Вступление курса',1:'Введение в ивент-менеджмент',2:'Разработка концепции мероприятия',3:'Планирование и управление проектом',4:'Бюджетирование и финансирование',5:'Операционное управление',6:'Артисты, ведущие и шоу-программа',7:'Маркетинг и продвижение',8:'Технический продакшен',9:'Клиентский сервис и аудитория',10:'Оценка эффективности',11:'Специализации',12:'Заключение курса'};
+function lrnSurnames(items){
+  const set = []; items.filter(l=>l.data.kind!=='kairat' && l.data.expert).forEach(l=>{ const n = String(l.data.expert).replace(/\s*\(.*\)/,'').trim().split(/\s+/); const sn = n[n.length-1]; if(!set.includes(sn)) set.push(sn); });
+  return set;
+}
+function lrnIssues(items){
+  const ls = items.filter(l=>l.data.kind!=='kairat');
+  const lid = l=>l.data.lid;
+  return {
+    shot: ls.filter(l=>!l.data.shot).map(lid),
+    expert: ls.filter(l=>!l.data.expert).map(lid),
+    test: ls.filter(l=>l.data.test===false).map(lid),
+    unk: ls.filter(l=>typeof l.data.test!=='boolean').map(lid),
+    notes: items.filter(l=>l.data.note && !/^Ждём презентацию$/.test(l.data.note)).map(l=>({id:l.data.kind==='kairat'?'видео Кайрата':l.data.lid, t:l.data.note}))
+  };
+}
+function lrnChip(label, v, t){
+  const cl = !t ? 'var(--fg-muted)' : v===t ? 'var(--good)' : v===0 ? 'var(--fg-muted)' : 'var(--fg)';
+  return `<div style="flex:1;text-align:center;min-width:0"><div style="font-size:13px;font-weight:600;color:${cl}">${t?v:'?'}<span style="font-weight:400;color:var(--fg-muted);font-size:11px">${t?'/'+t:''}</span></div><div style="font-size:9.5px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em">${label}</div></div>`;
+}
+function lrnModTile(m){
+  const t = m.items.length, c = lrnStageCounts(m.items), q = lrnMatCounts(m.items), iss = lrnIssues(m.items);
+  const nIss = new Set([...iss.shot, ...iss.expert]).size;
+  const ex = lrnSurnames(m.items), exTxt = ex.length ? (ex.slice(0,2).join(', ') + (ex.length>2?' +'+(ex.length-2):'')) : 'Кайрат';
+  const pct = t ? Math.round(c.shot/t*100) : 0;
+  return `<div class="lrn-tile" data-mod="${m.n}" style="cursor:pointer;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.05em">${m.n===0?'Старт':m.n===12?'Финал':'Модуль '+m.n}</span>${nIss?`<span title="Не снято или нет эксперта: ${nIss}" style="font-size:11.5px;color:var(--warn)">⚠ ${nIss}</span>`:'<span style="font-size:12px;color:var(--good)">●</span>'}</div>
+    <div style="font-weight:600;font-size:14px;line-height:1.25;min-height:35px">${lrnEsc(LRN_TOPICS[m.n]||m.name)}</div>
+    <div style="font-size:11.5px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${lrnEsc(ex.join(', '))}">${lrnEsc(exTxt)}</div>
+    <div><span style="font-size:24px;font-weight:600">${c.shot}</span><span style="font-size:12px;color:var(--fg-muted)"> /${t} снято</span></div>
+    <div style="height:3px;border-radius:2px;background:var(--border)"><div style="height:3px;border-radius:2px;width:${pct}%;background:var(--accent)"></div></div>
+    <div style="display:flex;gap:2px;margin-top:2px">${lrnChip('монт.',c.edited,t)}${lrnChip('през.',c.pres,t)}${lrnChip('тест',q.test,q.known)}${lrnChip('практ.',q.prac,q.known)}</div></div>`;
+}
 function lrnDrawProgram(body, dirSlug){
   const all = LRN.lessons;
   if(!all.length){ body.innerHTML = `<div class="empty">Уроки пока не загружены.</div>`; return; }
   const mods = lrnModules();
   const ls = all.filter(l=>l.data.kind!=='kairat');
-  const th = 'text-align:right;padding:4px 8px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);font-weight:500;border-bottom:1px solid var(--border);white-space:nowrap';
-  const td = 'padding:3px 8px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle';
-  const sc = lrnStageCounts(all), mc = lrnMatCounts(ls);
-  const T = all.length;
+  const sc = lrnStageCounts(all), mc = lrnMatCounts(ls), T = all.length;
   const tiles = lrnTile(sc.shot, T, 'Снято') + lrnTile(sc.edited, T, 'Монтаж') + lrnTile(sc.pres, T, 'Презент.') + lrnTile(sc.packed, T, 'В LMS')
     + lrnTile(mc.test, mc.known, 'Тесты') + lrnTile(mc.prac, mc.known, 'Практика') + lrnTile(mc.mats, mc.known, 'Материалы')
     + lrnTile(0, 0, 'Глоссарий', 'warn') + lrnTile(0, 0, 'Раздатка', 'warn');
-  let rows = '';
-  mods.forEach(m=>{
-    const t = m.items.length, op = LRN.open[m.n], c = lrnStageCounts(m.items), q = lrnMatCounts(m.items);
-    rows += `<tr class="lrn-mod" data-mod="${m.n}" style="cursor:pointer;background:var(--surface-2)">
-      <td style="${td};font-weight:600;white-space:nowrap;text-align:left">${op?'▾':'▸'} ${lrnEsc(m.name)}</td>
-      ${LRN_STAGES.map(([k])=>lrnNum(c[k], t, td)).join('')}
-      ${q.n ? lrnNum(q.test, q.n, td)+lrnNum(q.prac, q.n, td)+lrnNum(q.mats, q.n, td) : `<td style="${td}"></td><td style="${td}"></td><td style="${td}"></td>`}<td style="${td}"></td></tr>`;
-    if(op) m.items.forEach(l=>{
-      const d = l.data, isK = d.kind==='kairat';
-      const ck = k=>`<td style="${td};text-align:right"><input type="checkbox" data-id="${l.id}" data-k="${k}" ${d[k]?'checked':''}></td>`;
-      const y = '<span style="color:var(--good)">✓</span>', n = '<span style="color:var(--fg-muted)">–</span>';
-      const unk = typeof d.test!=='boolean';
-      const mat = isK ? `<td style="${td}"></td><td style="${td}"></td><td style="${td}"></td>` : unk ? `<td style="${td};text-align:right;color:var(--fg-muted)" colspan="3" title="В «Метко» нет вкладки этого урока">?</td>` : `<td style="${td};text-align:right">${d.test?y:n}</td><td style="${td};text-align:right">${d.practice?y:n}</td><td style="${td};text-align:right">${d.mats?d.mats:n}</td>`;
-      const warn = d.note ? ` <span title="${lrnEsc(d.note)}" style="color:var(--warn);cursor:help">⚠</span>` : '';
-      const who = !isK && !d.expert ? ` <span title="Эксперт не назначен" style="color:var(--warn);cursor:help">●</span>` : '';
-      rows += `<tr style="${isK?'background:rgba(120,120,160,.05)':''}"><td style="${td};padding-left:22px;text-align:left;max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${lrnEsc(d.title)}${d.expert?' — '+lrnEsc(d.expert):''}">${isK?'🎬 ':`<span style="color:var(--fg-muted)">${lrnEsc(d.lid)}</span> `}${lrnEsc(d.title)}${warn}${who}</td>
-        ${LRN_STAGES.map(([k])=>ck(k)).join('')}${mat}
-        <td style="${td};text-align:right;white-space:nowrap"><button class="side-add-btn" data-link="${l.id}" title="${d.link?lrnEsc(d.link):'Добавить ссылку на видео / презентацию'}" style="${d.link?'border-color:var(--accent);color:var(--accent)':''}">🔗</button></td></tr>`;
-    });
-  });
+  const cur = (LRN.cur!=null) ? mods.find(m=>m.n===LRN.cur) : null;
+  if(!cur){
+    body.innerHTML = `
+      <div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Event Producer · 11 модулей · ${T} видео · старт — конец января 2027</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;max-width:1080px">${tiles}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px;max-width:1080px">${mods.map(lrnModTile).join('')}</div>`;
+    body.querySelectorAll('.lrn-tile').forEach(r=>r.addEventListener('click', ()=>{ LRN.cur = Number(r.dataset.mod); lrnDrawProgram(body, dirSlug); window.scrollTo(0,0); }));
+    return;
+  }
+  // экран модуля
+  const items = cur.items, t = items.length, c = lrnStageCounts(items), q = lrnMatCounts(items), iss = lrnIssues(items);
+  const ex = lrnSurnames(items);
+  const mtiles = lrnTile(c.shot, t, 'Снято') + lrnTile(c.edited, t, 'Монтаж') + lrnTile(c.pres, t, 'Презент.') + lrnTile(c.packed, t, 'В LMS')
+    + (q.n ? lrnTile(q.test, q.known, 'Тесты') + lrnTile(q.prac, q.known, 'Практика') + lrnTile(q.mats, q.known, 'Материалы') : '');
+  const row = (lab, ids, tone)=> ids.length ? `<div style="display:flex;gap:8px;font-size:12.5px;padding:2px 0"><span style="min-width:110px;color:${tone||'var(--warn)'}">${lab}</span><span style="color:var(--fg)">${ids.map(lrnEsc).join(', ')}</span></div>` : '';
+  const prob = row('Не снято', iss.shot) + row('Нет эксперта', iss.expert) + row('Нет теста', iss.test) + row('Нет данных «Метко»', iss.unk, 'var(--fg-muted)')
+    + iss.notes.map(n=>`<div style="display:flex;gap:8px;font-size:12.5px;padding:2px 0"><span style="min-width:110px;color:var(--warn)">${lrnEsc(n.id)}</span><span>${lrnEsc(n.t)}</span></div>`).join('');
+  const y = '<span style="color:var(--good)">✓</span>', no = '<span style="color:var(--fg-muted)">–</span>';
+  const card = l=>{
+    const d = l.data, isK = d.kind==='kairat';
+    const ck = ([k,lab])=>`<label style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9.5px;color:var(--fg-muted);text-transform:uppercase;cursor:pointer"><input type="checkbox" data-id="${l.id}" data-k="${k}" ${d[k]?'checked':''}>${lab}</label>`;
+    const unk = typeof d.test!=='boolean';
+    const mat = isK ? '' : unk ? `<span style="color:var(--fg-muted);font-size:12px" title="В «Метко» нет вкладки этого урока">нет данных</span>` : `<span style="font-size:12px;white-space:nowrap">тест ${d.test?y:no} · практ. ${d.practice?y:no} · матер. ${d.mats?d.mats:no}</span>`;
+    const who = isK ? 'Кайрат' : (d.expert ? lrnEsc(d.expert) : '<span style="color:var(--warn)">эксперт не назначен</span>');
+    return `<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:${isK?'var(--surface-2)':'var(--surface)'};display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:13.5px;font-weight:500;line-height:1.3;min-height:35px">${isK?'🎬 ':`<span style="color:var(--fg-muted)">${lrnEsc(d.lid)}</span> `}${lrnEsc(d.title)}${d.note?` <span title="${lrnEsc(d.note)}" style="color:var(--warn);cursor:help">⚠</span>`:''}</div>
+      <div style="font-size:11.5px;color:var(--fg-muted)">${who}</div>
+      <div style="display:flex;gap:10px;align-items:flex-end">${[['shot','снято'],['edited','монт.'],['pres','през.'],['packed','LMS']].map(ck).join('')}<span style="flex:1"></span><button class="side-add-btn" data-link="${l.id}" title="${d.link?lrnEsc(d.link):'Добавить ссылку на видео / презентацию'}" style="${d.link?'border-color:var(--accent);color:var(--accent)':''}">🔗</button></div>
+      ${mat?`<div>${mat}</div>`:''}</div>`;
+  };
   body.innerHTML = `
-    <div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Event Producer · 11 модулей · ${T} видео · старт — конец января 2027</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;max-width:1040px">${tiles}</div>
-    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:1040px">
-      <thead><tr><th style="${th};text-align:left">Блок</th>${['Снято','Монтаж','През.','LMS','Тест','Практ.','Матер.'].map(x=>`<th style="${th}">${x}</th>`).join('')}<th style="${th}"></th></tr></thead>
-      <tbody>${rows}</tbody></table></div>`;
-  body.querySelectorAll('.lrn-mod').forEach(r=>r.addEventListener('click', ()=>{ const n = r.dataset.mod; LRN.open[n] = !LRN.open[n]; lrnDrawProgram(body, dirSlug); }));
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;max-width:1080px"><button class="btn" id="lrnBack">← Все модули</button><div><div style="font-weight:600;font-size:16px">${cur.n===0||cur.n===12?'':'Модуль '+cur.n+' · '}${lrnEsc(LRN_TOPICS[cur.n]||cur.name)}</div><div style="font-size:12px;color:var(--fg-muted)">${lrnEsc(ex.join(', ')||'Кайрат')} · ${t} ${t===1?'видео':'видео'}</div></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;max-width:1080px">${mtiles}</div>
+    ${prob?`<div style="border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:12px;max-width:1080px"><div style="font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);margin-bottom:2px">Что мешает</div>${prob}</div>`:''}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;max-width:1080px">${items.map(card).join('')}</div>`;
+  body.querySelector('#lrnBack').addEventListener('click', ()=>{ LRN.cur = null; lrnDrawProgram(body, dirSlug); });
   body.querySelectorAll('input[type=checkbox][data-id]').forEach(cb=>cb.addEventListener('change', ()=>{
     const l = LRN.lessons.find(x=>x.id===cb.dataset.id); if(!l) return;
     l.data[cb.dataset.k] = cb.checked; l.data.ts = Date.now();
@@ -6115,7 +6154,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301600';
+const APP_VERSION = '202611301640';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
