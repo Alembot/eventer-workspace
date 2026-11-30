@@ -303,6 +303,13 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-threads{max-height:60vh;overflow:auto}
 @media(min-width:901px){
 .dh-n{font-weight:600;margin-left:3px}.dh-cnt{font-size:12.5px;color:var(--fg-muted)}.dh-cnt b{color:var(--fg)}
+.cal-bar{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}.cal-past{font-size:12.5px;color:var(--fg-muted);display:flex;gap:5px;align-items:center}
+.cal-form{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.cal-form input[type=text],.cal-form input[type=date],.cal-form input[type=time],.cal-form select{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit}.cal-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cal-day{font-size:12px;font-weight:600;color:var(--fg-muted);padding:12px 0 4px}.cal-day::first-letter{text-transform:uppercase}.cal-day:first-child{padding-top:0}.cal-ev{cursor:pointer}.cal-ev .del{border:0;background:none;color:var(--fg-muted);font-size:18px;cursor:pointer}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-h{font-size:11px;color:var(--fg-muted);text-align:center}
+.cal-c{min-height:84px;border:1px solid var(--border);border-radius:8px;padding:4px;overflow:hidden;cursor:pointer;font-size:11.5px}.cal-c.oth{opacity:.45}.cal-c.tod{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.cal-c i{font-style:normal;font-weight:600;display:block;font-size:12px}.cal-c a{display:block;background:#7F77DD22;border-radius:4px;padding:1px 4px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.cal-c em{font-style:normal;color:var(--fg-muted)}
+@media(max-width:700px){.cal-c{min-height:56px}.cal-c a{font-size:10px}}
 .dh-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .dh-mt{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:14px 16px}
 .dh-mn{font-size:30px;font-weight:600;line-height:1.1}.dh-ml{font-size:12.5px;color:var(--fg-muted);margin-top:4px}
@@ -1097,7 +1104,7 @@ function tabsForDir(slug){
 }
 function tabsForDirBase(slug){
   if(slug==='academy') return [
-    ['home','Главная'],['tasks','Задачи'],['messages','Сообщения'],
+    ['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],
     ['marketing','Маркетинг'],['sales','Продажи'],
     ['learning','Обучение'],
     ['finance','Финансы'],
@@ -2095,7 +2102,7 @@ function renderDirHome(panel, slug){
   panel.innerHTML = `
     <div class="dh-grid">
       <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3><a href="#${slug}/tasks" class="dh-all">Фильтры и добавить задачу</a></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      <div class="dh-side">${slug==='academy' ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
+      <div class="dh-side">${slug==='academy' ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#academy/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
@@ -2329,6 +2336,7 @@ function render(){
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
   else if(state.tab==='alem' && dir.slug==='finance') renderAlemFinance(panel);
+  else if(state.tab==='calendar' && dir.slug==='academy') renderAcademyCalendar(panel);
   else if(state.tab==='messages' && dir.slug==='academy') renderAcademyMessageArchive(panel);
   else if(state.tab==='messages') renderMessages(panel, dir.slug);
   else if(state.tab==='processes') renderDirProcesses(panel, dir.slug);
@@ -3414,6 +3422,91 @@ function renderAcademyMessageArchive(panel){
       <section class="ms-conv" id="academyConv"><div class="ms-empty">Выберите чат слева</div></section>
     </div>`;
   mountAcademyChats(panel);
+}
+
+// ---------- Календарь Академии: все события направления, добавление, список и месяц ----------
+function renderAcademyCalendar(panel){
+  const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  panel.innerHTML = `
+    <div class="cal-bar">
+      <div class="dh-filters" id="calMode"><button type="button" data-m="list" class="on">Список</button><button type="button" data-m="month">Месяц</button></div>
+      <label class="cal-past"><input type="checkbox" id="calPast"> прошедшие</label>
+      <button class="btn" id="calAdd" style="margin-left:auto">+ Событие</button>
+    </div>
+    <div class="card cal-form" id="calForm" style="display:none">
+      <input type="text" id="cfTitle" placeholder="Название" autocomplete="off"/>
+      <div class="cal-row">
+        <select id="cfType"><option value="meeting">Встреча</option><option value="reminder">Напоминание</option></select>
+        <input type="date" id="cfDate"/><input type="time" id="cfTime" lang="ru-RU" step="60"/>
+        <label id="cfOnlineW"><input type="checkbox" id="cfOnline"> онлайн</label>
+      </div>
+      <input type="text" id="cfPart" placeholder="Участники" autocomplete="off"/>
+      <input type="text" id="cfNote" placeholder="Заметка" autocomplete="off"/>
+      <div class="cal-row"><button class="btn" id="cfSave">Сохранить</button><button class="btn ghost" id="cfCancel">Отмена</button></div>
+    </div>
+    <div id="calBody" class="card"><div class="empty">Загрузка…</div></div>`;
+  if(!db){ panel.querySelector('#calBody').innerHTML='<div class="empty">База данных недоступна.</div>'; return; }
+  const col = db.collection('events'), body = panel.querySelector('#calBody');
+  let docs = [], mode = 'list', showPast = false, ym = new Date(); ym.setDate(1); ym.setHours(0,0,0,0);
+  const gone = v=>{ if(!v.when) return false; if(v.hasTime) return v.when+3600000 < Date.now(); return new Date(v.when).setHours(23,59,59,999) < Date.now(); };
+  const tm = v=> v.hasTime ? new Date(v.when).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'весь день';
+  const open = id=> openEventModal(col, id, ()=>docs.find(d=>d.id===id));
+  function draw(){
+    const rows = docs.filter(d=> d.data.when && !d.data.done && !d.data.archived && (showPast || !gone(d.data)));
+    if(mode==='month'){
+      const first = new Date(ym), start = new Date(first); start.setDate(1-((first.getDay()+6)%7));
+      const title = first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+      let cells = '';
+      for(let i=0;i<42;i++){
+        const d = new Date(start); d.setDate(start.getDate()+i);
+        const a = d.setHours(0,0,0,0), b = a+86400000;
+        const ev = docs.filter(x=> x.data.when>=a && x.data.when<b && !x.data.done && !x.data.archived);
+        const isToday = a===new Date().setHours(0,0,0,0);
+        cells += `<div class="cal-c ${d.getMonth()!==first.getMonth()?'oth':''} ${isToday?'tod':''}" data-date="${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}"><i>${d.getDate()}</i>${ev.slice(0,3).map(x=>`<a data-id="${esc(x.id)}">${esc(x.data.title||'Событие')}</a>`).join('')}${ev.length>3?`<em>ещё ${ev.length-3}</em>`:''}</div>`;
+      }
+      body.innerHTML = `<div class="cal-nav"><button class="btn ghost" data-nav="-1">←</button><b style="text-transform:capitalize">${esc(title)}</b><button class="btn ghost" data-nav="1">→</button></div><div class="cal-g">${['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<span class="cal-h">${x}</span>`).join('')}${cells}</div>`;
+      body.querySelectorAll('[data-nav]').forEach(b=> b.onclick=()=>{ ym.setMonth(ym.getMonth()+Number(b.dataset.nav)); draw(); });
+      body.querySelectorAll('.cal-c a').forEach(a=> a.onclick=e=>{ e.stopPropagation(); open(a.dataset.id); });
+      body.querySelectorAll('.cal-c').forEach(c=> c.onclick=()=>{ panel.querySelector('#calForm').style.display='flex'; panel.querySelector('#cfDate').value=c.dataset.date; panel.querySelector('#cfTitle').focus(); });
+      return;
+    }
+    if(!rows.length){ body.innerHTML = '<div class="empty">Событий нет.</div>'; return; }
+    const dayStart = new Date().setHours(0,0,0,0); let last = '';
+    body.innerHTML = rows.map(({id,data:v})=>{
+      const k = Math.round((new Date(v.when).setHours(0,0,0,0)-dayStart)/86400000);
+      const day = k===0?'Сегодня':k===1?'Завтра':new Date(v.when).toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long'});
+      const head = day!==last ? `<div class="cal-day">${esc(day)}</div>` : ''; last = day;
+      const sub = [v.type==='reminder'?'Напоминание':'Встреча'+(v.online?' · онлайн':''), v.participants, v.note].filter(Boolean).join(' · ');
+      return `${head}<div class="dh-ev cal-ev" data-id="${esc(id)}"><div class="dh-evd">${esc(tm(v))}</div><div class="dh-evb" style="flex:1"><b>${esc(v.title||'Событие')}</b><span>${esc(sub)}</span></div><button class="del" title="Удалить">×</button></div>`;
+    }).join('');
+    body.querySelectorAll('.cal-ev').forEach(r=>{
+      r.onclick = e=>{ if(e.target.closest('.del')) return; open(r.dataset.id); };
+      r.querySelector('.del').onclick = e=>{ e.stopPropagation(); col.doc(r.dataset.id).delete().catch(()=>{}); };
+    });
+  }
+  unsubs['cal-events'] = col.where('direction','==','academy').orderBy('when','asc').onSnapshot(snap=>{
+    docs = snap.docs.map(d=>({id:d.id, data:d.data()})); draw();
+  }, err=>{ body.innerHTML = `<div class="empty">Нет доступа (${esc(err.code||'')}).</div>`; });
+  panel.querySelectorAll('#calMode [data-m]').forEach(b=> b.onclick=()=>{ mode=b.dataset.m; panel.querySelectorAll('#calMode [data-m]').forEach(x=>x.classList.toggle('on',x===b)); draw(); });
+  panel.querySelector('#calPast').onchange = e=>{ showPast = e.target.checked; draw(); };
+  const form = panel.querySelector('#calForm'), $ = id=> panel.querySelector('#'+id);
+  const syncOn = ()=>{ $('cfOnlineW').style.display = $('cfType').value==='meeting' ? '' : 'none'; if($('cfType').value!=='meeting') $('cfOnline').checked=false; };
+  $('cfType').onchange = syncOn; syncOn();
+  $('calAdd').onclick = ()=>{ form.style.display = form.style.display==='none'?'flex':'none'; if(form.style.display!=='none') $('cfTitle').focus(); };
+  $('cfCancel').onclick = ()=>{ form.style.display='none'; };
+  async function save(){
+    const title = $('cfTitle').value.trim(); if(!title){ $('cfTitle').focus(); return; }
+    const type = $('cfType').value, dateVal = $('cfDate').value, timeVal = $('cfTime').value;
+    const when = dateVal ? new Date(dateVal+'T'+(timeVal||'00:00')+':00').getTime() : null;
+    if(!when){ $('cfDate').focus(); return; }
+    $('cfSave').disabled = true;
+    try{
+      await col.add({ direction:'academy', title, type, online: type==='meeting' && $('cfOnline').checked, when, hasTime: !!timeVal, participants: $('cfPart').value.trim(), note: $('cfNote').value.trim(), ts: Date.now() });
+      ['cfTitle','cfDate','cfTime','cfPart','cfNote'].forEach(i=> $(i).value=''); $('cfOnline').checked=false; form.style.display='none';
+    }catch(e){ $('cfSave').textContent='Ошибка, повторить'; }
+    $('cfSave').disabled = false;
+  }
+  $('cfSave').onclick = save; $('cfTitle').addEventListener('keydown', e=>{ if(e.key==='Enter') save(); });
 }
 
 function renderMessages(panel, dirSlug){
@@ -6173,7 +6266,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301850';
+const APP_VERSION = '202611301920';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
