@@ -4582,7 +4582,7 @@ const MKT_LISTS = {
     meta: v=>[v.format, `план ${fmtInt(v.plan)} · факт ${fmtInt(v.fact)}`], badge:null, dev:true },
 };
 const MKT_READINESS_DEFAULT = [
-  ['Продукт','Утверждены цены (очно 1 160 000 ₸, онлайн 620 000 ₸), рассрочка только для очного, дата старта; готовы реквизиты оплаты и договор-оферта'],
+  ['Продукт','Утверждены цены (очно 1 160 000 ₸, онлайн 620 000 ₸), рассрочки нет, дата старта; готовы реквизиты оплаты и договор-оферта'],
   ['LMS','Все 11 модулей загружены и проверены в роли студента'],
   ['Сайт','На странице Event Producer оба формата с ценами; Event Manager убран; эксперты актуальны; цена в валюте посетителя; Bootcamp скрыт или с датой; нет битых картинок'],
   ['Воронка','Игра и онбординг открыты на боевом сайте; воронка пройдена с телефона; запись на консультацию попадает в CRM'],
@@ -4596,6 +4596,222 @@ const MKT_READINESS_DEFAULT = [
   ['Финал','Кайрат лично проходит всю воронку и говорит «запускаем»'],
 ].map(([area,text])=>({ area, text, done:false }));
 
+// ---------- План продаж: план из финмодели («План выручки»), факт — оплаты ----------
+// Оплаты лежат в collection 'sales_payments' (direction = направление модуля).
+// Пока нет выгрузки из CRM Михаила (eventer.kz/admin), оплаты вносятся вручную.
+const SALES_FORMATS = ['Очно','Онлайн','Bootcamp'];
+const SALES_CRM_URL = 'https://eventer.kz/admin';
+const SALES = { year:2027, months:false, pct:false, plan:null, planErr:'', loading:false, pay:[] };
+
+function salesNum(v){
+  if(typeof v==='number') return isNaN(v) ? 0 : v;
+  const s = String(v==null ? '' : v).replace(/[\s ₸]/g,'').replace(',','.');
+  if(!s || s==='-') return 0;
+  const x = Number(s.replace(/[^0-9.\-]/g,''));
+  return isNaN(x) ? 0 : x;
+}
+function salesFormatOf(name){
+  if(/bootcamp/i.test(name)) return 'Bootcamp';
+  if(/онлайн/i.test(name)) return 'Онлайн';
+  if(/очно/i.test(name)) return 'Очно';
+  return null;
+}
+async function salesFetchPlan(year){
+  const id = BUD_SHEETS[year];
+  if(!id) throw Object.assign(new Error('no_sheet'), { code:'no_sheet' });
+  const r = await gvizFetchValues(id, 'План выручки', 'A1:P30');
+  const rev = {}, cnt = {}, price = {};
+  let mode = 'rev';
+  for(const row of r.values){
+    const name = String((row||[])[0]||'').trim();
+    if(!name) continue;
+    if(/^Количество продаж/i.test(name)){ mode = 'cnt'; continue; }
+    const f = salesFormatOf(name);
+    if(!f) continue;
+    const months = [...Array(12).keys()].map(i=> salesNum(row[3+i]));
+    if(mode==='rev'){ if(!rev[f]){ rev[f] = months; price[f] = salesNum(row[1]); } }
+    else if(!cnt[f]) cnt[f] = months;
+  }
+  if(!Object.keys(rev).length) throw Object.assign(new Error('no_data'), { code:'no_data' });
+  SALES_FORMATS.forEach(f=>{
+    if(!rev[f]) rev[f] = Array(12).fill(0);
+    if(!cnt[f]) cnt[f] = rev[f].map(v=> price[f] ? Math.round(v/price[f]) : 0);
+  });
+  return { year, rev, cnt, price, fetchedAt: Date.now() };
+}
+function salesFact(){
+  const f = {};
+  SALES_FORMATS.forEach(k=>{ f[k] = { qty:Array(12).fill(0), sum:Array(12).fill(0) }; });
+  SALES.pay.forEach(({data:p})=>{
+    const d = String(p.date||'');
+    if(d.slice(0,4)!==String(SALES.year)) return;
+    const m = Number(d.slice(5,7)) - 1;
+    if(!f[p.format] || m<0 || m>11) return;
+    f[p.format].qty[m] += Number(p.qty)||1;
+    f[p.format].sum[m] += Number(p.amount)||0;
+  });
+  return f;
+}
+function salesMonthPassed(i){ return new Date(SALES.year, i, 1).getTime() <= Date.now(); }
+function salesPct(f, p){ if(!p) return ''; const x = f/p*100; return (x>0 && x<1) ? '<1%' : Math.round(x)+'%'; }
+function salesDateRu(d){ return String(d||'').split('-').reverse().join('.'); }
+
+function salesTableHtml(plan, fact){
+  const all = [...Array(12).keys()];
+  const groups = [{ year:true, idx:all }];
+  if(SALES.months) all.forEach(i=> groups.push({ label:BUD_MONTHS[i], idx:[i], mi:i }));
+  const sum = (arr, idx)=> idx.reduce((s,i)=> s+(Number(arr[i])||0), 0);
+  const tdn = 'padding:7px 8px;text-align:right;white-space:nowrap';
+  const dev = (p, f, g)=>{
+    if(g.year){
+      if(!p) return '';
+      return `<span style="color:var(--fg-muted)">${salesPct(f, p)}</span>`;
+    }
+    if(!salesMonthPassed(g.mi) && !f) return '';
+    const diff = f - p;
+    const col = Math.abs(diff)<0.5 ? '' : (diff<0 ? 'var(--bad)' : 'var(--good)');
+    if(SALES.pct){
+      if(!p) return f ? `<span style="color:var(--good)">нет в плане</span>` : '';
+      const pc = diff/Math.abs(p)*100;
+      return `<span style="color:${col}">${pc>0?'+':''}${pc.toFixed(0)}%</span>`;
+    }
+    return `<span style="color:${col}">${diff>0?'+':''}${budN(diff)}</span>`;
+  };
+  const row = (label, p, f, o)=>{
+    o = o || {};
+    const bg = o.bold ? 'var(--surface-2)' : 'var(--surface)';
+    const cells = groups.map(g=>{
+      const pv = sum(p, g.idx), fv = sum(f, g.idx);
+      return `<td class="num" style="${tdn};border-left:1px solid var(--border)">${budN(pv)}</td><td class="num" style="${tdn}">${budN(fv)}</td><td class="num" style="${tdn}">${dev(pv, fv, g)}</td>`;
+    }).join('');
+    return `<tr style="border-top:1px solid var(--border);${o.bold?'font-weight:600;':''}background:${bg}">
+      <td style="padding:7px 8px;min-width:200px;${o.indent?'padding-left:26px;':''}position:sticky;left:0;background:${bg};z-index:1">${finEsc(label)}</td>${cells}</tr>`;
+  };
+  const sumAll = (get)=> all.map(i=> SALES_FORMATS.reduce((s,k)=> s+(Number(get(k)[i])||0), 0));
+  const section = (title, planOf, factOf)=>
+    row(title, sumAll(planOf), sumAll(factOf), { bold:true }) +
+    SALES_FORMATS.map(k=> row(k, planOf(k), factOf(k), { indent:true })).join('');
+  const sbg = 'background:var(--surface);';
+  const head1 = `<tr style="color:var(--fg-muted);font-size:12px"><th style="text-align:left;padding:6px 8px;font-weight:500;position:sticky;left:0;${sbg}z-index:2">Формат</th>${groups.map(g=>`<th colspan="3" style="text-align:center;padding:6px 8px;font-weight:600;border-left:1px solid var(--border);color:var(--fg)">${g.year?`Год ${SALES.year} <button data-smon title="${SALES.months?'Скрыть месяцы':'Показать по месяцам'}" style="margin-left:6px;height:22px;padding:0 8px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--fg);cursor:pointer;font-weight:600">${SALES.months?'− месяцы':'+ месяцы'}</button>`:g.label}</th>`).join('')}</tr>`;
+  const head2 = `<tr style="color:var(--fg-muted);font-size:12px"><th style="position:sticky;left:0;${sbg}z-index:2"></th>${groups.map(g=>`<th style="text-align:right;padding:4px 8px;font-weight:500;border-left:1px solid var(--border)">План</th><th style="text-align:right;padding:4px 8px;font-weight:500">Факт</th><th style="text-align:right;padding:4px 8px;font-weight:500">${g.year?'Выполнено':(SALES.pct?'Откл., %':'Откл.')}</th>`).join('')}</tr>`;
+  return `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;min-width:${200+groups.length*3*92}px">
+    <thead>${head1}${head2}</thead>
+    <tbody>
+      ${section('Студенты, шт.', k=>plan.cnt[k], k=>fact[k].qty)}
+      ${section('Выручка, ₸', k=>plan.rev[k], k=>fact[k].sum)}
+    </tbody></table></div>`;
+}
+
+function drawSalesPlan(box, dirSlug){
+  if(!box) return;
+  if(!SALES.plan && !SALES.loading && !SALES.planErr){
+    SALES.loading = true;
+    salesFetchPlan(SALES.year).then(p=>{ SALES.plan = p; }).catch(e=>{
+      const c = e && e.code;
+      SALES.planErr = c==='not_granted' ? 'Модель закрыта для чтения. Откройте доступ «Все, у кого есть ссылка» (читатель).'
+        : c==='no_data' ? 'В модели на листе «План выручки» не нашёл строки форматов.'
+        : 'Не удалось прочитать модель' + (c ? ' ('+c+')' : '') + '.';
+    }).finally(()=>{ SALES.loading = false; if(box.isConnected) drawSalesPlan(box, dirSlug); });
+  }
+  const plan = SALES.plan;
+  const fact = salesFact();
+  const tot = (a)=> a.reduce((s,x)=> s+(Number(x)||0), 0);
+  const factQty = SALES_FORMATS.reduce((s,k)=> s+tot(fact[k].qty), 0);
+  const factSum = SALES_FORMATS.reduce((s,k)=> s+tot(fact[k].sum), 0);
+  const planQty = plan ? SALES_FORMATS.reduce((s,k)=> s+tot(plan.cnt[k]), 0) : null;
+  const planSum = plan ? SALES_FORMATS.reduce((s,k)=> s+tot(plan.rev[k]), 0) : null;
+  const pctOf = (f, p)=> p ? `${salesPct(f, p)} от плана года` : '';
+  const sheetUrl = `https://docs.google.com/spreadsheets/d/${BUD_SHEETS[SALES.year]}/edit`;
+  const pays = SALES.pay.map(x=>({ id:x.id, ...x.data })).sort((a,b)=> String(b.date||'').localeCompare(String(a.date||'')) || (b.ts||0)-(a.ts||0));
+  const payRows = pays.length ? pays.slice(0,60).map(p=>`
+    <div class="item sale-row" data-id="${finEsc(p.id)}" style="cursor:pointer;flex-direction:column;gap:3px">
+      <div class="row" style="width:100%;gap:8px;flex-wrap:wrap"><div class="txt" style="font-weight:600">${finEsc(p.client)||'Без имени'}</div><span class="pill">${finEsc(p.format)}</span><span class="num" style="margin-left:auto;font-weight:600">${budN(p.amount)} ₸</span></div>
+      <div style="font-size:12px;color:var(--fg-muted)">${[salesDateRu(p.date), Number(p.qty)>1?`${p.qty} студ.`:'', p.country, p.source].filter(Boolean).map(finEsc).join(' · ')}</div>
+    </div>`).join('') : `<div class="empty">Оплат пока нет. Первые оплаты вносятся вручную, потом их заберём из CRM.</div>`;
+  box.innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div class="banner" style="flex:1;min-width:240px;margin:0">План — из финансовой модели (лист «План выручки»), факт — оплаты по дате оплаты. Пока нет выгрузки из CRM, оплаты вносятся вручную.</div>
+      <div class="row" style="gap:8px;flex:none;flex-wrap:wrap">
+        <a class="btn" href="${SALES_CRM_URL}" target="_blank" rel="noopener" style="text-decoration:none">Открыть CRM</a>
+        <a class="btn" href="${sheetUrl}" target="_blank" rel="noopener" style="text-decoration:none">Финансовая модель</a>
+      </div>
+    </div>
+    ${SALES.loading ? `<div class="banner">Читаю план из модели…</div>` : ''}
+    ${SALES.planErr ? `<div class="banner warn">${finEsc(SALES.planErr)} <button class="btn" id="salesRefresh" style="margin-left:8px">Повторить</button></div>` : ''}
+    <div class="grid" style="margin-bottom:12px">
+      <div class="kpi"><div class="label">Студентов за ${SALES.year}</div><div class="value num">${fmtInt(factQty)}${planQty!=null?` <span style="font-size:13px;color:var(--fg-muted)">из ${fmtInt(planQty)}</span>`:''}</div><div class="sub">${planQty!=null?pctOf(factQty, planQty):'план не загружен'}</div></div>
+      <div class="kpi"><div class="label">Оплаты за ${SALES.year}, ₸</div><div class="value num">${budN(factSum)}${planSum!=null?` <span style="font-size:13px;color:var(--fg-muted)">из ${budN(planSum)}</span>`:''}</div><div class="sub">${planSum!=null?pctOf(factSum, planSum):''}</div></div>
+    </div>
+    ${plan ? `<div class="card" style="margin-bottom:12px">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <h3 style="font-size:14px">План и факт по форматам</h3>
+        <div class="yeartabs" style="margin:0"><button data-spct class="${SALES.pct?'active':''}" title="Показывать отклонение по месяцам в процентах">Отклонение в %</button><button id="salesRefresh" title="Заново прочитать план из модели">Обновить план</button></div>
+      </div>
+      ${salesTableHtml(plan, fact)}
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Отклонение показывается только за месяцы, которые уже начались. План обновлён ${fmtDue(plan.fetchedAt)}. Цены в модели: ${SALES_FORMATS.map(k=>`${k} ${budN(plan.price[k])} ₸`).join(', ')}.</div>
+    </div>` : ''}
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:8px"><h3 style="font-size:14px">Оплаты</h3><button class="btn" id="salesAdd">Добавить оплату</button></div>
+      <div class="list">${payRows}</div>
+      ${pays.length>60 ? `<div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Показаны последние 60 из ${pays.length}.</div>` : ''}
+    </div>`;
+  const again = ()=> drawSalesPlan(box, dirSlug);
+  const mon = box.querySelector('[data-smon]'); if(mon) mon.addEventListener('click', ()=>{ SALES.months = !SALES.months; again(); });
+  const pc = box.querySelector('[data-spct]'); if(pc) pc.addEventListener('click', ()=>{ SALES.pct = !SALES.pct; again(); });
+  box.querySelectorAll('#salesRefresh').forEach(b=> b.addEventListener('click', ()=>{ SALES.plan = null; SALES.planErr = ''; again(); }));
+  box.querySelector('#salesAdd').addEventListener('click', ()=> openSalePayModal(dirSlug, null, {}));
+  box.querySelectorAll('.sale-row').forEach(el=> el.addEventListener('click', ()=>{
+    const it = SALES.pay.find(x=> x.id===el.dataset.id); if(it) openSalePayModal(dirSlug, it.id, it.data);
+  }));
+}
+
+function openSalePayModal(dirSlug, id, cur){
+  closeGenericModal(); closeTaskModal();
+  const today = new Date(); const pad = n=> String(n).padStart(2,'0');
+  const def = cur.date || `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop'; backdrop.id = 'genericModalBackdrop';
+  backdrop.innerHTML = `<div class="modal-card" style="max-width:520px">
+    <div class="modal-head"><div style="flex:1;font-weight:600;font-size:15px">${id?'Изменить оплату':'Добавить оплату'}</div><button class="modal-close" id="spClose">×</button></div>
+    <div class="modal-row" style="flex-wrap:wrap">
+      <div class="modal-field" style="flex:1;min-width:150px"><div class="modal-label">Дата оплаты</div><input id="sp_date" type="date" value="${finEsc(def)}"/></div>
+      <div class="modal-field" style="flex:1;min-width:150px"><div class="modal-label">Формат</div><select id="sp_format" class="mkt-select"><option value=""></option>${SALES_FORMATS.map(f=>`<option ${cur.format===f?'selected':''}>${f}</option>`).join('')}</select></div>
+    </div>
+    <div class="modal-row" style="flex-wrap:wrap">
+      <div class="modal-field" style="flex:1;min-width:150px"><div class="modal-label">Сумма, ₸</div><input id="sp_amount" type="number" step="any" value="${cur.amount??''}"/></div>
+      <div class="modal-field" style="flex:1;min-width:150px"><div class="modal-label">Студентов</div><input id="sp_qty" type="number" min="1" step="1" value="${cur.qty??1}"/></div>
+    </div>
+    <div class="modal-field"><div class="modal-label">Клиент (имя или номер сделки в CRM)</div><input id="sp_client" type="text" value="${finEsc(cur.client||'')}"/></div>
+    <div class="modal-row" style="flex-wrap:wrap">
+      <div class="modal-field" style="flex:1;min-width:150px"><div class="modal-label">Страна</div><input id="sp_country" type="text" value="${finEsc(cur.country||'')}"/></div>
+      <div class="modal-field" style="flex:1;min-width:150px"><div class="modal-label">Откуда пришёл</div><input id="sp_source" type="text" value="${finEsc(cur.source||'')}" placeholder="Instagram, WhatsApp, рекомендация"/></div>
+    </div>
+    <div class="modal-footer">${id?'<button class="modal-delete" id="spDel">Удалить</button>':'<span></span>'}<button class="btn" id="spSave">Сохранить</button></div>
+  </div>`;
+  document.body.appendChild(backdrop);
+  backdrop.addEventListener('click', e=>{ if(e.target===backdrop) closeGenericModal(); });
+  backdrop.querySelector('#spClose').addEventListener('click', closeGenericModal);
+  const fmtSel = backdrop.querySelector('#sp_format'), amt = backdrop.querySelector('#sp_amount'), qty = backdrop.querySelector('#sp_qty');
+  const prefill = ()=>{
+    const price = SALES.plan && SALES.plan.price && SALES.plan.price[fmtSel.value];
+    if(price && (amt.value==='' || amt.dataset.auto==='1')){ amt.value = price * (Number(qty.value)||1); amt.dataset.auto = '1'; }
+  };
+  fmtSel.addEventListener('change', prefill);
+  qty.addEventListener('input', prefill);
+  amt.addEventListener('input', ()=>{ amt.dataset.auto = '0'; });
+  backdrop.querySelector('#spSave').addEventListener('click', ()=>{
+    const v = k=> backdrop.querySelector('#sp_'+k).value.trim();
+    if(!v('date') || !v('format') || !v('amount')){ alert('Укажите дату, формат и сумму.'); return; }
+    const data = { ...cur, direction:dirSlug, date:v('date'), format:v('format'), amount:Number(v('amount')), qty:Math.max(1, Math.round(Number(v('qty'))||1)),
+      client:v('client'), country:v('country'), source:v('source'), ts: cur.ts || Date.now() };
+    const col = db.collection('sales_payments');
+    (id ? col.doc(id).set(data) : col.add(data)).catch(e=> alert('Не удалось сохранить: '+(e&&e.message||e)));
+    closeGenericModal();
+  });
+  const del = backdrop.querySelector('#spDel');
+  if(del) del.addEventListener('click', ()=>{ db.collection('sales_payments').doc(id).delete().catch(()=>{}); closeGenericModal(); });
+}
+
 let mktSub = 'kpi';
 function renderMarketing(panel, dirSlug){
   panel.innerHTML = `<div class="empty">Загружаю раздел «Маркетинг и продажи»…</div>`;
@@ -4607,6 +4823,9 @@ function renderMarketing(panel, dirSlug){
   unsubs['mkt_items'] = db.collection('mkt_items').where('direction','==',dirSlug).onSnapshot(snap=>{
     items = snap.docs.map(d=>({ id:d.id, data:d.data() })); if(mainDoc) draw();
   }, ()=>{ items = []; if(mainDoc) draw(); });
+  unsubs['sales_payments'] = db.collection('sales_payments').where('direction','==',dirSlug).onSnapshot(snap=>{
+    SALES.pay = snap.docs.map(d=>({ id:d.id, data:d.data() })); if(mainDoc) draw();
+  }, ()=>{ SALES.pay = []; if(mainDoc) draw(); });
 }
 function mktSubnav(){
   return `<div class="mkt-nav">${MKT_GROUPS.map(([g,subs])=>`
@@ -4657,6 +4876,8 @@ function drawMarketing(panel, dirSlug, v, items){
           <button class="btn" id="mktConfirm" ${done===list.length&&!v.readinessConfirmed?'':'disabled'}>Подтвердить готовность</button>
         </div>
       </div>`;
+  } else if(mktSub==='plan'){
+    body = '<div id="salesBox"></div>';
   } else {
     const cfg = MKT_LISTS[mktSub];
     const rows = items.filter(d=>d.data.kind===mktSub).sort((a,b)=>(b.data.ts||0)-(a.data.ts||0));
@@ -4684,6 +4905,7 @@ function drawMarketing(panel, dirSlug, v, items){
   }
   panel.innerHTML = mktSubnav() + body;
   panel.querySelectorAll('.mkt-nav button[data-sub]').forEach(b=> b.addEventListener('click', ()=>{ mktSub = b.dataset.sub; drawMarketing(panel, dirSlug, v, items); }));
+  if(mktSub==='plan') drawSalesPlan(panel.querySelector('#salesBox'), dirSlug);
   const edit = panel.querySelector('#mktEdit');
   if(edit) edit.addEventListener('click', ()=> openMarketingModal(dirSlug, { metrics, funnel, rest:v }));
   if(mktSub==='readiness'){
@@ -5553,7 +5775,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611291245';
+const APP_VERSION = '202611300800';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
