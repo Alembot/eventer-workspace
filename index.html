@@ -4889,56 +4889,61 @@ function drawMarketing(panel, dirSlug, v, items){
     const monthSel = `<select id="mktMonthSel" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border,#ccc);background:var(--bg-card,transparent);color:inherit">${MKT_MONTHS.map((n,i)=>`<option value="${i}" ${i===mktMonth?'selected':''}>${n} ${SALES.year}</option>`).join('')}</select>`;
     const head = `
       <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:12px;flex-wrap:wrap">
-        <div class="banner" style="flex:1;min-width:240px;margin:0">${py ? `План рассчитан из плана продаж (${fmtInt(py.students)} студентов в ${SALES.year} году) и утверждённых конверсий. Факт вносится вручную, пока нет выгрузки из CRM.` : (SALES.planErr || 'Читаю план продаж…')}</div>
-        <div class="row" style="gap:8px;flex:none;flex-wrap:wrap">${monthSel}<button class="btn" id="mktEdit">✎ Внести факт за месяц</button></div>
+        <div class="banner" style="flex:1;min-width:240px;margin:0">${py ? `План рассчитан из плана продаж (${fmtInt(py.students)} студентов в ${SALES.year} году) и утверждённых конверсий. Факт вносится прямо в таблицу (строки «факт»), пока нет выгрузки из CRM.` : (SALES.planErr || 'Читаю план продаж…')}</div>
+        ${mktSub==='funnel' ? `<div class="row" style="gap:8px;flex:none;flex-wrap:wrap">${monthSel}</div>` : ''}
       </div>`;
     if(!py){ body = head; }
     else if(mktSub==='kpi'){
-      const rows = MARKETING_METRICS.map(([key,label,unit])=>{
-        const pm = py[key]/12, py_ = py[key];
-        const f = fm[key], fy = mktFactYear(v,key);
-        return `<tr><td>${label}</td><td class="num" style="text-align:right"><b>${mktFmt(f,unit)}</b> ${mktDevSpan(f,pm)}</td><td class="num" style="text-align:right;color:var(--fg-muted)">${mktFmt(pm,unit)}</td><td class="num" style="text-align:right">${mktFmt(fy,unit)}</td><td class="num" style="text-align:right;color:var(--fg-muted)">${mktFmt(py_,unit)}</td></tr>`;
-      }).join('');
-      const nf = k=> (fm[k]==null||fm[k]==='') ? null : Number(fm[k]);
-      const ratio = (a,b)=> (nf(a)!=null && nf(b)) ? nf(a)/nf(b) : null;
-      const cpl = (nf('adSpend')!=null && nf('leads')) ? nf('adSpend')/nf('leads') : null;
-      const cpc = (nf('adSpend')!=null && nf('contacts')) ? nf('adSpend')/nf('contacts') : null;
-      const cac = (nf('adSpend')!=null && nf('students')) ? nf('adSpend')/nf('students') : null;
+      const SH = MKT_MONTHS.map(n=>n.slice(0,3));
+      const th = 'padding:3px 6px;border:1px solid var(--border,#ddd);white-space:nowrap';
+      const td = th+';text-align:right';
+      const lab = th+';position:sticky;left:0;background:var(--bg-card,var(--bg,#fff));z-index:1';
+      const pillBg = {good:'rgba(40,160,90,.18)',warn:'rgba(220,150,0,.2)',bad:'rgba(200,50,50,.2)'};
+      const cell = (val, unit, st)=> `<td style="${td}${st?';background:'+pillBg[st]:''}">${val==null?'':mktFmt(val,unit)}</td>`;
+      let rows = '';
+      MARKETING_METRICS.forEach(([key,label,unit])=>{
+        const pm = py[key]/12;
+        const fy = mktFactYear(v,key);
+        rows += `<tr><td rowspan="2" style="${lab};font-weight:600;vertical-align:middle">${label}</td><td style="${th};color:var(--fg-muted)">план</td><td style="${td};font-weight:600">${mktFmt(py[key],unit)}</td>${SH.map(()=>`<td style="${td};color:var(--fg-muted)">${mktFmt(pm,unit)}</td>`).join('')}</tr>`;
+        rows += `<tr><td style="${th}">факт</td><td style="${td};font-weight:600">${fy==null?'':mktFmt(fy,unit)} ${fy==null?'':mktDevSpan(fy,py[key])}</td>${SH.map((_,m)=>{ const x = mktFactMonth(v,m)[key]; return `<td style="${td};padding:0"><input class="mktCell" data-m="${m}" data-k="${key}" type="number" step="any" value="${x??''}" style="width:78px;border:0;background:transparent;text-align:right;padding:3px 6px;font:inherit;color:inherit"/></td>`; }).join('')}</tr>`;
+      });
+      const mv = (m,k)=>{ const x = mktFactMonth(v,m)[k]; return (x==null||x==='')?null:Number(x); };
+      const yv = k=> mktFactYear(v,k);
+      const rat = (g,a,b)=>{ const A=g(a), B=g(b); return (A!=null && B) ? A/B : null; };
+      const spendRat = (g,b)=>{ const A=g('adSpend'), B=g(b); return (A!=null && B) ? A/B : null; };
       const planCac = py.adSpend/py.students;
       const conv = [
-        ['Показ → контакт', ratio('contacts','impressions'), C.showContact, C.showContact/2, true, mktPct(C.showContact)],
-        ['Контакт → лид', ratio('leads','contacts'), C.contactLead, C.contactLead*0.75, true, mktPct(C.contactLead)],
-        ['Лид → запись на консультацию', ratio('booked','leads'), C.leadBooked, C.leadBookedAlarm, true, mktPct(C.leadBooked)+' (тревога < '+mktPct(C.leadBookedAlarm)+')'],
-        ['Запись → пришли', ratio('came','booked'), C.bookedCame, C.bookedCameAlarm, true, mktPct(C.bookedCame)+' (тревога < '+mktPct(C.bookedCameAlarm)+')'],
-        ['Пришли → оплатили', ratio('students','came'), C.camePaid, C.camePaidAlarm, true, mktPct(C.camePaid)+' (тревога < '+mktPct(C.camePaidAlarm)+')'],
-        ['Лид → студент', ratio('students','leads'), C.leadStudent, C.leadStudentAlarm, true, mktPct(C.leadStudent)+' (тревога < '+mktPct(C.leadStudentAlarm)+')'],
-        ['Стоимость контакта', cpc, C.contactCost, C.contactCost*1.5, false, fmtMoney(C.contactCost)],
-        ['Стоимость лида (CPL)', cpl, C.leadCost, C.leadCostAlarm, false, fmtMoney(C.leadCost)+' (тревога > '+fmtMoney(C.leadCostAlarm)+')'],
-        ['Стоимость студента (CAC)', cac, planCac, C.cacAlarm, false, fmtMoney(planCac)+' (тревога > '+fmtMoney(C.cacAlarm)+')'],
+        ['Показ → контакт', g=>rat(g,'contacts','impressions'), mktPct(C.showContact), C.showContact, C.showContact/2, true, 'pct'],
+        ['Контакт → лид', g=>rat(g,'leads','contacts'), mktPct(C.contactLead), C.contactLead, C.contactLead*0.75, true, 'pct'],
+        ['Лид → запись', g=>rat(g,'booked','leads'), mktPct(C.leadBooked), C.leadBooked, C.leadBookedAlarm, true, 'pct'],
+        ['Запись → пришли', g=>rat(g,'came','booked'), mktPct(C.bookedCame), C.bookedCame, C.bookedCameAlarm, true, 'pct'],
+        ['Пришли → оплатили', g=>rat(g,'students','came'), mktPct(C.camePaid), C.camePaid, C.camePaidAlarm, true, 'pct'],
+        ['Лид → студент', g=>rat(g,'students','leads'), mktPct(C.leadStudent), C.leadStudent, C.leadStudentAlarm, true, 'pct'],
+        ['Цена контакта', g=>spendRat(g,'contacts'), fmtMoney(C.contactCost), C.contactCost, C.contactCost*1.5, false, 'money'],
+        ['Цена лида (CPL)', g=>spendRat(g,'leads'), fmtMoney(C.leadCost), C.leadCost, C.leadCostAlarm, false, 'money'],
+        ['Цена студента (CAC)', g=>spendRat(g,'students'), fmtMoney(planCac), planCac, C.cacAlarm, false, 'money'],
       ];
-      const money = new Set(['Стоимость контакта','Стоимость лида (CPL)','Стоимость студента (CAC)']);
-      const convRows = conv.map(([n,val,t,al,hi,txt])=>{
-        const st = mktStatus(val,t,al,hi);
-        const shown = val==null ? '—' : money.has(n) ? fmtMoney(val) : mktPct(val);
-        return `<tr><td>${n}</td><td class="num" style="text-align:right">${st?`<span class="pill ${st}">${shown}</span>`:shown}</td><td class="num" style="text-align:right;color:var(--fg-muted)">${txt}</td></tr>`;
+      const showV = (val,kind)=> val==null ? '' : kind==='money' ? fmtMoney(val) : mktPct(val);
+      const convRows = conv.map(([n,fn,tgt,t,al,hi,kind])=>{
+        const yst = mktStatus(fn(yv),t,al,hi);
+        return `<tr><td style="${lab}">${n}</td><td style="${td};color:var(--fg-muted)">${tgt}</td><td style="${td}${yst?';background:'+pillBg[yst]:''}">${showV(fn(yv),kind)}</td>${SH.map((_,m)=>{ const val = fn(k=>mv(m,k)); const st = mktStatus(val,t,al,hi); return `<td style="${td}${st?';background:'+pillBg[st]:''}">${showV(val,kind)}</td>`; }).join('')}</tr>`;
       }).join('');
       const perDay = py.came/C.workDays;
       body = head + `
-        <div class="card" style="margin-bottom:12px;overflow-x:auto">
-          <h3 style="margin-bottom:8px;font-size:14px">Цепочка: план и факт</h3>
-          <table style="width:100%;border-collapse:collapse;font-size:13px">
-            <thead><tr style="color:var(--fg-muted);text-align:left"><th>Показатель</th><th style="text-align:right">Факт, ${MKT_MONTHS[mktMonth].toLowerCase()}</th><th style="text-align:right">План в месяц</th><th style="text-align:right">Факт за год</th><th style="text-align:right">План за год</th></tr></thead>
+        <div class="card" style="margin-bottom:12px;overflow-x:auto;padding:8px">
+          <table style="border-collapse:collapse;font-size:12px;line-height:1.2">
+            <thead><tr style="color:var(--fg-muted)"><th style="${lab};text-align:left">Показатель</th><th style="${th}"></th><th style="${td}">Год ${SALES.year}</th>${SH.map(n=>`<th style="${td}">${n}</th>`).join('')}</tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
-        <div class="card" style="margin-bottom:12px;overflow-x:auto">
-          <h3 style="margin-bottom:8px;font-size:14px">Конверсии и стоимость: факт месяца против цели</h3>
-          <table style="width:100%;border-collapse:collapse;font-size:13px">
-            <thead><tr style="color:var(--fg-muted);text-align:left"><th>Шаг</th><th style="text-align:right">Факт</th><th style="text-align:right">Цель</th></tr></thead>
+        <div class="card" style="margin-bottom:12px;overflow-x:auto;padding:8px">
+          <table style="border-collapse:collapse;font-size:12px;line-height:1.2">
+            <thead><tr style="color:var(--fg-muted)"><th style="${lab};text-align:left">Конверсии и цена</th><th style="${td}">Цель</th><th style="${td}">Год</th>${SH.map(n=>`<th style="${td}">${n}</th>`).join('')}</tr></thead>
             <tbody>${convRows}</tbody>
           </table>
+          <div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Тревога: запись &lt; ${mktPct(C.leadBookedAlarm)}, пришли &lt; ${mktPct(C.bookedCameAlarm)}, оплатили &lt; ${mktPct(C.camePaidAlarm)}, лид→студент &lt; ${mktPct(C.leadStudentAlarm)}, CPL &gt; ${fmtMoney(C.leadCostAlarm)}, CAC &gt; ${fmtMoney(C.cacAlarm)}.</div>
         </div>
-        <div class="banner" style="margin:0">Нагрузка на консультации: около ${fmtInt(py.came/12)} в месяц, примерно ${Math.round(perDay)} в рабочий день. Делят двое: Кайрат 5–6 в день, остальное Мольдир.</div>`;
+        <div class="banner" style="margin:0">Консультаций около ${fmtInt(py.came/12)} в месяц, ~${Math.round(perDay)} в рабочий день. Делят двое: Кайрат 5–6 в день, остальное Мольдир.</div>`;
     } else {
       const stages = MARKETING_FUNNEL.map(([key,label],i)=>{
         const f = fm[key]==null||fm[key]==='' ? null : Number(fm[key]);
@@ -5017,6 +5022,11 @@ function drawMarketing(panel, dirSlug, v, items){
   if(mktSub==='plan') drawSalesPlan(panel.querySelector('#salesBox'), dirSlug);
   const edit = panel.querySelector('#mktEdit');
   if(edit) edit.addEventListener('click', ()=> openMarketingModal(dirSlug, { rest:v, month:mktMonth }));
+  panel.querySelectorAll('input.mktCell').forEach(inp=> inp.addEventListener('change', ()=>{
+    const mk = `${SALES.year}-${String(Number(inp.dataset.m)+1).padStart(2,'0')}`;
+    const facts = v.mktFacts = { ...(v.mktFacts||{}) }; facts[mk] = { ...(facts[mk]||{}), [inp.dataset.k]: inp.value===''?null:Number(inp.value) };
+    db.collection('marketing').doc(dirSlug).set({ ...v, direction:dirSlug, mktFacts:facts, updatedAt:Date.now() }).catch(e=> alert('Не удалось сохранить: '+(e&&e.message||e)));
+  }));
   const msel = panel.querySelector('#mktMonthSel');
   if(msel) msel.addEventListener('change', ()=>{ mktMonth = Number(msel.value); drawMarketing(panel, dirSlug, v, items); });
   if(mktSub==='readiness'){
@@ -5862,7 +5872,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301310';
+const APP_VERSION = '202611301345';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
