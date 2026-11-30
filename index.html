@@ -4547,13 +4547,15 @@ function mktPlanYear(S, rev){
   const contacts = leads / C.contactLead;
   return { impressions: contacts / C.showContact, contacts, leads, booked, came, students:S, revenue:rev, adSpend: contacts * C.contactCost };
 }
+let MKT_REDRAW = null;
 function mktPlanData(redraw){
+  MKT_REDRAW = redraw;
   if(!SALES.plan && !SALES.loading && !SALES.planErr){
     SALES.loading = true;
     salesFetchPlan(SALES.year).then(p=>{ SALES.plan = p; }).catch(e=>{
       const c = e && e.code;
       SALES.planErr = c==='not_granted' ? 'Модель закрыта для чтения (нужен доступ «по ссылке»).' : 'Не удалось прочитать план продаж из модели.';
-    }).finally(()=>{ SALES.loading = false; redraw(); });
+    }).finally(()=>{ SALES.loading = false; if(MKT_REDRAW) MKT_REDRAW(); });
   }
   if(!SALES.plan) return null;
   const tot = a=> (a||[]).reduce((x,y)=> x+(Number(y)||0), 0);
@@ -5860,7 +5862,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301120';
+const APP_VERSION = '202611301310';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
