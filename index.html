@@ -302,6 +302,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.dh-filters button{font:inherit;font-size:12px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:99px;padding:4px 10px;cursor:pointer}.dh-filters button.on{background:var(--fg);color:var(--bg)}
 .dh-threads{max-height:60vh;overflow:auto}
 @media(min-width:901px){
+.dh-n{font-weight:600;margin-left:3px}.dh-cnt{font-size:12.5px;color:var(--fg-muted)}.dh-cnt b{color:var(--fg)}
 .dh-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .dh-mt{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:14px 16px}
 .dh-mn{font-size:30px;font-weight:600;line-height:1.1}.dh-ml{font-size:12.5px;color:var(--fg-muted);margin-top:4px}
@@ -2094,9 +2095,8 @@ function renderDirHome(panel, slug){
   panel.innerHTML = `
     <div class="dh-grid">
       <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3><a href="#${slug}/tasks" class="dh-all">Фильтры и добавить задачу</a></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      <div class="dh-side">${slug==='academy' ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
+      <div class="dh-side">${slug==='academy' ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
-  if(slug==='academy') panel.insertAdjacentHTML('afterbegin','<div class="dh-metrics" id="dhMetrics"></div>');
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
   const dayStart = dayBounds(0);
@@ -2107,23 +2107,20 @@ function renderDirHome(panel, slug){
   let tdocs = [];
   let tFilter = 'active';
   const MET = {open:0, today:0, over:0, week:0};
-  function drawMetrics(){
-    const m = panel.querySelector('#dhMetrics'); if(!m) return;
-    const tile = (n,l,c)=>`<div class="dh-mt"><div class="dh-mn" style="${c?'color:'+c:''}">${n}</div><div class="dh-ml">${l}</div></div>`;
-    m.innerHTML = tile(MET.open,'открытых задач') + tile(MET.today,'на сегодня') + tile(MET.over,'просрочено', MET.over?'var(--bad)':'') + tile(MET.week,'событий на неделе');
-  }
+  function drawMetrics(){ const w=panel.querySelector('#dhWeek'); if(w) w.textContent=MET.week; }
   function drawTasks(){
     const baseOpen = tdocs.filter(d=>{ const t=d.data; return !t.parentId && t.status!=='done' && t.status!=='postponed' && !t.archived; });
     const odCount = baseOpen.filter(d=> d.data.due && d.data.due < dayStart).length;
     MET.open = baseOpen.length; MET.over = odCount; MET.today = baseOpen.filter(d=> d.data.due && d.data.due >= dayStart && d.data.due < dayStart+86400000).length; drawMetrics();
-    const open = tFilter==='overdue' ? baseOpen.filter(d=> d.data.due && d.data.due < dayStart)
+    const todayList = baseOpen.filter(d=> d.data.due && d.data.due >= dayStart && d.data.due < dayStart+86400000);
+    const open = tFilter==='today' ? todayList : tFilter==='overdue' ? baseOpen.filter(d=> d.data.due && d.data.due < dayStart)
       : tFilter==='all' ? tdocs.filter(d=> !d.data.parentId && !d.data.archived)
       : baseOpen;
     const bySec = {};
     open.forEach(d=>{ const m = /^\s*(\d+)\./.exec(d.data.section||''); const k = m ? m[1] : '0'; (bySec[k] = bySec[k]||[]).push(d); });
     const prio = {high:0, medium:1, low:2}, dot = {high:'#d64545', medium:'#e0a32e', low:'#9a9a94'};
     const keys = Object.keys(bySec).sort((x,y)=> (x==='0')-(y==='0') || x-y);
-    const fbar = `<div class="dh-filters">${[['active','Активные'],['overdue','Просроченные'+(odCount?' <span style="color:var(--bad);font-weight:600">'+odCount+'</span>':'')],['all','Все']].map(([k,l])=>`<button type="button" data-tf="${k}" class="${tFilter===k?'on':''}">${l}</button>`).join('')}</div>`;
+    const fbar = `<div class="dh-filters">${[['active','Активные <span class="dh-n">'+baseOpen.length+'</span>'],['today','Сегодня <span class="dh-n">'+todayList.length+'</span>'],['overdue','Просроченные'+(odCount?' <span style="color:var(--bad);font-weight:600">'+odCount+'</span>':'')],['all','Все']].map(([k,l])=>`<button type="button" data-tf="${k}" class="${tFilter===k?'on':''}">${l}</button>`).join('')}</div>`;
     tEl.innerHTML = fbar + keys.map(k=>{
       const list = bySec[k].slice().sort((x,y)=> (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)));
       const color = SEC[k] || '#888780';
@@ -2148,7 +2145,7 @@ function renderDirHome(panel, slug){
             <span class="dh-mk">${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${t.project?`<span class="dh-chip">${esc(t.project)}</span>`:''}${cl.length?`<span class="dh-ck">${dn}/${cl.length}</span>`:''}${t.status==='done'?'<span class="dh-chip">выполнена</span>':''}${t.due?`<span class="dh-due ${od&&t.status!=='done'?'od':''}">${esc(new Date(t.due).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}))}</span>`:'<span class="dh-due" style="opacity:.55">без срока</span>'}</span>
           </div>`; }).join('') : ''}
       </div>`;
-    }).join('') || '<div class="empty">'+(tFilter==='overdue'?'Просроченных задач нет.':'Открытых задач нет.')+'</div>';
+    }).join('') || '<div class="empty">'+(tFilter==='overdue'?'Просроченных задач нет.':tFilter==='today'?'На сегодня задач нет.':'Открытых задач нет.')+'</div>';
     tEl.querySelectorAll('[data-tf]').forEach(b=> b.onclick = ()=>{ tFilter = b.dataset.tf; drawTasks(); });
     tEl.querySelectorAll('.dh-sh').forEach(h=> h.onclick = ()=>{ const k=h.dataset.k; if(secOpen.has(k)) secOpen.delete(k); else secOpen.add(k); drawTasks(); });
     tEl.querySelectorAll('.dh-task').forEach(r=> r.onclick = ()=>{ const id=r.dataset.id; openTaskModal(colT, id, ()=>tdocs.find(d=>d.id===id)); });
@@ -6176,7 +6173,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301810';
+const APP_VERSION = '202611301850';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
