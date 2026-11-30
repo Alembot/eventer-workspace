@@ -302,6 +302,23 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.dh-filters button{font:inherit;font-size:12px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:99px;padding:4px 10px;cursor:pointer}.dh-filters button.on{background:var(--fg);color:var(--bg)}
 .dh-threads{max-height:60vh;overflow:auto}
 @media(min-width:901px){
+.dh-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.dh-mt{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:14px 16px}
+.dh-mn{font-size:30px;font-weight:600;line-height:1.1}.dh-ml{font-size:12.5px;color:var(--fg-muted);margin-top:4px}
+.dh-ev{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--border)}.dh-ev:first-child{border-top:0}
+.dh-evd{flex:none;min-width:64px;font-size:12px;font-weight:600;color:var(--fg-muted)}.dh-evb{min-width:0}.dh-evb b{display:block;font-size:14px;font-weight:500}.dh-evb span{font-size:12px;color:var(--fg-muted)}
+@media(max-width:700px){.dh-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ms-grid{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);height:calc(100vh - 220px);min-height:480px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
+.ms-list{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--border);padding:14px}
+.ms-list .ah-heading{margin-bottom:10px}.ms-list #academyChatList{flex:1;min-height:0;overflow:auto}
+.ms-conv{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ms-conv .ms-empty{margin:auto;color:var(--fg-muted);font-size:13px}
+.ms-conv>header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}.ms-conv>header h3{margin:0;font-size:15px;flex:1}
+.ms-conv>header .ah-back{display:none}
+.ms-conv .ah-dialog-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px}
+.ms-conv .ah-conversation{flex:1;min-height:0;overflow:auto}
+.ms-conv #ahSend{margin-top:10px}.ms-conv #ahSend textarea{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--surface);color:var(--fg);font:inherit;resize:none}
+@media(max-width:800px){.ms-grid{grid-template-columns:1fr;height:calc(100vh - 190px)}.ms-conv{display:none}.ms-grid.has .ms-list{display:none}.ms-grid.has .ms-conv{display:flex}.ms-conv>header .ah-back{display:inline-flex}}
 .dh-side{position:sticky;top:12px;align-self:start}
 .dh-chat{height:calc(100vh - 24px);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}
 .dh-chat>*{flex:none}
@@ -1079,7 +1096,7 @@ function tabsForDir(slug){
 }
 function tabsForDirBase(slug){
   if(slug==='academy') return [
-    ['home','Главная'],['tasks','Задачи'],['messages','Архив сообщений'],
+    ['home','Главная'],['tasks','Задачи'],['messages','Сообщения'],
     ['marketing','Маркетинг'],['sales','Продажи'],
     ['learning','Обучение'],
     ['finance','Финансы'],
@@ -2077,8 +2094,9 @@ function renderDirHome(panel, slug){
   panel.innerHTML = `
     <div class="dh-grid">
       <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3><a href="#${slug}/tasks" class="dh-all">Фильтры и добавить задачу</a></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      <div class="dh-side"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>
+      <div class="dh-side">${slug==='academy' ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
+  if(slug==='academy') panel.insertAdjacentHTML('afterbegin','<div class="dh-metrics" id="dhMetrics"></div>');
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
   const dayStart = dayBounds(0);
@@ -2088,9 +2106,16 @@ function renderDirHome(panel, slug){
   const secOpen = new Set(['1','2']);
   let tdocs = [];
   let tFilter = 'active';
+  const MET = {open:0, today:0, over:0, week:0};
+  function drawMetrics(){
+    const m = panel.querySelector('#dhMetrics'); if(!m) return;
+    const tile = (n,l,c)=>`<div class="dh-mt"><div class="dh-mn" style="${c?'color:'+c:''}">${n}</div><div class="dh-ml">${l}</div></div>`;
+    m.innerHTML = tile(MET.open,'открытых задач') + tile(MET.today,'на сегодня') + tile(MET.over,'просрочено', MET.over?'var(--bad)':'') + tile(MET.week,'событий на неделе');
+  }
   function drawTasks(){
     const baseOpen = tdocs.filter(d=>{ const t=d.data; return !t.parentId && t.status!=='done' && t.status!=='postponed' && !t.archived; });
     const odCount = baseOpen.filter(d=> d.data.due && d.data.due < dayStart).length;
+    MET.open = baseOpen.length; MET.over = odCount; MET.today = baseOpen.filter(d=> d.data.due && d.data.due >= dayStart && d.data.due < dayStart+86400000).length; drawMetrics();
     const open = tFilter==='overdue' ? baseOpen.filter(d=> d.data.due && d.data.due < dayStart)
       : tFilter==='all' ? tdocs.filter(d=> !d.data.parentId && !d.data.archived)
       : baseOpen;
@@ -2131,6 +2156,17 @@ function renderDirHome(panel, slug){
   unsubs['dh-tasks'] = colT.where('direction','==',slug).orderBy('ts','desc').limit(300).onSnapshot(snap=>{
     tdocs = snap.docs.map(d=>({id:d.id, data:d.data()})); drawTasks();
   }, err=>{ tEl.innerHTML = `<div class="empty">Нет доступа (${esc(err.code||'')}).</div>`; });
+  if(slug==='academy'){
+    const evEl = panel.querySelector('#dhEvList');
+    unsubs['dh-events'] = db.collection('events').where('direction','==','academy').orderBy('when','asc').onSnapshot(snap=>{
+      const now = Date.now();
+      const rows = snap.docs.map(d=>d.data()).filter(v=>v.when && !v.done && !v.archived && (v.hasTime ? v.when+3600000>=now : new Date(v.when).setHours(23,59,59,999)>=now));
+      MET.week = rows.filter(v=> v.when < dayStart+7*86400000).length; drawMetrics();
+      const dl = ts=>{ const k = Math.round((new Date(ts).setHours(0,0,0,0)-dayStart)/86400000); return k<=0?'Сегодня':k===1?'Завтра':new Date(ts).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}); };
+      evEl.innerHTML = rows.slice(0,8).map(v=>`<div class="dh-ev"><div class="dh-evd">${esc(dl(v.when))}</div><div class="dh-evb"><b>${esc(v.title||'Событие')}</b><span>${v.hasTime?esc(new Date(v.when).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})):'весь день'}${v.online?' · онлайн':''}</span></div></div>`).join('') || '<div class="empty">Ближайших событий нет.</div>';
+    }, ()=>{ evEl.innerHTML = '<div class="empty">Не удалось загрузить события.</div>'; });
+    return;
+  }
   // --- чаты ---
   const cEl = panel.querySelector('#dhChat');
   const col = db.collection('messages');
@@ -3279,9 +3315,13 @@ function mountAcademyChats(panel){
   let stopped=false, busy=false, people=[], positions=[], threads=[], modal=null, request=0, selected=null;
   const rpc=async(name,args={})=>{if(!sb)throw Error('Нет подключения');const r=await sb.rpc(name,args);if(r.error)throw r.error;return r.data;};
   const failure=e=>{const m=e&&e.message||'';if(m.includes('CHAT_ACCESS_DENIED'))return 'Нет доступа к этому диалогу.';if(m.includes('UNAPPROVED_RECIPIENT'))return 'Получатель ещё не подключён или больше недоступен.';return m||'Не удалось выполнить запрос. Попробуйте снова.';};
-  const close=()=>{request++;selected=null;if(modal){modal.remove();modal=null;}};
-  function openBox(title){
-    close();modal=document.createElement('div');modal.className='ah-modal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',title);
+  const convHome='<div class="ms-empty">Выберите чат слева</div>';
+  const close=()=>{request++;selected=null;if(modal){if(modal.id==='academyConv'){modal.innerHTML=convHome;panel.querySelector('.ms-grid').classList.remove('has');}else modal.remove();modal=null;}};
+  function openBox(title,inline){
+    close();
+    const pane=inline&&panel.querySelector('#academyConv');
+    if(pane){modal=pane;pane.innerHTML='<header><button class="btn ghost ah-back" data-close aria-label="Назад">←</button><h3>'+esc(title)+'</h3></header><div class="ah-dialog-body"></div>';pane.querySelector('[data-close]').onclick=close;panel.querySelector('.ms-grid').classList.add('has');return pane.querySelector('.ah-dialog-body');}
+    modal=document.createElement('div');modal.className='ah-modal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',title);
     modal.innerHTML='<div class="ah-dialog"><header><h3>'+esc(title)+'</h3><button class="btn ghost" data-close aria-label="Закрыть">×</button></header><div class="ah-dialog-body"></div></div>';
     panel.appendChild(modal);modal.querySelector('[data-close]').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)close();});modal.addEventListener('keydown',e=>{if(e.key==='Escape')close();});modal.querySelector('[data-close]').focus();return modal.querySelector('.ah-dialog-body');
   }
@@ -3329,7 +3369,7 @@ function mountAcademyChats(panel){
     body.querySelector('#ahRecipientSearch').oninput=drawPositions;drawPositions();
   };
   async function openThread(t){
-    if(!t)return;const body=openBox(t.title||'Диалог');selected=t.id;
+    if(!t)return;const body=openBox(t.title||'Диалог',true);selected=t.id;
     body.innerHTML=(t.kind==='position'?'<p class="ah-note">Адресат не подключён. Сообщения сохраняются только для вас и не доставляются. После подключения отправку нужно будет согласовать отдельно.</p>':'')+'<button type="button" class="btn ghost" id="ahDeletedToggle" hidden>Удалённые</button><div id="ahMessages" class="ah-conversation" aria-live="polite"></div><form id="ahSend"><textarea aria-label="Сообщение" maxlength="10000" rows="3" required></textarea><div class="ah-send-row"><span id="ahSendStatus" role="status"></span><button class="btn" type="submit">Отправить</button></div></form>';
     let showDeleted=false,lastMessagesSignature='';
     const load=async()=>{const token=++request;try{const rows=await rpc('academy_chat_messages',{p_chat_id:t.id});if(stopped||!body.isConnected||token!==request)return;const allRows=rows||[];const removed=allRows.filter(m=>m.deleted&&m.author_id===currentProfile?.id);
@@ -3337,6 +3377,7 @@ function mountAcademyChats(panel){
         const signature=JSON.stringify([showDeleted,allRows]);if(signature===lastMessagesSignature)return;lastMessagesSignature=signature;
         body.querySelector('#ahMessages').innerHTML=allRows.filter(m=>showDeleted?(m.deleted&&m.author_id===currentProfile?.id):!m.deleted).map(m=>'<article class="ah-post"><div class="ah-post-meta"><strong>'+esc(m.author_name||'Сотрудник')+'</strong><time>'+esc(new Date(m.created_at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</time></div><div class="ah-post-text">'+(m.deleted?'Сообщение удалено':esc(m.body||''))+'</div>'+(t.kind==='position'&&!m.deleted?'<small class="ah-note">Сохранено · не доставлено</small>':'')+((m.author_id===currentProfile?.id)?'<details class="ah-message-menu"><summary aria-label="Действия с сообщением">⋮</summary><button type="button" class="btn ghost ah-message-action" data-message="'+esc(m.id)+'" data-deleted="'+String(!!m.deleted)+'">'+(m.deleted?'Восстановить':'Удалить')+'</button></details>':'')+'</article>').join('')||'<div class="ah-empty">Нет сообщений</div>';
         body.querySelectorAll('.ah-message-menu').forEach(menu=>swipeActions(menu.closest('.ah-post'),menu));
+        {const cv=body.querySelector('#ahMessages');cv.scrollTop=cv.scrollHeight;}
         body.querySelectorAll('[data-message]').forEach(button=>button.onclick=async()=>{
           const deleting=button.dataset.deleted!=='true';
           if(button.disabled)return;
@@ -3362,39 +3403,20 @@ function mountAcademyChats(panel){
 }
 
 function renderAcademyMessageArchive(panel){
-  const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   panel.innerHTML = `
-    <section class="academy-home" aria-label="Главная Академии">
-      <div class="ah-grid">
-        <section class="card ah-feed">
-          <div class="ah-heading"><h3>Чаты</h3><div class="ah-controls"><button class="btn ghost" id="academyNewChat" disabled aria-label="Новый чат" title="Новый чат">＋</button></div></div>
-          <input class="ah-chat-search" id="academyChatSearch" type="search" placeholder="Поиск чатов" aria-label="Поиск по названию чата и последнему сообщению" autocomplete="off">
-          <div class="ah-chat-filters" id="academyChatFilter" role="group" aria-label="Фильтр чатов">
-            <button type="button" data-filter="all" aria-pressed="true">Все</button>
-            <button type="button" data-filter="unread" disabled title="Учёт прочитанных сообщений ещё не подключён" aria-label="Непрочитанные: пока недоступно">Непрочитанные</button>
-            <button type="button" data-filter="groups" aria-pressed="false">Группы</button>
-            <button type="button" data-filter="favorites" disabled title="Избранные чаты ещё не подключены" aria-label="Избранные: пока недоступно">Избранные</button>
-          </div>
-          <button type="button" class="btn ghost" id="academyArchiveToggle" aria-pressed="false">Архив</button><div id="academyChatList"></div><p id="academyChatStatus" class="ah-note" role="status"></p><p id="academyPeopleStatus" class="ah-note" role="status"></p>
-          <details id="academyArchive" hidden><summary>Сохранённая переписка Академии</summary><div id="academyMsgArchive" aria-live="polite"></div></details>
-        </section>
-        <aside class="ah-side">
-          <section class="card"><div class="ah-heading"><h3>Ближайшие события</h3><span class="ah-icon" aria-hidden="true">◷</span></div><div id="academyHomeEvents" aria-live="polite"></div></section>
-        </aside>
-      </div>
-    </section>`;
-  const list = panel.querySelector('#academyMsgArchive');
-  const events = panel.querySelector('#academyHomeEvents');
+    <div class="ms-grid">
+      <section class="ms-list" aria-label="Чаты">
+        <div class="ah-heading"><h3>Чаты</h3><div class="ah-controls"><button type="button" class="btn ghost" id="academyArchiveToggle" aria-pressed="false">Архив</button><button class="btn ghost" id="academyNewChat" disabled aria-label="Новый чат" title="Новый чат">＋</button></div></div>
+        <input class="ah-chat-search" id="academyChatSearch" type="search" placeholder="Поиск чатов" aria-label="Поиск по названию чата и последнему сообщению" autocomplete="off">
+        <div class="ah-chat-filters" id="academyChatFilter" role="group" aria-label="Фильтр чатов">
+          <button type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button type="button" data-filter="groups" aria-pressed="false">Группы</button>
+        </div>
+        <div id="academyChatList"></div><p id="academyChatStatus" class="ah-note" role="status"></p><p id="academyPeopleStatus" class="ah-note" role="status"></p>
+      </section>
+      <section class="ms-conv" id="academyConv"><div class="ms-empty">Выберите чат слева</div></section>
+    </div>`;
   mountAcademyChats(panel);
-  if(!db){ list.textContent = 'База данных недоступна.'; events.textContent = 'База данных недоступна.'; return; }
-  unsubs['messages'] = db.collection('messages').where('direction','==','academy').orderBy('ts','desc').limit(50).onSnapshot(snap=>{
-    if(snap.empty){ list.innerHTML = '<div class="ah-empty"><strong>Пока тихо</strong><p>Сохранённые сообщения Академии появятся здесь.</p></div>'; return; }
-    list.innerHTML = snap.docs.map(d=>d.data()).map(m=>'<article class="ah-post"><div class="ah-post-meta"><span class="ah-avatar">'+esc((m.author||'А').slice(0,1))+'</span><strong>'+esc(m.author||'Академия')+'</strong><time>'+(m.ts?esc(new Date(m.ts).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})):'')+'</time></div><div class="ah-post-text">'+esc(m.text||'')+'</div></article>').join('');
-  }, err=>{ list.textContent = 'Не удалось прочитать сообщения: '+(err.code||err.message||'нет доступа'); });
-  unsubs['academy-home-events'] = db.collection('events').where('direction','==','academy').orderBy('when','asc').onSnapshot(snap=>{
-    const rows = snap.docs.map(d=>d.data()).filter(v=>v.when && !v.done && !v.archived && (v.hasTime ? v.when+3600000>=Date.now() : new Date(v.when).setHours(23,59,59,999)>=Date.now())).slice(0,4);
-    events.innerHTML = rows.length ? rows.map(v=>'<article class="ah-event"><div class="ah-date">'+esc(new Date(v.when).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}))+'</div><div><strong>'+esc(v.title||'Событие')+'</strong><p>'+esc(v.hasTime?new Date(v.when).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'В течение дня')+(v.online?' · Онлайн':'')+'</p></div></article>').join('') : '<div class="ah-empty"><strong>Нет ближайших событий</strong><p>Новые встречи и события Академии появятся здесь.</p></div>';
-  }, ()=>{ events.textContent = 'Не удалось загрузить события Академии.'; });
 }
 
 function renderMessages(panel, dirSlug){
@@ -6154,7 +6176,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301640';
+const APP_VERSION = '202611301810';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
