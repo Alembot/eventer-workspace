@@ -1081,7 +1081,7 @@ function tabsForDirBase(slug){
   if(slug==='academy') return [
     ['home','Главная'],['tasks','Задачи'],['messages','Архив сообщений'],
     ['marketing','Маркетинг'],['sales','Продажи'],
-    ['learning','Обучение','https://eventer-academy-learning-map.k-rahimzhan.chatgpt.site'],
+    ['learning','Обучение'],
     ['finance','Финансы'],
     ['accounting','Бухгалтерия'],
     ['team','HR'],
@@ -2292,6 +2292,7 @@ function render(){
   if(state.tab==='home' && DIR_HOME_SLUGS.includes(dir.slug)) renderDirHome(panel, dir.slug);
   else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinanceHub(panel, dir.slug);
   else if((state.tab==='marketing' || state.tab==='sales') && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug, state.tab);
+  else if(state.tab==='learning' && dir.slug==='academy') renderLearning(panel, dir.slug);
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
   else if(state.tab==='alem' && dir.slug==='finance') renderAlemFinance(panel);
@@ -5183,6 +5184,145 @@ function openMarketingModal(dirSlug, cur){
   });
 }
 
+// ---------- Обучение (Академия): программа, готовность уроков, расписание, Bootcamp ----------
+// уроки — collection 'learning' (по одному документу на урок), расписание — 'learning_sched'.
+let LRN = { lessons:[], sched:[], sub:'program', open:{} };
+const LRN_FORMATS = ['Онлайн','Очно','Bootcamp'];
+const LRN_STATUS = ['План','Подтверждено','Проведено','Отменено'];
+const lrnEsc = s=> String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function renderLearning(panel, dirSlug){
+  panel.innerHTML = `<div class="empty">Загружаю раздел «Обучение»…</div>`;
+  const draw = ()=> { if(document.getElementById('panel')===panel) drawLearning(panel, dirSlug); };
+  unsubs['learning'] = db.collection('learning').where('direction','==',dirSlug).onSnapshot(snap=>{
+    LRN.lessons = snap.docs.map(d=>({ id:d.id, data:d.data() })).sort((a,b)=>(a.data.order||0)-(b.data.order||0));
+    LRN.ready = true; draw();
+  }, ()=>{ LRN.lessons = []; LRN.ready = true; draw(); });
+  unsubs['learning_sched'] = db.collection('learning_sched').where('direction','==',dirSlug).onSnapshot(snap=>{
+    LRN.sched = snap.docs.map(d=>({ id:d.id, data:d.data() })); if(LRN.ready) draw();
+  }, ()=>{ LRN.sched = []; if(LRN.ready) draw(); });
+}
+function lrnModules(){
+  const map = {};
+  LRN.lessons.forEach(l=>{ const m = l.data.module; (map[m] = map[m] || { n:m, name:l.data.moduleName, items:[] }).items.push(l); });
+  return Object.values(map).sort((a,b)=>a.n-b.n);
+}
+function lrnCount(items, k){ return items.filter(l=>l.data[k]).length; }
+function lrnBar(done, total){
+  const p = total ? Math.round(done/total*100) : 0;
+  return `<div style="display:flex;align-items:center;gap:6px;min-width:90px"><div class="mkt-bar" style="margin-top:0;flex:1"><div style="width:${p}%"></div></div><span style="font-size:11.5px;color:var(--fg-muted);width:30px;text-align:right">${p}%</span></div>`;
+}
+function drawLearning(panel, dirSlug){
+  const subs = [['program','Программа и готовность'],['schedule','Расписание'],['bootcamp','Producer Bootcamp']];
+  panel.innerHTML = `<div class="mkt-nav"><div class="mkt-group"><div class="yeartabs" style="margin-bottom:0;flex-wrap:wrap">${
+    subs.map(([k,l])=>`<button data-sub="${k}" class="${LRN.sub===k?'active':''}">${l}</button>`).join('')}</div></div></div><div id="lrnBody"></div>`;
+  panel.querySelectorAll('[data-sub]').forEach(b=>b.addEventListener('click', ()=>{ LRN.sub = b.dataset.sub; drawLearning(panel, dirSlug); }));
+  const body = panel.querySelector('#lrnBody');
+  if(LRN.sub==='schedule') lrnDrawSchedule(body, dirSlug, null);
+  else if(LRN.sub==='bootcamp') lrnDrawBootcamp(body, dirSlug);
+  else lrnDrawProgram(body, dirSlug);
+}
+function lrnDrawProgram(body, dirSlug){
+  const mods = lrnModules(), all = LRN.lessons;
+  if(!all.length){ body.innerHTML = `<div class="empty">Уроки пока не загружены.</div>`; return; }
+  const T = all.length, v = lrnCount(all,'video'), s = lrnCount(all,'slides'), c = lrnCount(all,'checked');
+  const th = 'text-align:left;padding:5px 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);font-weight:500;border-bottom:1px solid var(--border);white-space:nowrap';
+  const td = 'padding:4px 8px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle';
+  const cell = (n,t)=> `<td style="${td};white-space:nowrap">${n}<span style="color:var(--fg-muted)">/${t}</span></td>`;
+  let rows = '';
+  mods.forEach(m=>{
+    const t = m.items.length, op = LRN.open[m.n];
+    const mv = lrnCount(m.items,'video'), ms = lrnCount(m.items,'slides'), mc = lrnCount(m.items,'checked');
+    const ready = Math.round((mv+ms+mc)/(t*3)*100);
+    rows += `<tr class="lrn-mod" data-mod="${m.n}" style="cursor:pointer;background:var(--surface-2)">
+      <td style="${td};font-weight:600;white-space:nowrap">${op?'▾':'▸'} ${lrnEsc(m.name)}</td><td style="${td}">${t}</td>${cell(mv,t)}${cell(ms,t)}${cell(mc,t)}<td style="${td}">${lrnBar(mv+ms+mc, t*3)}</td></tr>`;
+    if(op) m.items.forEach(l=>{
+      const d = l.data;
+      const ck = k=>`<td style="${td};text-align:center"><input type="checkbox" data-id="${l.id}" data-k="${k}" ${d[k]?'checked':''}></td>`;
+      rows += `<tr><td style="${td};padding-left:24px;white-space:nowrap;color:var(--fg-muted)">${lrnEsc(d.lid)}</td>
+        <td colspan="1" style="${td}" ><div>${lrnEsc(d.title)}</div><div style="font-size:11.5px;color:var(--fg-muted)">${d.expert?lrnEsc(d.expert):'<span style="color:var(--warn)">эксперт не назначен</span>'}</div></td>
+        ${ck('video')}${ck('slides')}${ck('checked')}
+        <td style="${td}"><button class="side-add-btn" data-link="${l.id}" title="${d.link?lrnEsc(d.link):'Добавить ссылку на материалы'}" style="${d.link?'border-color:var(--accent);color:var(--accent)':''}">🔗</button>${d.link?` <a href="${lrnEsc(d.link)}" target="_blank" rel="noopener" style="font-size:12px">открыть</a>`:''}</td></tr>`;
+    });
+  });
+  body.innerHTML = `
+    <div class="card" style="padding:12px 16px;margin-bottom:12px">
+      <div style="font-weight:600">Event Producer · Онлайн и Очно</div>
+      <div style="font-size:12.5px;color:var(--fg-muted);margin-top:2px">Единая программа для новичков и работающих в индустрии. Планируемый старт — конец января 2027. Состав уроков один и тот же для онлайн и очно; формат задаётся в расписании. Содержание уроков: реестр «Структура 3.0 — Event Producer».</div>
+      <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:10px;font-size:13px">
+        <div><b>${T}</b> строк в программе</div><div>Видео записано: <b>${v}</b>/${T}</div><div>Презентация готова: <b>${s}</b>/${T}</div><div>Проверено в роли студента: <b>${c}</b>/${T}</div>
+      </div>
+      <div style="max-width:420px">${lrnBar(v+s+c, T*3)}</div>
+    </div>
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:900px">
+      <thead><tr><th style="${th}">Модуль / урок</th><th style="${th}">Уроков</th><th style="${th}">Видео записано</th><th style="${th}">Презентация</th><th style="${th}">Проверено студентом</th><th style="${th}">Готовность</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Нажмите на модуль — раскроются уроки. Отметки сохраняются сразу. 🔗 — ссылка на материалы урока (видео, презентация).</div>`;
+  body.querySelectorAll('.lrn-mod').forEach(r=>r.addEventListener('click', ()=>{ const n = r.dataset.mod; LRN.open[n] = !LRN.open[n]; lrnDrawProgram(body, dirSlug); }));
+  body.querySelectorAll('input[type=checkbox][data-id]').forEach(cb=>cb.addEventListener('change', ()=>{
+    const l = LRN.lessons.find(x=>x.id===cb.dataset.id); if(!l) return;
+    l.data[cb.dataset.k] = cb.checked; l.data.ts = Date.now();
+    db.collection('learning').doc(l.id).set(l.data).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e)));
+    lrnDrawProgram(body, dirSlug);
+  }));
+  body.querySelectorAll('[data-link]').forEach(b=>b.addEventListener('click', ()=>{
+    const l = LRN.lessons.find(x=>x.id===b.dataset.link); if(!l) return;
+    const v = prompt('Ссылка на материалы урока '+l.data.lid+' (пусто — убрать):', l.data.link||''); if(v===null) return;
+    l.data.link = v.trim(); l.data.ts = Date.now();
+    db.collection('learning').doc(l.id).set(l.data).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e)));
+    lrnDrawProgram(body, dirSlug);
+  }));
+}
+function lrnDrawSchedule(body, dirSlug, onlyFormat){
+  const th = 'text-align:left;padding:5px 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);font-weight:500;border-bottom:1px solid var(--border);white-space:nowrap';
+  const td = 'padding:5px 8px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top';
+  let list = LRN.sched.slice();
+  if(onlyFormat) list = list.filter(x=>x.data.format===onlyFormat);
+  list.sort((a,b)=>String(a.data.date||'9999').localeCompare(String(b.data.date||'9999')) || String(a.data.time||'').localeCompare(String(b.data.time||'')));
+  const cls = s=> s==='Проведено'?'good':s==='Отменено'?'bad':s==='Подтверждено'?'warn':'';
+  const rows = list.map(x=>{ const d = x.data; return `<tr class="lrn-s" data-id="${x.id}" style="cursor:pointer">
+    <td style="${td};white-space:nowrap">${lrnEsc(d.date||'—')}</td><td style="${td};white-space:nowrap">${lrnEsc(d.time||'')}</td>
+    <td style="${td}">${lrnEsc(d.format||'')}</td><td style="${td}">${lrnEsc(d.topic||'')}</td><td style="${td}">${lrnEsc(d.expert||'')}</td>
+    <td style="${td}">${d.link?`<a href="${lrnEsc(d.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">ссылка</a>`:''}</td>
+    <td style="${td}"><span class="pill ${cls(d.status)}">${lrnEsc(d.status||'План')}</span></td></tr>`; }).join('');
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><div style="font-size:12.5px;color:var(--fg-muted);flex:1">${onlyFormat?'Занятия формата «'+onlyFormat+'».':'Занятия потоков: онлайн, очно, Bootcamp.'} Точные даты пока не назначены — добавляйте по мере подтверждения.</div><button class="btn" id="lrnAdd">+ Занятие</button></div>
+    ${list.length ? `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:1000px"><thead><tr><th style="${th}">Дата</th><th style="${th}">Время</th><th style="${th}">Формат</th><th style="${th}">Тема / модуль</th><th style="${th}">Эксперт</th><th style="${th}">Материалы</th><th style="${th}">Статус</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">Занятий пока нет. Нажмите «+ Занятие».</div>`}`;
+  body.querySelector('#lrnAdd').addEventListener('click', ()=>lrnSchedModal(dirSlug, null, {format:onlyFormat||'Онлайн', status:'План'}));
+  body.querySelectorAll('.lrn-s').forEach(r=>r.addEventListener('click', ()=>{ const it = LRN.sched.find(x=>x.id===r.dataset.id); if(it) lrnSchedModal(dirSlug, it.id, it.data); }));
+}
+function lrnDrawBootcamp(body, dirSlug){
+  body.innerHTML = `<div class="card" style="padding:12px 16px;margin-bottom:14px;max-width:760px">
+      <div style="font-weight:600">Producer Bootcamp</div>
+      <div style="font-size:13px;margin-top:4px">Выездной формат в крупных городах. Плановая периодичность — раз в квартал: март, июнь, сентябрь, декабрь.</div>
+      <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:8px;font-size:13px"><div>Участников в потоке: <b>25</b></div><div>Модулей в программе: пока не определено</div></div>
+      <div style="font-size:12px;color:var(--warn);margin-top:8px">Подробная программа, город и точные даты пока не подтверждены.</div></div><div id="lrnBcSched"></div>`;
+  lrnDrawSchedule(body.querySelector('#lrnBcSched'), dirSlug, 'Bootcamp');
+}
+function lrnSchedModal(dirSlug, id, cur){
+  closeGenericModal(); closeTaskModal();
+  const f = [['date','Дата','date'],['time','Время (например 19:00)','text'],['format','Формат','select',LRN_FORMATS],['topic','Тема / модуль','text'],['expert','Эксперт','text'],['link','Ссылка (Zoom, площадка, материалы)','text'],['status','Статус','select',LRN_STATUS],['note','Заметка','area']];
+  const backdrop = document.createElement('div'); backdrop.className = 'modal-backdrop'; backdrop.id = 'genericModalBackdrop';
+  backdrop.innerHTML = `<div class="modal-card" style="max-width:520px">
+    <div class="modal-head"><div style="flex:1;font-weight:600;font-size:15px">${id?'Изменить занятие':'Новое занятие'}</div><button class="modal-close" id="lsClose">×</button></div>
+    ${f.map(([k,l,t,o])=>`<div class="modal-field"><div class="modal-label">${l}</div>${
+      t==='area' ? `<textarea id="ls_${k}" rows="3">${lrnEsc(cur[k])}</textarea>` :
+      t==='select' ? `<select id="ls_${k}" class="mkt-select">${o.map(x=>`<option ${cur[k]===x?'selected':''}>${lrnEsc(x)}</option>`).join('')}</select>` :
+      `<input id="ls_${k}" type="${t==='date'?'date':'text'}" value="${lrnEsc(cur[k])}"/>`}</div>`).join('')}
+    <div class="modal-footer">${id?'<button class="modal-delete" id="lsDel">Удалить</button>':'<span></span>'}<button class="btn" id="lsSave">Сохранить</button></div></div>`;
+  document.body.appendChild(backdrop);
+  backdrop.addEventListener('click', e=>{ if(e.target===backdrop) closeGenericModal(); });
+  backdrop.querySelector('#lsClose').addEventListener('click', closeGenericModal);
+  backdrop.querySelector('#lsSave').addEventListener('click', ()=>{
+    const data = { ...cur, direction:dirSlug, ts: Date.now() };
+    f.forEach(([k])=>{ data[k] = backdrop.querySelector('#ls_'+k).value.trim(); });
+    const col = db.collection('learning_sched');
+    (id ? col.doc(id).set(data) : col.add(data)).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e)));
+    closeGenericModal();
+  });
+  const del = backdrop.querySelector('#lsDel');
+  if(del) del.addEventListener('click', ()=>{ if(confirm('Удалить занятие?')){ db.collection('learning_sched').doc(id).delete().catch(()=>{}); closeGenericModal(); } });
+}
+
 // ---------- Приложения (per-direction, db-backed list of app/tool links) ----------
 const HR_KIND = { human:['Человек','good'], digital:['Цифровой','warn'], undecided:['Не решено',''] };
 function renderHR(panel, slug){
@@ -5948,7 +6088,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301820';
+const APP_VERSION = '202611301935';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
