@@ -4914,7 +4914,7 @@ function drawMarketing(panel, dirSlug, v, items){
     const head = `
       <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:12px;flex-wrap:wrap">
         <div class="banner" style="flex:1;min-width:240px;margin:0">${py ? `План рассчитан из плана продаж (${fmtInt(py.students)} студентов в ${SALES.year} году) и утверждённых конверсий. Факт вносится прямо в таблицу (строки «факт»), пока нет выгрузки из CRM.` : (SALES.planErr || 'Читаю план продаж…')}</div>
-        ${mktSub==='funnel' ? `<div class="row" style="gap:8px;flex:none;flex-wrap:wrap">${monthSel}</div>` : ''}
+        
       </div>`;
     if(!py){ body = head; }
     else if(mktSub==='kpi'){
@@ -4969,56 +4969,46 @@ function drawMarketing(panel, dirSlug, v, items){
         <div class="banner" style="margin:0">Консультаций в среднем около ${fmtInt(py.came/12)} в месяц, ~${Math.round(perDay)} в рабочий день (в пик-месяцы больше). Делят двое: Кайрат 5–6 в день, остальное Мольдир.</div>`;
     } else {
       const DESC = {
-        impressions:'Сколько раз наша реклама показана людям',
-        contacts:'Человек проявил интерес к обучению: написал, оставил заявку, нажал «узнать больше»',
-        leads:'Контакт, которого заинтересовала конкретная программа (Event Producer, Event Manager, Bootcamp)',
-        booked:'Лид записался на разговор с менеджером по продажам',
-        came:'Лид действительно пришёл на консультацию',
-        students:'Человек оплатил обучение'
+        impressions:'Сколько раз реклама показана людям',
+        contacts:'Контакт — человек проявил интерес к обучению: написал, оставил заявку, нажал «узнать больше»',
+        leads:'Лид — контакт, которого заинтересовала конкретная программа',
+        booked:'Лид записался на консультацию к менеджеру',
+        came:'Лид пришёл на консультацию',
+        students:'Студент — оплатил обучение'
       };
-      const stages = MARKETING_FUNNEL.map(([key,label])=>{
-        const f = fm[key]==null||fm[key]==='' ? null : Number(fm[key]);
-        return { key,label,f,pm:py.m[mktMonth][key] };
-      });
+      const SH = MKT_MONTHS.map(n=>n.slice(0,3));
+      const th = 'padding:3px 6px;border:1px solid var(--border,#ddd);white-space:nowrap';
+      const td = th+';text-align:right';
+      const lab = th+';position:sticky;left:0;background:var(--bg-card,var(--bg,#fff));z-index:1';
+      const pillBg = {good:'rgba(40,160,90,.18)',warn:'rgba(220,150,0,.2)',bad:'rgba(200,50,50,.2)'};
       const targets = [null, C.showContact, C.contactLead, C.leadBooked, C.bookedCame, C.camePaid];
       const alarms = [null, C.showContact/2, C.contactLead*0.75, C.leadBookedAlarm, C.bookedCameAlarm, C.camePaidAlarm];
-      let worst = -1, worstGap = 1;
-      stages.forEach((st,i)=>{ if(i && st.f!=null && stages[i-1].f){ const r = (st.f/stages[i-1].f)/targets[i]; if(r<worstGap){ worstGap=r; worst=i; } } });
-      const th = 'padding:6px 8px;border:1px solid var(--border,#ddd);vertical-align:top';
-      const pillBg = {good:'rgba(40,160,90,.18)',warn:'rgba(220,150,0,.2)',bad:'rgba(200,50,50,.2)'};
-      const per = (i)=>{ const base = i===1 ? 1000 : 100; return base; };
       const nv = x=> Number((x).toFixed(x<10?1:0)).toLocaleString('ru-RU');
-      const hasFact = stages.some(st=>st.f!=null);
-      const rows = stages.map((st,i)=>{
-        const done = st.f!=null && st.pm ? Math.round(st.f/st.pm*100) : null;
-        let convCell = '<span style="color:var(--fg-muted)">—  это первый этап</span>';
+      const mv = (m,k)=>{ const x = mktFactMonth(v,m)[k]; return (x==null||x==='')?null:Number(x); };
+      const yv = k=> mktFactYear(v,k);
+      let rows = '', worst = null;
+      MARKETING_FUNNEL.forEach(([key,label],i)=>{
+        const fy = yv(key);
+        rows += `<tr><td style="${lab};font-weight:600" title="${DESC[key]}">${i+1}. ${label}</td><td style="${td};color:var(--fg-muted)">план</td><td style="${td};color:var(--fg-muted)">${mktFmt(py[key],'int')}</td>${SH.map((_,m)=>`<td style="${td};color:var(--fg-muted)">${mktFmt(py.m[m][key],'int')}</td>`).join('')}</tr>`;
+        rows += `<tr><td style="${lab};color:var(--fg-muted);font-size:11px;font-weight:400" title="${DESC[key]}">${DESC[key].length>38?DESC[key].slice(0,36)+'…':DESC[key]}</td><td style="${th}">факт</td><td style="${td};font-weight:600">${fy==null?'':mktFmt(fy,'int')}</td>${SH.map((_,m)=>{ const x=mv(m,key); return `<td style="${td}">${x==null?'':mktFmt(x,'int')}</td>`; }).join('')}</tr>`;
         if(i){
-          const prev = stages[i-1], base = per(i);
-          const r = (st.f!=null && prev.f) ? st.f/prev.f : null;
-          const stt = r==null ? '' : mktStatus(r, targets[i], alarms[i], true);
-          const goal = nv(targets[i]*base);
-          convCell = `<div>Из каждых <b>${base}</b> «${prev.label.toLowerCase()}» доходят до этапа «${st.label.toLowerCase()}»:</div>
-            <div style="margin-top:3px">цель — <b>${goal}</b>${r==null?'':`, сейчас — <span style="padding:1px 8px;border-radius:9px;background:${pillBg[stt]}"><b>${nv(r*base)}</b></span>`}</div>`;
+          const pk = MARKETING_FUNNEL[i-1][0];
+          const cellOf = (A,B)=>{ if(A==null||!B) return {t:'',st:''}; const r=A/B; return {t:mktPct(r), st:mktStatus(r,targets[i],alarms[i],true), r}; };
+          const yc = cellOf(yv(key), yv(pk));
+          const planTxt = mktPct(targets[i]);
+          rows += `<tr><td style="${lab};padding-left:16px;color:var(--fg-muted)" rowspan="2">↳ конверсия с предыдущего этапа</td><td style="${th};color:var(--fg-muted)">план %</td><td style="${td};color:var(--fg-muted)">${planTxt}</td>${SH.map(()=>`<td style="${td};color:var(--fg-muted)">${planTxt}</td>`).join('')}</tr>`;
+          rows += `<tr><td style="${th}">факт %</td><td style="${td}${yc.st?';background:'+pillBg[yc.st]:''}">${yc.t}</td>${SH.map((_,m)=>{ const c=cellOf(mv(m,key), mv(m,pk)); if(c.r!=null){ const g=c.r/targets[i]; if(!worst||g<worst.g) worst={g,i,m,r:c.r}; } return `<td style="${td}${c.st?';background:'+pillBg[c.st]:''}">${c.t}</td>`; }).join('')}</tr>`;
         }
-        return `<tr${i===worst?' style="background:rgba(200,50,50,.07)"':''}>
-          <td style="${th}"><b>${i+1}. ${st.label}</b><div style="font-size:12px;color:var(--fg-muted);margin-top:2px">${DESC[st.key]}</div></td>
-          <td style="${th};text-align:right;white-space:nowrap">${mktFmt(st.pm,'int')}</td>
-          <td style="${th};text-align:right;white-space:nowrap"><b>${st.f==null?'не внесён':mktFmt(st.f,'int')}</b></td>
-          <td style="${th};text-align:right;white-space:nowrap">${done==null?'—':`<span style="color:${done>=100?'var(--good)':'var(--bad)'}">${done}%</span>`}</td>
-          <td style="${th};font-size:13px">${convCell}</td></tr>`;
-      }).join('');
-      const worstMsg = worst>0 ? `<div class="banner bad" style="margin:12px 0 0"><b>Больше всего теряем здесь:</b> «${stages[worst-1].label}» → «${stages[worst].label}». Из каждых 100 доходят ${nv(stages[worst].f/stages[worst-1].f*100)}, а по плану должны ${nv(targets[worst]*100)}. Подсвечено в таблице красным.</div>` : '';
+      });
+      const worstMsg = worst && worst.g<1 ? `<div class="banner bad" style="margin:8px 0 0;padding:6px 10px">Слабее всего: «${MARKETING_FUNNEL[worst.i-1][1]}» → «${MARKETING_FUNNEL[worst.i][1]}», ${MKT_MONTHS[worst.m].toLowerCase()}: конверсия ${mktPct(worst.r)}, план ${mktPct(targets[worst.i])}.</div>` : '';
       body = head + `
-        <div class="card" style="overflow-x:auto">
-          <h3 style="margin-bottom:4px;font-size:15px">Воронка продаж Академии — ${MKT_MONTHS[mktMonth].toLowerCase()} ${SALES.year}</h3>
-          <div style="font-size:13px;color:var(--fg-muted);margin-bottom:10px">Путь человека от рекламы до оплаты. План на месяц — ${mktFmt(py.m[mktMonth].students,'int')} студентов; чтобы их набрать, нужно ${mktFmt(py.m[mktMonth].leads,'int')} лидов. Факт вносится на вкладке «KPI», в строках «факт».</div>
-          <table style="border-collapse:collapse;font-size:13px;width:100%;min-width:760px">
-            <thead><tr style="color:var(--fg-muted);text-align:left"><th style="${th}">Этап — что это значит</th><th style="${th};text-align:right">План на месяц</th><th style="${th};text-align:right">Факт</th><th style="${th};text-align:right">Выполнено</th><th style="${th}">Сколько доходит до этого этапа с предыдущего</th></tr></thead>
+        <div class="card" style="overflow-x:auto;padding:8px">
+          <table style="border-collapse:collapse;font-size:12px;line-height:1.2">
+            <thead><tr style="color:var(--fg-muted)"><th style="${lab};text-align:left">Этап (наведите — что это)</th><th style="${th}"></th><th style="${td}">Год ${SALES.year}</th>${SH.map(n=>`<th style="${td}">${n}</th>`).join('')}</tr></thead>
             <tbody>${rows}</tbody>
           </table>
-          ${hasFact ? '' : '<div class="banner" style="margin:12px 0 0">Факт за этот месяц ещё не внесён. Внесите числа на вкладке «KPI» в строках «факт».</div>'}
+          <div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Конверсия — какая доля людей предыдущего этапа дошла до этого. План % одинаков во всех месяцах. Зелёный — в норме, жёлтый — ниже цели, красный — ниже границы тревоги. Консультация — статус внутри лида: можно оплатить и без неё. Факт вносится на вкладке «KPI».</div>
           ${worstMsg}
-          <div style="font-size:12px;color:var(--fg-muted);margin-top:10px">Цвета: зелёный — в норме, жёлтый — ниже цели, красный — ниже границы тревоги. Консультация — это статус внутри лида: человек может оплатить и без неё. «Пауза» и «Закрыто без покупки» — статусы CRM, не этапы воронки.</div>
         </div>`;
     }
   } else if(mktSub==='readiness'){
@@ -5921,7 +5911,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301610';
+const APP_VERSION = '202611301710';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
