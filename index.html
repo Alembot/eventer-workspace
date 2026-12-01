@@ -5658,6 +5658,29 @@ function lrnModTile(m){
     <div style="height:3px;border-radius:2px;background:var(--border)"><div style="height:3px;border-radius:2px;width:${pct}%;background:var(--accent)"></div></div>
     <div style="display:flex;gap:2px;margin-top:2px">${lrnChip('монт.',c.edited,t)}${lrnChip('през.',c.pres,t)}${lrnChip('тест',q.test,q.known)}${lrnChip('практ.',q.prac,q.known)}</div></div>`;
 }
+// Готовность курса к запуску (решение 01.12.2026): взвешенная оценка.
+// Видео — от всех видео курса; тест, практика, материалы — от уроков экспертов.
+// Продажи и реклама онлайна стартуют при 85–90% и расписании съёмки оставшихся уроков.
+const LRN_READY_W = [['shot','Видео снято',25,'v'],['edited','Смонтировано',20,'v'],['packed','Загружено в LMS',15,'v'],['test','Тесты',15,'m'],['prac','Практика',15,'m'],['mats','Материалы',10,'m']];
+function lrnReadiness(sc, mc, T){
+  let sum = 0;
+  const parts = LRN_READY_W.map(([k,l,w,src])=>{ const done = src==='v' ? (sc[k]||0) : (mc[k]||0), of = src==='v' ? T : mc.known; const share = of ? done/of : 0; sum += w*share; return { l, w, done, of }; });
+  return { pct: Math.round(sum), parts };
+}
+function lrnReadinessCard(sc, mc, T){
+  const r = lrnReadiness(sc, mc, T), goal = 85;
+  const col = r.pct>=goal ? 'var(--good)' : r.pct>=60 ? 'var(--warn)' : 'var(--bad)';
+  return `<div class="card" style="max-width:1080px;margin-bottom:12px;padding:12px 14px">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)">Готовность курса к запуску</div>
+        <div style="font-size:34px;font-weight:700;line-height:1.1;color:${col}">${r.pct}%</div>
+        <div style="font-size:11.5px;color:var(--fg-muted)">старт продаж и рекламы — от ${goal}–90% и при расписании оставшихся съёмок</div></div>
+      <div style="flex:1;min-width:220px">
+        <div class="mkt-bar" style="margin:0 0 8px"><div style="width:${Math.min(100,r.pct)}%;background:${col}"></div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--fg-muted)">${r.parts.map(p=>`<span>${p.l} ${p.done}/${p.of} · вес ${p.w}%</span>`).join('')}</div>
+      </div>
+    </div></div>`;
+}
 function lrnDrawProgram(body, dirSlug){
   const all = LRN.lessons;
   if(!all.length){ body.innerHTML = `<div class="empty">Уроки пока не загружены.</div>`; return; }
@@ -5671,6 +5694,7 @@ function lrnDrawProgram(body, dirSlug){
   if(!cur){
     body.innerHTML = `
       <div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Event Producer · 11 модулей · ${T} видео · старт — конец января 2027</div>
+      ${lrnReadinessCard(sc, mc, T)}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;max-width:1080px">${tiles}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px;max-width:1080px">${mods.map(lrnModTile).join('')}</div>`;
     body.querySelectorAll('.lrn-tile').forEach(r=>r.addEventListener('click', ()=>{ LRN.cur = Number(r.dataset.mod); lrnDrawProgram(body, dirSlug); window.scrollTo(0,0); }));
