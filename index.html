@@ -2346,7 +2346,7 @@ function mountDirChat(panel, slug, opts){
           ? `<div class="dh-ask"><button class="btn" data-ans="yes" data-id="${esc(m.id)}">Согласовать</button><button class="btn ghost" data-ans="no" data-id="${esc(m.id)}">Не сейчас</button></div>`
           : (m.ask && m.answer ? `<div class="dh-ans">${m.answer==='yes'?'✓ Согласовано':'Отложено'}</div>` : '');
         const SV1='<svg viewBox="0 0 16 11" fill="currentColor"><path d="M11.07.65 4.9 7.2 2.2 4.5.9 5.8l4 4 7.5-8z"/></svg>', SV2='<svg viewBox="0 0 16 11" fill="currentColor"><path d="M11.1.65 4.9 7.2 2.2 4.5.9 5.8l4 4 7.5-8zM14.7.65 8.5 7.2l-.9-.9-1.1 1.2 2 2.2 7.5-8z"/></svg>';
-        const tick = m.authorKey===me ? (split ? ` <span class="dh-tick ${m.readAt?'rd':''}" title="${m.readAt?'Прочитано':'Отправлено'}">${m.readAt?SV2:SV1}</span>` : ` <span class="dh-tick ${m.readAt?'rd':''}">${m.readAt?'✓✓ Прочитано':'✓ Отправлено'}</span>`) : '';
+        const tick = m.authorKey===me ? (split ? ` <span class="dh-tick ${m.readAt?'rd':''}" title="${m.readAt?'Прочитано':'Отправлено'}">${SV2}</span>` : ` <span class="dh-tick ${m.readAt?'rd':''}">${m.readAt?'✓✓ Прочитано':'✓ Отправлено'}</span>`) : '';
         const first = split && (!prevKey || prevKey!==m.authorKey || dayHtml); prevKey = m.authorKey;
         const tm = m.ts?new Date(m.ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
         const nm = (t.group && m.authorKey!==me) ? `<div class="dh-mh"><b>${esc(m.author||'')}</b></div>` : '';
@@ -6523,7 +6523,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612011200';
+const APP_VERSION = '202612011230';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
