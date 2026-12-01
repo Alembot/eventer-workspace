@@ -2189,7 +2189,7 @@ function renderDirHome(panel, slug){
   panel.innerHTML = `
     <div class="dh-grid">
       <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3><a href="#${slug}/tasks" class="dh-all">Фильтры и добавить задачу</a></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      <div class="dh-side">${slug==='academy' ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#academy/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
+      <div class="dh-side">${(slug==='academy'||slug==='explosives') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
@@ -2247,9 +2247,9 @@ function renderDirHome(panel, slug){
   unsubs['dh-tasks'] = colT.where('direction','==',slug).orderBy('ts','desc').limit(300).onSnapshot(snap=>{
     tdocs = snap.docs.map(d=>({id:d.id, data:d.data()})); drawTasks();
   }, err=>{ tEl.innerHTML = `<div class="empty">Нет доступа (${esc(err.code||'')}).</div>`; });
-  if(slug==='academy'){
+  if(slug==='academy'||slug==='explosives'){
     const evEl = panel.querySelector('#dhEvList');
-    unsubs['dh-events'] = db.collection('events').where('direction','==','academy').orderBy('when','asc').onSnapshot(snap=>{
+    unsubs['dh-events'] = db.collection('events').where('direction','==',slug).orderBy('when','asc').onSnapshot(snap=>{
       const now = Date.now();
       const rows = snap.docs.map(d=>d.data()).filter(v=>v.when && !v.done && !v.archived && (v.hasTime ? v.when+3600000>=now : new Date(v.when).setHours(23,59,59,999)>=now));
       MET.week = rows.filter(v=> v.when < dayStart+7*86400000).length; drawMetrics();
@@ -6617,7 +6617,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612011530';
+const APP_VERSION = '202612011600';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
