@@ -1129,7 +1129,7 @@ function tabsForDir(slug){
 function tabsForDirBase(slug){
   if(slug==='academy') return [
     ['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],
-    ['marketing','Маркетинг'],['sales','Продажи'],
+    ['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],
     ['learning','Обучение'],
     ['finance','Финансы'],
     ['accounting','Бухгалтерия'],
@@ -2355,7 +2355,7 @@ function render(){
   refreshProcBadge();
   if(state.tab==='home' && DIR_HOME_SLUGS.includes(dir.slug)) renderDirHome(panel, dir.slug);
   else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinanceHub(panel, dir.slug);
-  else if((state.tab==='marketing' || state.tab==='sales') && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug, state.tab);
+  else if((state.tab==='marketing' || state.tab==='sales' || state.tab==='factory') && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug, state.tab);
   else if(state.tab==='learning' && dir.slug==='academy') renderLearning(panel, dir.slug);
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
@@ -4835,6 +4835,7 @@ function mktDevSpan(fact, plan){
 // списки — в collection 'mkt_items' с полем kind.
 const MKT_GROUPS = [
   ['Маркетинг', [['kpi','KPI'],['funnel','Воронка'],['campaigns','Рекламные кампании'],['readiness','Готовность к запуску'],['mplan','Маркетинг-план'],['strategy','Коммуникационная стратегия'],['brandbook','Брендбук'],['research','Исследования'],['content','Контент-план'],['creatives','Креативы и тесты']]],
+  ['Фабрика', [['fconv','Конвейер'],['fads','Таргет'],['fassets','Материалы']]],
   ['Продажи',   [['scripts','Скрипты'],['objections','Возражения'],['consults','Консультации'],['orgs','Организации'],['plan','План продаж']]],
 ];
 const MKT_LISTS = {
@@ -4845,6 +4846,25 @@ const MKT_LISTS = {
     ['impr','Показы','int'],['leads','Лиды','int'],['booked','Записи на консультацию','int'],
     ['status','Статус','select',['Черновик','На согласовании','Идёт','Остановлена']]],
     meta: v=>[v.channel, v.target, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:'', v.leads!=null?`лидов ${fmtInt(v.leads)}`:'', (v.spent&&v.leads)?`цена лида ${fmtInt(v.spent/v.leads)} ₸`:''] , badge:'status' },
+  fconv: { add:'Добавить материал', empty:'Конвейер пуст. Каждый материал проходит путь: идея → сценарий → съёмка → монтаж → согласование → опубликовано. У каждого свой ответственный.', title:'name', fields:[
+    ['name','Тема материала','text'],['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
+    ['format','Формат','select',['Reels / Shorts','Пост','Карусель','Stories','Видео','Эфир','Статья']],
+    ['date','Дата выхода','date'],['owner','Ответственный (человек или цифровой сотрудник)','text'],
+    ['direction_for','Для какого направления','text'],['body','Идея, сценарий, заметки','area'],['link','Ссылка на материал','text'],
+    ['views','Просмотры','int'],['leads','Заявки','int'],
+    ['status','Этап','select',['Идея','Сценарий','Съёмка','Монтаж','Согласование','Опубликовано','Отложено']]],
+    meta: v=>[v.platform, v.format, v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'', v.owner, v.direction_for, v.views!=null?`просмотров ${fmtInt(v.views)}`:'', v.leads!=null?`заявок ${fmtInt(v.leads)}`:''], body:'body', badge:'status' },
+  fads: { add:'Добавить таргет-кампанию', empty:'Таргета пока нет. Кампания: площадка, аудитория, бюджет, что получили.', title:'name', fields:[
+    ['name','Название кампании','text'],['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
+    ['audience','Аудитория (город, возраст, интересы)','area'],['creative','Какой материал рекламируем','text'],
+    ['start','Начало','date'],['end','Конец','date'],['owner','Ответственный','text'],
+    ['budget','Бюджет, ₸','money'],['spent','Потрачено, ₸','money'],['reach','Охват','int'],['leads','Заявки','int'],
+    ['status','Статус','select',['Черновик','На согласовании','Идёт','Остановлена','Завершена']]],
+    meta: v=>[v.platform, v.owner, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:'', v.reach!=null?`охват ${fmtInt(v.reach)}`:'', v.leads!=null?`заявок ${fmtInt(v.leads)}`:'', (v.spent&&v.leads)?`цена заявки ${fmtInt(v.spent/v.leads)} ₸`:''], body:'audience', badge:'status' },
+  fassets: { add:'Добавить материал в папку', empty:'Материалов нет. Исходники, шаблоны, музыка, шрифты, примеры — со ссылкой на Google Диск.', title:'name', fields:[
+    ['name','Название','text'],['type','Тип','select',['Фото','Видео','Шаблон','Музыка','Шрифт','Пример','Другое']],
+    ['body','Описание','area'],['link','Ссылка на файл или папку','text']],
+    meta: v=>[v.type, v.link], body:'body' },
   mplan: { add:'Добавить пункт плана', empty:'Плана пока нет. Добавьте, что запускаем и когда: кампании по неделям, бюджет, ответственные.', title:'name', fields:[
     ['name','Что делаем','text'],['period','Когда (неделя, месяц)','text'],['owner','Ответственный','text'],
     ['budget','Бюджет, ₸','money'],['goal','Цель (лиды, записи, студенты)','text'],['note','Комментарий','area'],
@@ -5125,9 +5145,9 @@ function openSalePayModal(dirSlug, id, cur){
 
 let mktSub = 'kpi';
 let mktMode = 'marketing';
-function mktGroupSubs(){ const g = MKT_GROUPS.find(x=> x[0]===(mktMode==='sales'?'Продажи':'Маркетинг')); return g ? g[1] : []; }
+function mktGroupSubs(){ const g = MKT_GROUPS.find(x=> x[0]===(mktMode==='sales'?'Продажи':mktMode==='factory'?'Фабрика':'Маркетинг')); return g ? g[1] : []; }
 function renderMarketing(panel, dirSlug, mode){
-  mktMode = mode==='sales' ? 'sales' : 'marketing';
+  mktMode = mode==='sales' ? 'sales' : mode==='factory' ? 'factory' : 'marketing';
   if(!mktGroupSubs().some(x=>x[0]===mktSub)) mktSub = mktGroupSubs()[0][0];
   panel.innerHTML = `<div class="empty">Загружаю раздел «Маркетинг и продажи»…</div>`;
   let mainDoc = null, items = [];
@@ -5290,6 +5310,16 @@ function drawMarketing(panel, dirSlug, v, items){
     if(mktSub==='content' && rows.length){
       const by = {}; rows.forEach(r=>{ const f=r.data.format||'—'; by[f] = by[f]||{all:0,done:0}; by[f].all++; if(r.data.status==='Опубликовано') by[f].done++; });
       summary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${Object.entries(by).map(([k,o])=>`<span class="pill">${escHtml(k)}: вышло ${o.done} из ${o.all}</span>`).join('')}</div>`;
+    }
+    if(mktSub==='fconv' && rows.length){
+      const ST=['Идея','Сценарий','Съёмка','Монтаж','Согласование','Опубликовано','Отложено'], st={};
+      rows.forEach(r=>{ const k=r.data.status||'Идея'; st[k]=(st[k]||0)+1; });
+      summary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${ST.filter(k=>st[k]).map(k=>`<span class="pill">${k} ${st[k]}</span>`).join('')}</div>`;
+    }
+    if(mktSub==='fads' && rows.length){
+      const sum = k=> rows.reduce((x,r)=> x+(Number(r.data[k])||0), 0);
+      const b=sum('budget'), sp=sum('spent'), ld=sum('leads');
+      summary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px"><span class="pill">бюджет ${fmtMoney(b)}</span><span class="pill">потрачено ${fmtMoney(sp)}</span><span class="pill">заявок ${fmtInt(ld)}</span>${ld&&sp?`<span class="pill">цена заявки ${fmtInt(sp/ld)} ₸</span>`:''}</div>`;
     }
     if(mktSub==='orgs' && rows.length){
       const st = {}; rows.forEach(r=>{ const k=r.data.stage||'—'; st[k]=(st[k]||0)+1; });
@@ -6368,7 +6398,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612010630';
+const APP_VERSION = '202612010700';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
