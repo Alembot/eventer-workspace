@@ -317,6 +317,21 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .cal-yg{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center;font-size:11px}.cal-yd{padding:2px 0;border-radius:4px;cursor:pointer}.cal-yd.has{background:#7F77DD33;font-weight:600}.cal-yd.tod{outline:1px solid var(--accent)}
 @media(max-width:900px){.cal-y{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.cal-c{min-height:56px}.cal-tgh,.cal-tgr{grid-template-columns:40px repeat(var(--n),minmax(0,1fr))}.cal-e small{display:none}}
+.ag-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}.ag-pill{border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:12px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit}.ag-pill small{font-size:11px;color:var(--fg-muted)}.ag-pill b{font-size:16px}.ag-pill i{width:5px;height:5px;border-radius:50%;background:transparent}.ag-pill i.has{background:#7F77DD}.ag-pill.tod{border-color:var(--accent)}.ag-pill.on{background:#7F77DD;color:#fff;border-color:#7F77DD}.ag-pill.on small{color:#fff}.ag-pill.on i.has{background:#fff}
+.ag-ev{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-left:4px solid #7F77DD;border-radius:12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}.ag-ev.rem{border-left-color:#BA7517}.ag-t{flex:none;min-width:48px;font-size:15px;font-weight:600;line-height:1.15}.ag-b{min-width:0}.ag-b b{display:block;font-size:15px;font-weight:600}.ag-b span{display:block;font-size:12.5px;color:var(--fg-muted);margin-top:2px}
+.ag-empty{padding:18px 0;text-align:center;color:var(--fg-muted);font-size:13.5px}.ag-add{width:100%;margin-top:6px;padding:12px;border:1px dashed var(--border);border-radius:12px;background:transparent;color:var(--fg-muted);font:inherit;font-size:14px}
+.ag-day{margin-bottom:14px}.ag-day.tod .ag-dh b{color:var(--accent)}.ag-dh{display:flex;align-items:center;gap:8px;padding:6px 0;margin-bottom:4px;border-bottom:1px solid var(--border);cursor:pointer}.ag-dh b{font-size:14px}.ag-dh em{font-style:normal;font-size:11px;background:var(--accent);color:#fff;border-radius:9px;padding:1px 7px}.ag-dh span{margin-left:auto;font-size:12px;color:var(--fg-muted)}
+.mm-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:10px}.mm-c{border:0;background:transparent;color:var(--fg);padding:6px 0 4px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit}.mm-c b{font-size:15px;font-weight:500}.mm-c i{font-style:normal;font-size:10px;min-height:12px;color:var(--fg-muted)}.mm-c i.has{color:#7F77DD;font-weight:700}.mm-c i.has:empty::before{content:'●';font-size:8px}.mm-c.oth{opacity:.4}.mm-c.tod b{color:var(--accent);font-weight:700}.mm-c.on{background:#7F77DD;color:#fff}.mm-c.on i,.mm-c.on b{color:#fff}
+.mm-sel{font-weight:600;font-size:15px;margin:6px 0 10px}
+.ym-c{border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;text-transform:capitalize}.ym-c b{font-size:15px}.ym-c span{font-size:12.5px;color:var(--fg-muted);text-transform:none}.ym-c.tod{border-color:var(--accent)}
+@media(max-width:700px){
+.cal-bar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+#calMode{grid-column:1/-1;display:flex}#calMode button{flex:1;padding:10px 0;font-size:14px}
+.cal-title{text-align:right;font-size:15px}.cal-title::first-letter,.mm-sel::first-letter,.ag-dh b::first-letter{text-transform:uppercase}
+#calAdd{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:50;border-radius:28px;padding:14px 20px;box-shadow:0 6px 20px #0004;margin:0!important}
+#calBody{padding:12px;border:0;background:transparent;box-shadow:none;padding-bottom:84px}
+.cal-y{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
 .dh-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .dh-mt{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:14px 16px}
 .dh-mn{font-size:30px;font-weight:600;line-height:1.1}.dh-ml{font-size:12.5px;color:var(--fg-muted);margin-top:4px}
@@ -1107,7 +1122,9 @@ const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha'];
 const DIRS_WITH_MARKETING = ['academy'];
 function tabsForDir(slug){
   const base = tabsForDirBase(slug);
-  return slug==='workspace' ? base : [...base, ['processes','Процессы']];
+  if(slug==='workspace') return base;
+  if(slug==='academy'){ const i = base.findIndex(t=>t[0]==='team'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
+  return [...base, ['processes','Процессы']];
 }
 function tabsForDirBase(slug){
   if(slug==='academy') return [
@@ -3468,7 +3485,7 @@ function renderAcademyCalendar(panel){
   const hhmm = v=> new Date(v.when).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
   const chip = x=> `<a class="cal-e ${x.data.type==='reminder'?'rem':''}" data-id="${esc(x.id)}">${x.data.hasTime?'<small>'+hhmm(x.data)+'</small> ':''}${esc(x.data.title||'Событие')}</a>`;
   const weekStart = d=>{ const w = new Date(d); w.setDate(w.getDate()-((w.getDay()+6)%7)); return w; };
-  function addAt(dateIso, time){ $('calForm').style.display='flex'; $('cfDate').value=dateIso; $('cfTime').value=time||''; $('cfTitle').focus(); }
+  function addAt(dateIso, time){ $('calForm').style.display='flex'; $('calForm').scrollIntoView({block:'nearest'}); $('cfDate').value=dateIso; $('cfTime').value=time||''; $('cfTitle').focus(); }
   function bind(){
     body.querySelectorAll('.cal-e').forEach(a=> a.onclick=e=>{ e.stopPropagation(); open(a.dataset.id); });
     body.querySelectorAll('[data-add]').forEach(c=> c.onclick=()=> addAt(c.dataset.add, c.dataset.time));
@@ -3485,8 +3502,43 @@ function renderAcademyCalendar(panel){
     }
     return h + '</div></div>';
   }
+  const mq = window.matchMedia('(max-width:700px)'); const mob = ()=> mq.matches;
+  let sel = new Date(); sel.setHours(0,0,0,0);
+  const DOWF = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  const agRow = x=>{ const v=x.data; const sub=[v.type==='reminder'?'Напоминание':(v.online?'Онлайн-встреча':'Встреча'), v.participants, v.note].filter(Boolean).join(' · ');
+    return `<div class="ag-ev ${v.type==='reminder'?'rem':''}" data-id="${esc(x.id)}"><div class="ag-t">${v.hasTime?hhmm(v):'весь<br>день'}</div><div class="ag-b"><b>${esc(v.title||'Событие')}</b>${sub?`<span>${esc(sub)}</span>`:''}</div></div>`; };
+  const dayList = (d, empty)=>{ const a=day0(d); const ev=evOn(a,a+86400000).sort((x,y)=> (x.data.hasTime?1:0)-(y.data.hasTime?1:0) || x.data.when-y.data.when); return ev.length ? ev.map(agRow).join('') : `<div class="ag-empty">${empty||'Событий нет'}</div>`; };
+  function drawMobile(){
+    const todayA = day0(new Date());
+    if(mode==='day'){
+      const w0 = weekStart(cur), days=[...Array(7)].map((_,i)=>{ const d=new Date(w0); d.setDate(d.getDate()+i); return d; });
+      $('calTitle').textContent = cur.getDate()+' '+MONG[cur.getMonth()]+', '+DOWF[cur.getDay()];
+      body.innerHTML = `<div class="ag-strip">${days.map(d=>{ const a=day0(d), n=evOn(a,a+86400000).length; return `<button type="button" class="ag-pill ${a===day0(cur)?'on':''} ${a===todayA?'tod':''}" data-go="day|${iso(d)}"><small>${DOW[(d.getDay()+6)%7]}</small><b>${d.getDate()}</b><i class="${n?'has':''}"></i></button>`; }).join('')}</div>${dayList(cur)}<button type="button" class="ag-add" data-add="${iso(cur)}">+ Добавить на этот день</button>`;
+    } else if(mode==='week'){
+      const w0 = weekStart(cur), days=[...Array(7)].map((_,i)=>{ const d=new Date(w0); d.setDate(d.getDate()+i); return d; }), w6=days[6];
+      $('calTitle').textContent = days[0].getDate()+(days[0].getMonth()!==w6.getMonth()?' '+MONG[days[0].getMonth()]:'')+' – '+w6.getDate()+' '+MONG[w6.getMonth()];
+      body.innerHTML = days.map(d=>{ const a=day0(d), n=evOn(a,a+86400000).length; return `<div class="ag-day ${a===todayA?'tod':''}"><div class="ag-dh" data-go="day|${iso(d)}"><b>${DOWF[d.getDay()]}, ${d.getDate()} ${MONG[d.getMonth()].slice(0,3)}</b>${a===todayA?'<em>сегодня</em>':''}<span>${n?n+' соб.':'—'}</span></div>${n?dayList(d):''}</div>`; }).join('');
+    } else if(mode==='month'){
+      const first = new Date(cur.getFullYear(), cur.getMonth(), 1), start = new Date(first); start.setDate(1-((first.getDay()+6)%7));
+      $('calTitle').textContent = MON[cur.getMonth()]+' '+cur.getFullYear();
+      let cells=''; for(let i=0;i<42;i++){ const d=new Date(start); d.setDate(start.getDate()+i); const a=day0(d), n=evOn(a,a+86400000).length;
+        cells += `<button type="button" class="mm-c ${d.getMonth()!==first.getMonth()?'oth':''} ${a===todayA?'tod':''} ${a===day0(sel)?'on':''}" data-sel="${iso(d)}"><b>${d.getDate()}</b><i class="${n?'has':''}">${n>1?n:''}</i></button>`; }
+      body.innerHTML = `<div class="mm-g">${DOW.map(x=>`<span class="cal-h">${x}</span>`).join('')}${cells}</div><div class="mm-sel">${sel.getDate()} ${MONG[sel.getMonth()]}, ${DOWF[sel.getDay()]}</div>${dayList(sel)}<button type="button" class="ag-add" data-add="${iso(sel)}">+ Добавить на ${sel.getDate()} ${MONG[sel.getMonth()]}</button>`;
+      body.querySelectorAll('[data-sel]').forEach(c=> c.onclick=()=>{ sel=new Date(c.dataset.sel+'T00:00:00'); draw(); });
+    } else {
+      const y = cur.getFullYear(); $('calTitle').textContent = y;
+      let h='<div class="cal-y">';
+      for(let m=0;m<12;m++){ const first=new Date(y,m,1), n=evOn(first.getTime(), new Date(y,m+1,1).getTime()).length;
+        h += `<button type="button" class="ym-c ${m===new Date().getMonth()&&y===new Date().getFullYear()?'tod':''}" data-go="month|${iso(first)}"><b>${MON[m]}</b><span>${n?n+' соб.':'—'}</span></button>`; }
+      body.innerHTML = h+'</div>';
+    }
+    body.querySelectorAll('.ag-ev').forEach(r=> r.onclick=()=> open(r.dataset.id));
+    body.querySelectorAll('[data-add]').forEach(c=> c.onclick=()=> addAt(c.dataset.add, c.dataset.time));
+    body.querySelectorAll('[data-go]').forEach(c=> c.onclick=e=>{ e.stopPropagation(); const [m,v]=c.dataset.go.split('|'); cur=new Date(v+'T00:00:00'); sel=new Date(cur); mode=m; draw(); });
+  }
   function draw(){
     panel.querySelectorAll('#calMode [data-m]').forEach(b=> b.classList.toggle('on', b.dataset.m===mode));
+    if(mob()){ drawMobile(); return; }
     if(mode==='day'){
       $('calTitle').textContent = cur.getDate()+' '+MONG[cur.getMonth()]+' '+cur.getFullYear()+', '+['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'][cur.getDay()];
       body.innerHTML = grid([cur]);
@@ -3526,13 +3578,15 @@ function renderAcademyCalendar(panel){
   panel.querySelectorAll('#calMode [data-m]').forEach(b=> b.onclick=()=>{ mode=b.dataset.m; draw(); });
   panel.querySelectorAll('[data-nav]').forEach(b=> b.onclick=()=>{
     const k = Number(b.dataset.nav);
-    if(k===0){ cur = new Date(); cur.setHours(0,0,0,0); }
+    if(k===0){ cur = new Date(); cur.setHours(0,0,0,0); sel = new Date(cur); }
     else if(mode==='day') cur.setDate(cur.getDate()+k);
     else if(mode==='week') cur.setDate(cur.getDate()+7*k);
     else if(mode==='month'){ cur.setDate(1); cur.setMonth(cur.getMonth()+k); }
     else cur.setFullYear(cur.getFullYear()+k);
+    sel = new Date(cur);
     draw();
   });
+  const onMq = ()=>{ if(!panel.isConnected){ mq.removeEventListener('change', onMq); return; } draw(); }; mq.addEventListener('change', onMq);
   const form = $('calForm');
   const syncOn = ()=>{ $('cfOnlineW').style.display = $('cfType').value==='meeting' ? '' : 'none'; if($('cfType').value!=='meeting') $('cfOnline').checked=false; };
   $('cfType').onchange = syncOn; syncOn();
@@ -4780,7 +4834,7 @@ function mktDevSpan(fact, plan){
 // KPI/воронка/чек-лист — в документе collection 'marketing' (doc = direction);
 // списки — в collection 'mkt_items' с полем kind.
 const MKT_GROUPS = [
-  ['Маркетинг', [['kpi','KPI'],['funnel','Воронка'],['campaigns','Рекламные кампании'],['readiness','Готовность к запуску'],['mplan','Маркетинг-план'],['strategy','Коммуникационная стратегия'],['research','Исследования'],['content','Контент-план'],['creatives','Креативы и тесты']]],
+  ['Маркетинг', [['kpi','KPI'],['funnel','Воронка'],['campaigns','Рекламные кампании'],['readiness','Готовность к запуску'],['mplan','Маркетинг-план'],['strategy','Коммуникационная стратегия'],['brandbook','Брендбук'],['research','Исследования'],['content','Контент-план'],['creatives','Креативы и тесты']]],
   ['Продажи',   [['scripts','Скрипты'],['objections','Возражения'],['consults','Консультации'],['orgs','Организации'],['plan','План продаж']]],
 ];
 const MKT_LISTS = {
@@ -4799,6 +4853,10 @@ const MKT_LISTS = {
   strategy: { add:'Добавить раздел стратегии', empty:'Стратегии пока нет. Разделы: кому говорим, что именно, каким тоном, через какие каналы, чего не говорим.', title:'name', fields:[
     ['name','Раздел','text'],['body','Текст','area'],['link','Ссылка на документ','text']],
     meta: v=>[v.link], body:'body' },
+  brandbook: { add:'Добавить в брендбук', empty:'Брендбука пока нет. Логотип, цвета, шрифты, тон общения, шаблоны, примеры — каждый раздел со ссылкой на файл.', title:'name', fields:[
+    ['name','Название','text'],['section','Раздел','select',['Логотип','Цвета','Шрифты','Тон общения','Фотостиль','Шаблоны','Презентации','Соцсети','Правила использования']],
+    ['body','Описание, правила','area'],['link','Ссылка на файл или папку','text']],
+    meta: v=>[v.section, v.link], body:'body' },
   research: { add:'Добавить исследование', empty:'Исследований пока нет. Итоги мая, аудитория, конкуренты, интервью со студентами.', title:'name', fields:[
     ['name','Название','text'],['type','Тип','select',['Аудитория','Конкуренты','Интервью','Итоги кампании','Рынок']],
     ['date','Дата','date'],['body','Главные выводы','area'],['link','Ссылка на файл','text']],
@@ -6310,7 +6368,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202611301950';
+const APP_VERSION = '202612010630';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
