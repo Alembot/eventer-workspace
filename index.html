@@ -88,6 +88,7 @@ button{font:inherit;cursor:pointer}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px;flex-wrap:wrap}
 .tab{padding:9px 14px;font-size:13px;color:var(--fg-muted);border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none}
 .tab.active{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.tab.off{opacity:.4;cursor:not-allowed}
 .tab-badge{display:inline-block;background:#d64545;color:#fff;border-radius:99px;font-size:11px;font-weight:600;padding:1px 7px;margin-left:6px;line-height:1.4}
 .tab-badge[hidden]{display:none}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
@@ -1169,11 +1170,15 @@ function renderRailFooter(){
   if(lo) lo.addEventListener('click', ()=>{ if(sb) sb.auth.signOut(); });
 }
 
-const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha'];
-const DIRS_WITH_MARKETING = ['academy'];
+const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives'];
+const DIRS_WITH_MARKETING = ['academy','explosives'];
+// Вкладки, которые у руководителя Взрывтехнологий показаны серыми (пока недоступны); у админа активны
+const EXPL_OFF_TABS = ['marketing','sales','finance'];
+function tabOff(slug,k){ return slug==='explosives' && !isAdmin() && EXPL_OFF_TABS.includes(k); }
 function tabsForDir(slug){
   const base = tabsForDirBase(slug);
   if(slug==='workspace') return base;
+  if(slug==='explosives'){ const i = base.findIndex(t=>t[0]==='finance'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
   if(slug==='academy'){ const i = base.findIndex(t=>t[0]==='team'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
   return [...base, ['processes','Процессы']];
 }
@@ -1188,6 +1193,11 @@ function tabsForDirBase(slug){
     ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
   ];
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
+  if(slug==='explosives'){
+    const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы']];
+    if(isAdmin()) t.push(['apps','Приложения'],['decisions','Решения'],['context','Контекст']);
+    return t;
+  }
   const base = [['tasks','Задачи'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   const tabs = DIR_HOME_SLUGS.includes(slug) ? [['home','Главная']] : [];
   tabs.push(base[0]);
@@ -2118,11 +2128,12 @@ function renderProcesses(panel){
 // svc:<служба>, rm:<направление-проект>. Формат сообщения менеджера из чата Claude (пишет прямо в базу):
 //   collection 'messages', direction, chat:true, thread ('g:<slug>' или 'dm:<ключ1>|<ключ2>' — ключи по алфавиту),
 //   participants (только для личного), author, authorKey, text, ts, ask:true (если нужно согласование Кайрата).
-const DIR_HOME_SLUGS = ['afisha','academy'];
+const DIR_HOME_SLUGS = ['afisha','academy','explosives'];
 function defTab(slug){ return DIR_HOME_SLUGS.includes(slug) ? 'home' : (slug==='finance' && isRealAdmin() ? 'alem' : 'tasks'); }
 const CHAT_RMS = { afisha:[['rm:afisha-app','Менеджер фронта'],['rm:afisha-db','Менеджер бэка'],['rm:afisha-marketing','Маркетолог'],['rm:afisha-content','Продюсер контент-фабрики'],['rm:afisha-special','Продюсер спецпроектов'],['rm:afisha-journal','Главный редактор журнала'],['rm:afisha-design','Веб-дизайнер'],['rm:afisha-partners','Менеджер по партнёрам'],['rm:afisha-eventer','Менеджер Eventer']],
   academy:[['rm:academy-gm','РМ Академии'],['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
-const DIR_HEAD_NAMES = { afisha:'Главный менеджер Афиши', academy:'Главный менеджер Академии' };
+const DIR_HEAD_NAMES = { afisha:'Главный менеджер Афиши', academy:'Главный менеджер Академии', explosives:'Даурен Ахметов' };
+CHAT_RMS.explosives = [['rm:explosives','Менеджер Взрывтехнологий']];
 const CHAT_ALLOWED = {
   kairat:['general','manager','head','service'], general:['kairat','manager','head','service'],
   head:['general','manager','service','kairat'], service:['general'], manager:['general']
@@ -2443,7 +2454,7 @@ function render(){
   const dir = state.dir==='workspace' ? {slug:'workspace', name:'Workspace'} : DIRECTIONS.find(d=>d.slug===state.dir);
   const tabsAll = tabsForDir(dir.slug);
   const tabs = DIR_HOME_SLUGS.includes(dir.slug) ? tabsAll.filter(t=>t[0]!=='tasks') : tabsAll;
-  if(!tabsAll.find(t=>t[0]===state.tab)) state.tab = tabs[0][0];
+  if(!tabsAll.find(t=>t[0]===state.tab) || tabOff(dir.slug, state.tab)) state.tab = tabs[0][0];
   const tabTarget = tabs.find(t=>t[0]===state.tab)?.[2];
   if(tabTarget){ location.replace(tabTarget); return; }
   const main = document.getElementById('main');
@@ -2458,11 +2469,12 @@ function render(){
         <h1>${dir.name}</h1>
       </div>
     </div>
-    <div class="tabs">${tabs.map(([k,label])=>`<button class="tab ${state.tab===k?'active':''}" data-tab="${k}">${label}${k==='processes'?'<span class="tab-badge" hidden></span>':''}</button>`).join('')}</div>
+    <div class="tabs">${tabs.map(([k,label])=>`<button class="tab ${state.tab===k?'active':''}${tabOff(dir.slug,k)?' off':''}" data-tab="${k}"${tabOff(dir.slug,k)?' title="Пока недоступно"':''}>${label}${k==='processes'?'<span class="tab-badge" hidden></span>':''}</button>`).join('')}</div>
     <div id="panel"></div>
   `;
   main.querySelectorAll('.tab').forEach(el=>{
     el.addEventListener('click', ()=>{
+      if(tabOff(dir.slug, el.dataset.tab)) return;
       const target = tabs.find(t=>t[0]===el.dataset.tab)?.[2];
       if(target){ location.href = target; return; }
       location.hash = '#'+dir.slug+'/'+el.dataset.tab;
@@ -2480,8 +2492,8 @@ function render(){
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
   else if(state.tab==='alem' && dir.slug==='finance') renderAlemFinance(panel);
-  else if(state.tab==='calendar' && dir.slug==='academy') renderAcademyCalendar(panel);
-  else if(state.tab==='messages' && dir.slug==='academy') renderAcademyMessageArchive(panel);
+  else if(state.tab==='calendar' && (dir.slug==='academy'||dir.slug==='explosives')) renderAcademyCalendar(panel, dir.slug);
+  else if(state.tab==='messages' && (dir.slug==='academy'||dir.slug==='explosives')) renderAcademyMessageArchive(panel, dir.slug);
   else if(state.tab==='messages') renderMessages(panel, dir.slug);
   else if(state.tab==='processes') renderDirProcesses(panel, dir.slug);
   else if(state.tab==='team') renderHR(panel, dir.slug);
@@ -2493,6 +2505,8 @@ function render(){
 
 // ---------- Tasks (db-backed: filters w/ counts, project & priority buttons,
 // inline due-date edit, checklists, full-form modal on opening a task) ----------
+// Люди направления «Взрывтехнологии» для полей «Ответственный» / «Исполнитель» (email — только у тех, кто входит в Workspace)
+const EXPL_PEOPLE = [{name:'Даурен Ахметов',email:'ads.akhmetov@gmail.com'},{name:'Нариман'},{name:'Тимур'},{name:'Кайрат'}];
 const DEPT_DIRS = ['afisha','academy'];
 const isDept = slug => DEPT_DIRS.includes(slug);
 const PROJECT_ORDER = { afisha:['Афиша Фронт','Афиша Бэк','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
@@ -2973,6 +2987,7 @@ function renderTasks(panel, dirSlug){
         try{
           const nextNo = allDocs.reduce((mx,d)=> Math.max(mx, d.data.no||0), 0) + 1;
           const draft = { text:'', direction:dirSlug, project:null, due:null, status:'active', priority:'medium', responsible:'', expected:'', checklist:[], no:nextNo, ts: Date.now() };
+          if(dirSlug==='explosives' && !isAdmin() && currentProfile){ const me = EXPL_PEOPLE.find(x=>x.email && x.email.toLowerCase()===String(currentProfile.email||'').toLowerCase()); draft.responsible = me ? me.name : ''; draft.responsibleEmail = currentProfile.email || null; }
           const ref = await col.add(draft);
           openTaskModal(col, ref.id, ()=> allDocs.find(d=>d.id===ref.id) || { id:ref.id, data:draft });
         }catch(e){ alert('Не удалось создать задачу: '+(e&&e.code||e)); }
@@ -3253,8 +3268,11 @@ function openTaskModal(col, id, getter){
         </div>
         <div class="modal-field">
           <div class="modal-label">Ответственный</div>
-          <input type="text" id="mResp" value="${(v.responsible||'').replace(/"/g,'&quot;')}" placeholder="Кто отвечает за задачу"/>
+          ${v.direction==='explosives' ? `<select id="mResp"><option value="">— не указан —</option>${EXPL_PEOPLE.map(p=>`<option value="${p.name}" ${(v.responsible||'')===p.name?'selected':''}>${p.name}</option>`).join('')}${EXPL_PEOPLE.some(p=>p.name===(v.responsible||'')) || !v.responsible ? '' : `<option value="${String(v.responsible).replace(/"/g,'&quot;')}" selected>${String(v.responsible).replace(/[<>&]/g,'')}</option>`}</select>`
+            : `<input type="text" id="mResp" value="${(v.responsible||'').replace(/"/g,'&quot;')}" placeholder="Кто отвечает за задачу"/>`}
         </div>
+        ${v.direction==='explosives' ? `<div class="modal-field"><div class="modal-label">Исполнитель</div>
+          <select id="mExec"><option value="">— не указан —</option>${EXPL_PEOPLE.map(p=>`<option value="${p.name}" ${(v.executor||'')===p.name?'selected':''}>${p.name}</option>`).join('')}</select></div>` : ''}
         ${collapsibleFieldHTML('mExpected', 'Ожидаемый результат', v.expected, 'Что должно быть на выходе…')}
         <div class="modal-field">
           <div class="modal-label">Чек-лист</div>
@@ -3305,7 +3323,10 @@ function openTaskModal(col, id, getter){
   dueTimeEl.addEventListener('change', recomputeDue);
   backdrop.querySelector('#mRemind').addEventListener('change', e=> patch({ reminderMinutes: Number(e.target.value) }));
   const respEl = backdrop.querySelector('#mResp');
-  respEl.addEventListener('blur', ()=> patch({ responsible: respEl.value.trim() }));
+  if(respEl.tagName==='SELECT'){
+    respEl.addEventListener('change', ()=>{ const pr = EXPL_PEOPLE.find(x=>x.name===respEl.value); patch({ responsible: respEl.value, responsibleEmail: pr && pr.email || null }); });
+    const exEl = backdrop.querySelector('#mExec'); if(exEl) exEl.addEventListener('change', ()=> patch({ executor: exEl.value || null }));
+  } else respEl.addEventListener('blur', ()=> patch({ responsible: respEl.value.trim() }));
   wireCollapsibleField(backdrop, 'mDesc', 'Описание задачи…', (val)=> patch({ description: val||null }));
   wireCollapsibleField(backdrop, 'mExpected', 'Что должно быть на выходе…', (val)=> patch({ expected: val||null }));
   backdrop.querySelector('#mPri').addEventListener('change', e=> patch({ priority: e.target.value }));
@@ -3551,10 +3572,11 @@ function mountAcademyChats(panel){
   unsubs['academy-chats']=()=>{stopped=true;clearInterval(timer);close();};
 }
 
-function renderAcademyMessageArchive(panel){
+function renderAcademyMessageArchive(panel, slug){
+  slug = slug || 'academy';
   clearUnsubs();
   panel.innerHTML = '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>';
-  mountDirChat(panel, 'academy', {split:true});
+  mountDirChat(panel, slug, {split:true});
 }
 function renderAcademyStaffChats(panel){
   panel.innerHTML = `
@@ -3574,7 +3596,8 @@ function renderAcademyStaffChats(panel){
 }
 
 // ---------- Календарь Академии: День / Неделя / Месяц / Год, добавление событий ----------
-function renderAcademyCalendar(panel){
+function renderAcademyCalendar(panel, calSlug){
+  calSlug = calSlug || 'academy';
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const MON = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
   const MONG = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -3697,7 +3720,7 @@ function renderAcademyCalendar(panel){
     bind();
     const sc = $('calScroll'); if(sc){ sc.scrollTop = Math.max(0,(mode==='day'||mode==='week'? (day0(cur)===day0(new Date())? new Date().getHours()-1 : 7) : 7))*44; }
   }
-  unsubs['cal-events'] = col.where('direction','==','academy').orderBy('when','asc').onSnapshot(snap=>{
+  unsubs['cal-events'] = col.where('direction','==',calSlug).orderBy('when','asc').onSnapshot(snap=>{
     docs = snap.docs.map(d=>({id:d.id, data:d.data()})); const sc=$('calScroll'), t=sc?sc.scrollTop:null; draw(); if(t!=null && $('calScroll')) $('calScroll').scrollTop=t;
   }, err=>{ body.innerHTML = `<div class="empty">Нет доступа (${esc(err.code||'')}).</div>`; });
   panel.querySelectorAll('#calMode [data-m]').forEach(b=> b.onclick=()=>{ mode=b.dataset.m; draw(); });
@@ -3724,7 +3747,7 @@ function renderAcademyCalendar(panel){
     if(!when){ $('cfDate').focus(); return; }
     $('cfSave').disabled = true;
     try{
-      await col.add({ direction:'academy', title, type, online: type==='meeting' && $('cfOnline').checked, when, hasTime: !!timeVal, participants: $('cfPart').value.trim(), note: $('cfNote').value.trim(), ts: Date.now() });
+      await col.add({ direction:calSlug, title, type, online: type==='meeting' && $('cfOnline').checked, when, hasTime: !!timeVal, participants: $('cfPart').value.trim(), note: $('cfNote').value.trim(), ts: Date.now() });
       ['cfTitle','cfDate','cfTime','cfPart','cfNote'].forEach(i=> $(i).value=''); $('cfOnline').checked=false; form.style.display='none';
     }catch(e){ $('cfSave').textContent='Ошибка, повторить'; }
     $('cfSave').disabled = false;
@@ -5834,9 +5857,11 @@ function renderHR(panel, slug){
     const places = rs.reduce((a,r)=>a+(+r.qty||0),0), filled = rs.reduce((a,r)=>a+(+r.filled||0),0);
     const cnt = k=> rs.filter(r=>r.kind===k).reduce((a,r)=>a+(+r.qty||0),0);
     const allDs = depts.map(d=>({id:d.id, ...d.data})).sort((a,b)=>(a.order||0)-(b.order||0));
-    const leadD = allDs.find(d=>d.order===0) || allDs[0];
+    // CEO стоит над отделами: должность без отдела. Старый отдел «Руководство» не показываем как отдел.
+    const leadD = allDs.find(d=>/^руководств/i.test(d.name||''));
     const ds = allDs.filter(d=>d!==leadD);
-    const ceo = leadD ? rs.filter(r=>r.dept===leadD.id).sort((a,b)=>(a.order||0)-(b.order||0))[0] : null;
+    const ceo = rs.find(r=>!r.dept && !r.reportsTo) || rs.find(r=>!r.dept) || (leadD ? rs.filter(r=>r.dept===leadD.id).sort((a,b)=>(a.order||0)-(b.order||0))[0] : null);
+    const topOthers = rs.filter(r=>!r.dept && r!==ceo).sort((a,b)=>(a.order||0)-(b.order||0));
     if(sel && !ds.find(d=>d.id===sel)) sel = null;
     const kpi = (n,l)=>`<div class="card" style="padding:12px 16px;flex:1;min-width:110px"><div style="font-size:24px;font-weight:600">${n}</div><div style="font-size:12px;color:var(--fg-muted)">${l}</div></div>`;
     const kindPill = r=>{ const k = HR_KIND[r.kind]||HR_KIND.undecided; return `<span class="pill ${k[1]}">${k[0]}</span>`; };
@@ -5854,7 +5879,7 @@ function renderHR(panel, slug){
       const q = list.reduce((a,r)=>a+(+r.qty||0),0), f = list.reduce((a,r)=>a+(+r.filled||0),0);
       const head = list.find(r=>r.reportsTo && ceo && r.reportsTo===ceo.id) || list[0];
       const on = sel===d.id;
-      return `<div class="hr-dept card" data-d="${d.id}" style="flex:1;min-width:170px;cursor:pointer;padding:14px 16px;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">
+      return `<div class="hr-dept card" data-d="${d.id}" style="flex:1 0 130px;min-width:130px;cursor:pointer;padding:12px 12px;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-weight:600">${esc(d.name)}</div><span style="color:var(--fg-muted)">${on?'▲':'▼'}</span></div>
         <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">${list.length} должн. · ${q} мест · занято ${f}</div>
         <div style="font-size:12.5px;margin-top:6px">${head?esc(head.name)+(head.holder?' — '+esc(head.holder):''):'<span style="color:var(--fg-muted)">пока пусто</span>'}</div></div>`;
@@ -5865,8 +5890,9 @@ function renderHR(panel, slug){
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         ${kpi(places,'мест по плану')}${kpi(cnt('human'),'для людей')}${kpi(cnt('digital'),'цифровых')}${kpi(cnt('undecided'),'не решено')}${kpi(filled,'занято')}
       </div>
-      ${ceo?`<div style="display:flex;justify-content:center;margin-bottom:6px"><div class="hr-role card" data-id="${ceo.id}" style="cursor:pointer;text-align:center;min-width:240px;padding:14px 22px"><div style="font-weight:600;font-size:15px">${esc(ceo.name)}</div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">${esc(ceo.holder||'вакансия')}</div><div style="margin-top:6px">${kindPill(ceo)}</div></div></div><div style="width:1px;height:16px;background:var(--border);margin:0 auto"></div>`:''}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${ds.map(deptCard).join('')}</div>
+      ${ceo?`<div style="display:flex;justify-content:center;margin-bottom:6px"><div class="hr-role card" data-id="${ceo.id}" style="cursor:pointer;text-align:center;min-width:240px;padding:14px 22px"><div style="font-weight:600;font-size:15px">${esc(ceo.name)}</div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">${esc(ceo.holder||'вакансия')}</div><div style="margin-top:6px">${kindPill(ceo)}</div></div></div>${topOthers.length?`<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">${topOthers.map(r=>`<div class="hr-role card" data-id="${r.id}" style="cursor:pointer;text-align:center;padding:8px 14px;font-size:13px"><div style="font-weight:500">${esc(r.name)}</div><div style="margin-top:4px">${kindPill(r)}</div></div>`).join('')}</div>`:''}<div style="width:1px;height:16px;background:var(--border);margin:0 auto"></div>`:''}
+      <div style="border-top:1px solid var(--border);margin:0 8% 0"></div>
+      <div style="display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding-top:10px;margin-bottom:12px">${ds.map(deptCard).join('')}</div>
       ${selD?`<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><h3 style="margin:0">${esc(selD.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${selList.length} должн.</span></div>
         ${selList.map(roleRow).join('')||'<div class="empty">В отделе пока нет должностей</div>'}
         ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><button class="btn ghost hr-add" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">+ Должность</button><button class="btn ghost hr-rn" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">Переименовать отдел</button></div>`:''}</div>`:`<div class="empty" style="margin-bottom:12px">Нажми на отдел, чтобы раскрыть должности</div>`}
@@ -5891,7 +5917,7 @@ function renderHR(panel, slug){
     bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${isNew?'Новая должность':'Изменить должность'}</div></div><button class="modal-close">×</button></div>
       <div class="modal-body">
         <div class="modal-label">Название</div><input type="text" id="hrN" value="${esc(r.name||'')}" style="width:100%;margin-bottom:10px"/>
-        <div class="modal-label">Отдел</div><select id="hrD" style="width:100%;margin-bottom:10px">${ds.map(d=>opt(d.id,d.name,d.id===r.dept)).join('')}</select>
+        <div class="modal-label">Отдел</div><select id="hrD" style="width:100%;margin-bottom:10px">${opt('','— над отделами (CEO)',!r.dept)}${ds.filter(d=>!/^руководств/i.test(d.name||'')).map(d=>opt(d.id,d.name,d.id===r.dept)).join('')}</select>
         <div class="modal-label">Кто работает на месте</div><select id="hrK" style="width:100%;margin-bottom:10px">${opt('human','Человек',r.kind==='human')}${opt('digital','Цифровой сотрудник',r.kind==='digital')}${opt('undecided','Не решено',r.kind==='undecided')}</select>
         <div style="display:flex;gap:10px;margin-bottom:10px"><div style="flex:1"><div class="modal-label">Мест по плану</div><input type="number" min="0" id="hrQ" value="${r.qty??1}" style="width:100%"/></div><div style="flex:1"><div class="modal-label">Занято</div><input type="number" min="0" id="hrF" value="${r.filled??0}" style="width:100%"/></div></div>
         <div class="modal-label">Кто на месте (имя)</div><input type="text" id="hrH" value="${esc(r.holder||'')}" style="width:100%;margin-bottom:10px"/>
@@ -5904,7 +5930,7 @@ function renderHR(panel, slug){
     const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.querySelector('#hrCancel').onclick=close;
     bg.querySelector('#hrSave').onclick=async ()=>{
       const name = bg.querySelector('#hrN').value.trim(); if(!name){ alert('Нужно название'); return; }
-      const data = { name, dept:bg.querySelector('#hrD').value, kind:bg.querySelector('#hrK').value, qty:+bg.querySelector('#hrQ').value||0, filled:+bg.querySelector('#hrF').value||0, holder:bg.querySelector('#hrH').value.trim(), reportsTo:bg.querySelector('#hrR').value||null, result:bg.querySelector('#hrRes').value.trim(), note:bg.querySelector('#hrNote').value.trim() };
+      const data = { name, dept:bg.querySelector('#hrD').value||null, kind:bg.querySelector('#hrK').value, qty:+bg.querySelector('#hrQ').value||0, filled:+bg.querySelector('#hrF').value||0, holder:bg.querySelector('#hrH').value.trim(), reportsTo:bg.querySelector('#hrR').value||null, result:bg.querySelector('#hrRes').value.trim(), note:bg.querySelector('#hrNote').value.trim() };
       try{
         if(isNew) await db.collection('hr_roles').add({ direction:slug, ts:Date.now(), order:99, ...data });
         else await db.collection('hr_roles').doc(r.id).update(data);
@@ -5924,7 +5950,7 @@ function renderHR(panel, slug){
     const dept = ds.find(d=>d.id===r.dept);
     const subs = Object.values(byId).filter(x=>x.reportsTo===r.id);
     const bg = document.createElement('div'); bg.className='modal-backdrop';
-    bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${esc(dept?dept.name:'')}</div><h3 style="margin:0">${esc(r.name)}</h3></div><button class="modal-close">×</button></div>
+    bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${esc(dept?dept.name:'Над отделами')}</div><h3 style="margin:0">${esc(r.name)}</h3></div><button class="modal-close">×</button></div>
       <div class="modal-body">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><span class="pill ${k[1]}">${k[0]}</span><span class="pill">план ${r.qty||0} · факт ${r.filled||0}</span>${r.holder?`<span class="pill good">${esc(r.holder)}</span>`:''}</div>
         <div class="modal-label">Подчиняется</div><div style="margin-bottom:12px">${r.reportsTo&&byId[r.reportsTo]?esc(byId[r.reportsTo].name):'—'}</div>
@@ -6591,7 +6617,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612011330';
+const APP_VERSION = '202612011530';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
