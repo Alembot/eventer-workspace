@@ -5855,7 +5855,7 @@ function renderHR(panel, slug){
       const q = list.reduce((a,r)=>a+(+r.qty||0),0), f = list.reduce((a,r)=>a+(+r.filled||0),0);
       const head = list.find(r=>r.reportsTo && ceo && r.reportsTo===ceo.id) || list[0];
       const on = sel===d.id;
-      return `<div class="hr-dept card" data-d="${d.id}" style="flex:1;min-width:170px;cursor:pointer;padding:14px 16px;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">
+      return `<div class="hr-dept card" data-d="${d.id}" style="flex:1 0 130px;min-width:130px;cursor:pointer;padding:12px 12px;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-weight:600">${esc(d.name)}</div><span style="color:var(--fg-muted)">${on?'▲':'▼'}</span></div>
         <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">${list.length} должн. · ${q} мест · занято ${f}</div>
         <div style="font-size:12.5px;margin-top:6px">${head?esc(head.name)+(head.holder?' — '+esc(head.holder):''):'<span style="color:var(--fg-muted)">пока пусто</span>'}</div></div>`;
@@ -5867,7 +5867,8 @@ function renderHR(panel, slug){
         ${kpi(places,'мест по плану')}${kpi(cnt('human'),'для людей')}${kpi(cnt('digital'),'цифровых')}${kpi(cnt('undecided'),'не решено')}${kpi(filled,'занято')}
       </div>
       ${ceo?`<div style="display:flex;justify-content:center;margin-bottom:6px"><div class="hr-role card" data-id="${ceo.id}" style="cursor:pointer;text-align:center;min-width:240px;padding:14px 22px"><div style="font-weight:600;font-size:15px">${esc(ceo.name)}</div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">${esc(ceo.holder||'вакансия')}</div><div style="margin-top:6px">${kindPill(ceo)}</div></div></div><div style="width:1px;height:16px;background:var(--border);margin:0 auto"></div>`:''}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${ds.map(deptCard).join('')}</div>
+      <div style="border-top:1px solid var(--border);margin:0 8% 0"></div>
+      <div style="display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding-top:10px;margin-bottom:12px">${ds.map(deptCard).join('')}</div>
       ${selD?`<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><h3 style="margin:0">${esc(selD.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${selList.length} должн.</span></div>
         ${selList.map(roleRow).join('')||'<div class="empty">В отделе пока нет должностей</div>'}
         ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><button class="btn ghost hr-add" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">+ Должность</button><button class="btn ghost hr-rn" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">Переименовать отдел</button></div>`:''}</div>`:`<div class="empty" style="margin-bottom:12px">Нажми на отдел, чтобы раскрыть должности</div>`}
@@ -6592,7 +6593,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612011400';
+const APP_VERSION = '202612011430';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
