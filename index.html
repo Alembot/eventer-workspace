@@ -751,7 +751,7 @@ function renderHomeMsgCard(el, fromLoad){
       <div class="who"><b>${esc(x.m.title||x.m.text)}</b></div>
       <div class="snippet">${esc([x.m.author, dirName(x.dir), x.m.why].filter(Boolean).join(' · '))}</div>
       ${msgOpen.has(x.m.id) && x.m.text && x.m.title ? `<div class="msg-more">${esc(x.m.text)}</div>` : ''}
-      <div class="msg-acts">${x.m.url?`<a class="btn" href="${esc(x.m.url)}" target="_blank" rel="noopener">Открыть</a>`:''}<button class="btn ghost" data-done="${esc(x.m.id)}">${x.type==='info'?'Прочитал':'Готово'}</button></div>
+      <div class="msg-acts">${x.m.url?(String(x.m.url).startsWith('#')?`<a class="btn" href="${esc(x.m.url)}">Открыть</a>`:`<a class="btn" href="${esc(x.m.url)}" target="_blank" rel="noopener">Открыть</a>`):''}<button class="btn ghost" data-done="${esc(x.m.id)}">${x.type==='info'?'Прочитал':'Готово'}</button></div>
     </div>`;
   const sections = NT_TYPES.map(([t,label,tag])=>{
     const items = view.filter(x=> x.type===t).sort((a,b)=> (b.ts||0)-(a.ts||0));
@@ -6617,7 +6617,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612011600';
+const APP_VERSION = '202612011630';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
