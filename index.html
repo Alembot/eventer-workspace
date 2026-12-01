@@ -4876,13 +4876,27 @@ const MKT_LISTS = {
     ['status','Статус','select',['Черновик','На согласовании','Идёт','Остановлена']]],
     meta: v=>[v.channel, v.target, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:'', v.leads!=null?`лидов ${fmtInt(v.leads)}`:'', (v.spent&&v.leads)?`цена лида ${fmtInt(v.spent/v.leads)} ₸`:''] , badge:'status' },
   fconv: { add:'Добавить материал', empty:'Конвейер пуст. Каждый материал проходит путь: идея → сценарий → съёмка → монтаж → согласование → опубликовано. У каждого свой ответственный.', title:'name', fields:[
-    ['name','Тема материала','text'],['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
+    ['name','Название (2–4 слова)','text'],
+    ['audience','Аудитория','select',['Профессионалы','Смежники','Меняющие профессию']],
+    ['goal','Цель','select',['Охват','Доверие','Заявка']],
+    ['idea','Смысл: что зритель должен понять (одна фраза)','text'],
+    ['hook','Хук: первые 2 секунды, текст на экране','text'],
+    ['cta','Призыв в конце','text'],
+    ['date','Дата выхода','date'],
+    ['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
     ['format','Формат','select',['Reels / Shorts','Пост','Карусель','Stories','Видео','Эфир','Статья']],
-    ['date','Дата выхода','date'],['owner','Ответственный (человек или цифровой сотрудник)','text'],
-    ['direction_for','Для какого направления','text'],['body','Идея, сценарий, заметки','area'],['link','Ссылка на материал','text'],
-    ['views','Просмотры','int'],['leads','Заявки','int'],
-    ['status','Этап','select',['Идея','Сценарий','Съёмка','Монтаж','Согласование','Опубликовано','Отложено']]],
-    meta: v=>[v.platform, v.format, v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'', v.owner, v.direction_for, v.views!=null?`просмотров ${fmtInt(v.views)}`:'', v.leads!=null?`заявок ${fmtInt(v.leads)}`:''], body:'body', badge:'status' },
+    ['owner','Ответственный (человек или цифровой сотрудник)','text'],
+    ['status','Этап','select',['Идея','Сценарий','Съёмка','Монтаж','Согласование','Опубликовано','Отложено']],
+    ['plan_views','Просмотры — план','int'],['views','Просмотры — факт','int'],
+    ['plan_watch','Досмотры, % — план','int'],['watch','Досмотры, % — факт','int'],
+    ['plan_saves','Сохранения — план','int'],['saves','Сохранения — факт','int'],
+    ['plan_leads','Заявки — план','int'],['leads','Заявки — факт','int'],
+    ['body','Сценарий и заметки','area'],['link','Ссылка на готовый материал','text']],
+    meta: v=>{ const d = v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'';
+      const pf = (f,pl,l,u)=> (f!=null||pl!=null) ? `${l} ${f!=null?fmtInt(f)+(u||''):'—'} / ${pl!=null?fmtInt(pl)+(u||''):'—'}` : '';
+      const key = v.goal==='Заявка' ? pf(v.leads,v.plan_leads,'заявки') : v.goal==='Доверие' ? pf(v.saves,v.plan_saves,'сохранения') : v.goal==='Охват' ? pf(v.views,v.plan_views,'просмотры') : '';
+      return [v.audience, v.goal?'цель: '+v.goal:'', d, key]; },
+    body:'hook', badge:'status' },
   fads: { add:'Добавить таргет-кампанию', empty:'Таргета пока нет. Кампания: площадка, аудитория, бюджет, что получили.', title:'name', fields:[
     ['name','Название кампании','text'],['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
     ['audience','Аудитория (город, возраст, интересы)','area'],['creative','Какой материал рекламируем','text'],
@@ -5325,7 +5339,7 @@ function drawMarketing(panel, dirSlug, v, items){
     body = '<div id="salesBox"></div>';
   } else {
     const cfg = MKT_LISTS[mktSub];
-    const rows = items.filter(d=>d.data.kind===mktSub).sort((a,b)=>(b.data.ts||0)-(a.data.ts||0));
+    const rows = items.filter(d=>d.data.kind===mktSub).sort((a,b)=> mktSub==='fconv' ? String(a.data.date||'9').localeCompare(String(b.data.date||'9')) : (b.data.ts||0)-(a.data.ts||0));
     let summary = '';
     if(mktSub==='plan' && rows.length){
       const p = rows.reduce((s,r)=>s+(Number(r.data.plan)||0),0), f = rows.reduce((s,r)=>s+(Number(r.data.fact)||0),0);
@@ -6434,7 +6448,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612010930';
+const APP_VERSION = '202612010945';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
