@@ -2205,7 +2205,7 @@ function mountDirChat(panel, slug){
   const cEl = panel.querySelector('#dhChat');
   const col = db.collection('messages');
   const prefId = 'chatprefs_'+me.replace(/[^a-z0-9]/gi,'_')+'_'+slug;
-  let msgs = [], favs = [], filter = 'all', query = '', openId = null;
+  let msgs = [], favs = [], filter = 'all', query = '', openId = null, picking = false;
   const readSent = new Set();
   const meName = async()=> (user && (await user.me())?.name) || (me==='kairat'?'Кайрат':'Сотрудник');
   const fmtT = ts=>{ if(!ts) return ''; const d=new Date(ts), n=new Date(); return d.toDateString()===n.toDateString() ? d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'}); };
@@ -2214,17 +2214,26 @@ function mountDirChat(panel, slug){
     const seen = chatSeenMap(slug);
     let ts = chatThreads(slug, msgs);
     const unreadTotal = ts.reduce((a,t)=> a+chatUnreadIn(t,seen,me), 0);
+    if(picking){
+      cEl.innerHTML = `<div class="dh-h"><h3>Кому написать?</h3><button type="button" class="btn ghost" id="dhBack">← Назад</button></div>
+        <div class="dh-threads">${ts.filter(t=>!t.group && !t.observer).map(t=>`<div class="dh-thread" data-id="${esc(t.id)}"><span class="dh-av">${esc((t.title||'?').replace(/^РМ |^Руководитель /,'').slice(0,1))}</span><div class="dh-tb"><div class="dh-tr"><b>${esc(t.title)}</b></div></div></div>`).join('')}</div>`;
+      cEl.querySelector('#dhBack').onclick = ()=>{ picking=false; drawList(); };
+      cEl.querySelectorAll('.dh-thread').forEach(r=> r.onclick = ()=>{ picking=false; openId = r.dataset.id; drawThread(); });
+      return;
+    }
+    ts = ts.filter(t=> t.msgs.length>0 || favs.includes(t.id));
     ts = ts.filter(t=> filter==='unread' ? chatUnreadIn(t,seen,me)>0 : filter==='favs' ? favs.includes(t.id) : filter==='groups' ? t.group : true)
            .filter(t=> !query || (t.title+' '+(t.last?t.last.text:'')).toLowerCase().includes(query));
     ts.sort((a,b)=> (favs.includes(b.id)-favs.includes(a.id)) || ((b.last?b.last.ts:0)-(a.last?a.last.ts:0)));
-    cEl.innerHTML = `<div class="dh-h"><h3>Чаты</h3></div>
+    cEl.innerHTML = `<div class="dh-h"><h3>Чаты</h3><button type="button" class="btn ghost" id="dhNew" title="Новый чат">＋ Новый чат</button></div>
       <input type="search" class="dh-search" id="dhSearch" placeholder="Поиск чатов" value="${esc(query)}" autocomplete="off"/>
       <div class="dh-filters">${[['all','Все'],['unread','Непрочитанные'+(unreadTotal?' '+unreadTotal:'')],['favs','Избранные'],['groups','Группы']].map(([k,l])=>`<button type="button" data-f="${k}" class="${filter===k?'on':''}">${l}</button>`).join('')}</div>
       <div class="dh-threads">${ts.map(t=>{ const n = chatUnreadIn(t,seen,me); return `<div class="dh-thread" data-id="${esc(t.id)}">
         <span class="dh-av ${t.group?'grp':''}">${esc(t.group?'Г':(t.title||'?').replace(/^РМ |^Руководитель /,'').slice(0,1))}</span>
         <div class="dh-tb"><div class="dh-tr"><b>${esc(t.title)}</b><time>${esc(fmtT(t.last&&t.last.ts))}</time></div>
           <div class="dh-tr"><span class="dh-sn">${esc(snippet(t.last))}</span>${n?`<span class="dh-badge">${n}</span>`:''}</div></div>
-        <button type="button" class="dh-star ${favs.includes(t.id)?'on':''}" data-star="${esc(t.id)}" title="Избранное">${favs.includes(t.id)?'★':'☆'}</button></div>`; }).join('') || '<div class="empty">Чатов нет.</div>'}</div>`;
+        <button type="button" class="dh-star ${favs.includes(t.id)?'on':''}" data-star="${esc(t.id)}" title="Избранное">${favs.includes(t.id)?'★':'☆'}</button></div>`; }).join('') || '<div class="empty">Чатов пока нет. Нажмите «＋ Новый чат», чтобы написать менеджеру.</div>'}</div>`;
+    cEl.querySelector('#dhNew').onclick = ()=>{ picking=true; drawList(); };
     cEl.querySelector('#dhSearch').oninput = e=>{ query = e.target.value.trim().toLowerCase(); drawList(); const s=cEl.querySelector('#dhSearch'); s.focus(); s.setSelectionRange(s.value.length,s.value.length); };
     cEl.querySelectorAll('[data-f]').forEach(b=> b.onclick = ()=>{ filter = b.dataset.f; drawList(); });
     cEl.querySelectorAll('.dh-thread').forEach(r=> r.onclick = e=>{ if(e.target.closest('[data-star]')) return; openId = r.dataset.id; drawThread(); });
@@ -6418,7 +6427,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612010830';
+const APP_VERSION = '202612010930';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
