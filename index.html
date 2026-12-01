@@ -5907,8 +5907,15 @@ function flatFromRow(row){ return Object.assign({ id: row.id }, row.data||{}); }
 
 async function syncAllFromCloud(){
   if(!sb) return false;
-  const { data, error } = await sb.from('rows').select('*');
-  if(error){ console.error('cloud fetch failed', error); return false; }
+  // Supabase отдаёт не больше 1000 строк за запрос — читаем постранично,
+  // иначе после 1000 записей часть данных (новые задачи, конвейер и т.д.) не доходит до приложения.
+  const data = [];
+  for(let from=0; ; from+=1000){
+    const { data: page, error } = await sb.from('rows').select('*').order('collection').order('id').range(from, from+999);
+    if(error){ console.error('cloud fetch failed', error); return false; }
+    data.push(...(page||[]));
+    if(!page || page.length<1000) break;
+  }
   const byColl = {};
   data.forEach(row=>{
     byColl[row.collection] = byColl[row.collection] || [];
