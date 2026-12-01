@@ -4877,6 +4877,7 @@ const MKT_LISTS = {
     meta: v=>[v.channel, v.target, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:'', v.leads!=null?`лидов ${fmtInt(v.leads)}`:'', (v.spent&&v.leads)?`цена лида ${fmtInt(v.spent/v.leads)} ₸`:''] , badge:'status' },
   fconv: { add:'Добавить материал', empty:'Конвейер пуст. Каждый материал проходит путь: идея → сценарий → съёмка → монтаж → согласование → опубликовано. У каждого свой ответственный.', title:'name', fields:[
     ['name','Название (2–4 слова)','text'],
+    ['decision','Решение по идее','select',['На обсуждении','Принято','Доработать','Отклонено']],
     ['audience','Аудитория','select',['Профессионалы','Смежники','Меняющие профессию']],
     ['goal','Цель','select',['Охват','Доверие','Заявка']],
     ['idea','Смысл: что зритель должен понять (одна фраза)','text'],
@@ -5380,6 +5381,29 @@ function drawMarketing(panel, dirSlug, v, items){
             ${cfg.body && r[cfg.body] ? `<div style="font-size:12.5px;white-space:pre-wrap;color:var(--fg-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${escHtml(r[cfg.body])}</div>`:''}
           </div>`; }).join('') : `<div class="empty">${cfg.empty}</div>`}</div>
       </div>`;
+    if(mktSub==='fconv'){
+      const e = x=> String(x??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const pf = (f,pl,u)=> `${f!=null&&f!==''?fmtInt(Number(f))+(u||''):'—'} / ${pl!=null&&pl!==''?fmtInt(Number(pl))+(u||''):'—'}`;
+      const decCls = {'Принято':'good','Отклонено':'bad','Доработать':'warn'};
+      const th = 'style="text-align:left;font-weight:500;padding:6px 8px;white-space:nowrap;color:var(--fg-muted);border-bottom:1px solid var(--border)"';
+      const td = (x,w)=> `<td style="padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;${w?`min-width:${w}px;`:''}">${x}</td>`;
+      const DEC = ['На обсуждении','Принято','Доработать','Отклонено'], dc = {};
+      rows.forEach(r=>{ const k = r.data.decision||'На обсуждении'; dc[k]=(dc[k]||0)+1; });
+      const decSummary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${DEC.filter(k=>dc[k]).map(k=>`<span class="pill ${decCls[k]||''}">${k} ${dc[k]}</span>`).join('')}</div>`;
+      body = `${decSummary}
+      <div class="card">
+        <div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn" id="mktAdd">${cfg.add}</button></div>
+        ${rows.length ? `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;font-size:12.5px;width:100%">
+          <tr><th ${th}>№</th><th ${th}>Название</th><th ${th}>Хук</th><th ${th}>Смысл</th><th ${th}>Аудитория</th><th ${th}>Цель</th><th ${th}>Призыв</th><th ${th}>Решение</th><th ${th}>Дата запуска</th><th ${th}>Этап</th><th ${th}>Просмотры ф / п</th><th ${th}>Досмотры ф / п</th><th ${th}>Сохранения ф / п</th><th ${th}>Заявки ф / п</th></tr>
+          ${rows.map(({id,data:r},i)=>`<tr class="mkt-row" data-id="${id}" style="cursor:pointer">
+            ${td(i+1)}${td(`<b>${e(r.name)||'Без названия'}</b>`,140)}${td(e(r.hook),180)}${td(e(r.idea),200)}${td(e(r.audience))}${td(e(r.goal))}${td(e(r.cta),150)}
+            ${td(`<span class="pill ${decCls[r.decision]||''}">${e(r.decision||'На обсуждении')}</span>`)}
+            ${td(r.date?new Date(r.date+'T00:00:00').toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—')}${td(e(r.status||'Идея'))}
+            ${td(pf(r.views,r.plan_views))}${td(pf(r.watch,r.plan_watch,'%'))}${td(pf(r.saves,r.plan_saves))}${td(pf(r.leads,r.plan_leads))}
+          </tr>`).join('')}
+        </table></div>` : `<div class="empty">${cfg.empty}</div>`}
+      </div>`;
+    }
   }
   panel.innerHTML = mktSubnav() + body;
   panel.querySelectorAll('.mkt-nav button[data-sub]').forEach(b=> b.addEventListener('click', ()=>{ mktSub = b.dataset.sub; drawMarketing(panel, dirSlug, v, items); }));
@@ -6448,7 +6472,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612010945';
+const APP_VERSION = '202612011000';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
