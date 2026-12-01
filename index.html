@@ -278,40 +278,55 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 
 .rail-item .rail-n{margin-left:auto;background:var(--bad);color:#fff;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
 
-/* Чаты Академии — две отдельные плитки как WhatsApp Web (макет 01.12.2026) */
-.dh-chat.wa{padding:0;background:none;border:0;box-shadow:none;height:auto;overflow:visible;display:block}
-.wa-grid{display:grid;grid-template-columns:minmax(280px,25%) minmax(0,1fr);gap:14px;height:calc(100vh - 150px);min-height:520px}
-.wa-list,.wa-conv{background:var(--surface);border:1px solid var(--border);border-radius:16px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
-.wa-lh{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 8px;flex:none}.wa-lh h3{margin:0;font-size:18px}
-.wa-plus{border:0;background:var(--accent);color:#fff;border-radius:50%;width:34px;height:34px;font-size:20px;line-height:1;cursor:pointer;padding:0}
-.wa-list .dh-search{margin:6px 14px 8px;width:calc(100% - 28px);border:0;background:var(--surface-2);border-radius:10px;padding:9px 12px;font:inherit;font-size:13.5px;color:var(--fg);flex:none}
-.wa-list .dh-filters{padding:0 14px 10px;margin:0;flex:none}
-.wa-list .dh-filters button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+/* Чаты Академии — как WhatsApp Web (скриншот Кайрата 01.12.2026) */
+.dh-chat.wa{padding:0;background:none;border:0;box-shadow:none;height:auto;overflow:visible;display:block;--wg:#00a884;--wgd:#008069;--wbg:#efeae2;--wgray:#667781;--wsel:#f0f2f5;--wout:#d9fdd3;--wline:#e9edef}
+.wa-grid{display:grid;grid-template-columns:minmax(300px,28%) minmax(0,1fr);gap:14px;height:calc(100vh - 150px);min-height:520px}
+.wa-list,.wa-conv{background:#fff;border:1px solid var(--wline);border-radius:16px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.wa-lh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px;flex:none}.wa-lh h3{margin:0;font-size:22px;font-weight:700;color:var(--wgd)}
+.wa-plus{border:0;background:var(--wg);color:#fff;border-radius:50%;width:38px;height:38px;font-size:22px;line-height:1;cursor:pointer;padding:0}
+.wa-list .dh-search{margin:8px 14px 8px;width:calc(100% - 28px);border:0;background:var(--wsel);border-radius:22px;padding:10px 16px;font:inherit;font-size:14px;color:var(--fg);flex:none}
+.wa-list .dh-filters{padding:0 14px 10px;margin:0;flex:none;gap:8px}
+.wa-list .dh-filters button{border:1px solid var(--wline);background:#fff;color:var(--wgray);border-radius:99px;padding:6px 13px;font-size:13.5px}
+.wa-list .dh-filters button.on{background:var(--wout);border-color:var(--wout);color:#0a332c}
 .wa-list .dh-threads{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
-.wa-list .dh-thread{padding:11px 14px;gap:11px;border-top:0;border-bottom:1px solid var(--border)}
-.wa-list .dh-thread:hover,.wa-list .dh-thread.act{background:var(--surface-2)}
-.wa-list .dh-av,.wa-conv .dh-av{width:44px;height:44px;color:#fff;font-size:16px}
-.wa-list .dh-badge{background:var(--accent)}
+.wa-list .dh-thread{padding:0 14px 0 14px;gap:14px;border:0;height:72px;align-items:center;position:relative}
+.wa-list .dh-thread .dh-tb{border-bottom:1px solid var(--wline);height:100%;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.wa-list .dh-thread:hover,.wa-list .dh-thread.act{background:var(--wsel)}
+.wa-list .dh-tr b{font-size:16px;font-weight:400}.wa-list .dh-tr time{color:var(--wgray);font-size:12px}
+.wa-list .dh-sn{font-size:14px;color:var(--wgray)}
+.wa-list .dh-av,.wa-conv .dh-av{width:49px;height:49px;color:#fff;font-size:19px}
+.wa-list .dh-badge{background:var(--wg);min-width:20px;height:20px}
+.wa-list .dh-star{display:none}
 .wa-list .empty{padding:24px 16px}
-.wa-rh{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);background:var(--surface);flex:none}
-.wa-rh .dh-av{width:40px;height:40px;font-size:15px}.wa-rh b{display:block;font-size:15px}.wa-rh small{color:var(--fg-muted);font-size:12.5px}
-.wa-rh .sp{flex:1}
-.wa-conv .dh-back{display:none;border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--fg)}
-.wa-conv .dh-msgs{flex:1 1 auto;min-height:0;max-height:none;margin:0;padding:18px 6%;background:var(--surface-2);gap:6px}
-.wa-conv .dh-m{max-width:65%;margin:0;box-shadow:0 1px 1px rgba(0,0,0,.06)}
-.wa-conv .dh-m:not(.me){background:var(--surface)}
-.wa-conv .dh-mt{background:none;border:0;padding:0;box-shadow:none;border-radius:0}
-.wa-day{align-self:center;background:var(--surface);border:1px solid var(--border);border-radius:99px;font-size:12px;color:var(--fg-muted);padding:2px 12px;margin:6px 0}
-.wa-note{align-self:center;background:#fff7e0;border:1px solid #efdca0;border-radius:10px;font-size:12.5px;color:#7a6420;padding:6px 12px;max-width:80%;text-align:center;margin-bottom:4px}
-.wa-conv .dh-send{flex:none;margin:0;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface);align-items:center}
-.wa-conv .dh-send input{border-radius:22px;border:1px solid var(--border);background:var(--surface-2);padding:10px 16px}
-.wa-conv .dh-send .btn{border-radius:50%;width:42px;height:42px;padding:0;font-size:18px;flex:none}
-.wa-obs{flex:none;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface);font-size:13px;color:var(--fg-muted);display:flex;flex-direction:column;gap:8px}.wa-obs div{display:flex;flex-wrap:wrap;gap:8px}.wa-obs .btn{font-size:13px}
-.wa-ph{margin:auto;color:var(--fg-muted);font-size:14px;text-align:center;padding:20px}
+.wa-rh{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--wline);background:#fff;flex:none;height:60px}
+.wa-rh .dh-av{width:40px;height:40px;font-size:16px;flex:none}.wa-rh b{display:block;font-size:16px;font-weight:400;line-height:1.25}.wa-rh small{color:var(--wgray);font-size:13px}
+.wa-conv .dh-back{display:none;border:0;background:transparent;font-size:22px;cursor:pointer;color:var(--wgray);padding:0 4px}
+.wa-conv .dh-msgs{flex:1 1 auto;min-height:0;max-height:none;margin:0;padding:14px 7% 10px;gap:2px;background-color:var(--wbg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.045' stroke-width='1.4'%3E%3Ccircle cx='20' cy='22' r='7'/%3E%3Cpath d='M70 18l10 10M80 18L70 28'/%3E%3Cpath d='M30 80q8-12 16 0'/%3E%3Crect x='82' y='70' width='14' height='14' rx='3'/%3E%3Cpath d='M12 108l8-8 8 8z'/%3E%3C/g%3E%3C/svg%3E")}
+.wa-conv .dh-m{max-width:65%;margin:0;padding:6px 8px 6px 9px;border-radius:8px;box-shadow:0 1px .5px rgba(11,20,26,.13);background:#fff;color:#111b21;font-size:14.2px;position:relative;align-self:flex-start;display:block}
+.wa-conv .dh-m.me{background:var(--wout);align-self:flex-end}
+.wa-conv .dh-m.first{margin-top:8px}
+.wa-conv .dh-m.first::before{content:"";position:absolute;top:0;width:8px;height:13px;background:inherit}
+.wa-conv .dh-m:not(.me).first{border-top-left-radius:0}.wa-conv .dh-m:not(.me).first::before{left:-8px;clip-path:polygon(100% 0,0 0,100% 100%)}
+.wa-conv .dh-m.me.first{border-top-right-radius:0}.wa-conv .dh-m.me.first::before{right:-8px;clip-path:polygon(0 0,100% 0,0 100%)}
+.wa-conv .dh-mt{background:none;border:0;padding:0;box-shadow:none;border-radius:0;display:inline}
+.wa-conv .dh-mh{color:var(--wgd);font-weight:600;font-size:13px}
+.wa-conv .dh-tm{display:inline-flex;align-items:center;gap:3px;float:right;margin:6px 0 -2px 12px;font-size:11px;color:var(--wgray);text-align:right}
+.wa-conv .dh-m.me .dh-tm{color:#667781}
+.wa-conv .dh-tick{margin:0;display:inline-flex}.wa-conv .dh-tick svg{width:16px;height:11px}.wa-conv .dh-tick.rd svg{color:#53bdeb}.wa-conv .dh-tick svg{color:#8696a0}
+.wa-conv .dh-m::after{content:"";display:block;clear:both}
+.wa-conv .dh-ask{margin-top:8px;clear:both}.wa-conv .dh-ask .btn{border-radius:18px;font-size:13px;padding:5px 14px}.wa-conv .dh-ask .btn:not(.ghost){background:var(--wg);border-color:var(--wg)}
+.wa-day{align-self:center;background:#fff;border-radius:8px;box-shadow:0 1px .5px rgba(11,20,26,.13);font-size:12.5px;color:var(--wgray);padding:5px 12px;margin:10px 0 8px}
+.wa-note{align-self:center;background:#ffeecd;border-radius:8px;font-size:12.5px;color:#54656f;padding:7px 14px;max-width:80%;text-align:center;margin:6px 0 8px;box-shadow:0 1px .5px rgba(11,20,26,.1)}
+.wa-comp{flex:none;display:flex;align-items:center;gap:10px;padding:8px 16px 14px;background:var(--wbg)}
+.wa-comp .pill{flex:1;display:flex;align-items:center;background:#fff;border-radius:24px;padding:0 6px 0 18px;box-shadow:0 1px 2px rgba(11,20,26,.12)}
+.wa-comp input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;padding:13px 0;color:#111b21}
+.wa-comp .send{border:0;background:none;color:#8696a0;width:40px;height:40px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.wa-comp .send.on{background:var(--wg);color:#fff}
+.wa-ph{margin:auto;color:var(--wgray);font-size:15px;text-align:center;padding:20px;background:var(--wbg);flex:1;display:flex;align-items:center;justify-content:center}
 @media(max-width:800px){
   .wa-grid{grid-template-columns:minmax(0,1fr);height:calc(100vh - 130px)}
   .wa-grid .wa-conv{display:none}.wa-grid.has .wa-list{display:none}.wa-grid.has .wa-conv{display:flex}
-  .wa-conv .dh-back{display:inline-block}.wa-conv .dh-m{max-width:85%}.wa-conv .dh-msgs{padding:14px 10px}
+  .wa-conv .dh-back{display:inline-block}.wa-conv .dh-m{max-width:85%}.wa-conv .dh-msgs{padding:12px 10px}
 }
 .dh-tick{font-size:11px;color:var(--fg-muted);margin-left:4px}.dh-tick.rd{color:#2f80ed}
 .dh-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(320px,3fr);gap:18px;align-items:start}
@@ -2273,6 +2288,7 @@ function mountDirChat(panel, slug, opts){
       L.querySelectorAll('.dh-thread').forEach(r=> r.onclick = ()=>{ picking=false; pickQ=''; openThread(r.dataset.id); });
       return;
     }
+    if(split) ts = ts.filter(t=> !t.observer);
     ts = ts.filter(t=> t.msgs.length>0 || favs.includes(t.id) || t.id===openId);
     ts = ts.filter(t=> filter==='unread' ? chatUnreadIn(t,seen,me)>0 : filter==='favs' ? favs.includes(t.id) : filter==='groups' ? t.group : true)
            .filter(t=> !query || (t.title+' '+(t.last?t.last.text:'')).toLowerCase().includes(query));
@@ -2319,7 +2335,7 @@ function mountDirChat(panel, slug, opts){
     if(!t){ closeThread(); return; }
     const canWrite = !t.observer; if(split) grid.classList.add('has');
     const dayLbl = ts=>{ const d=new Date(ts), n=new Date(), y=new Date(Date.now()-86400000); return d.toDateString()===n.toDateString()?'Сегодня':d.toDateString()===y.toDateString()?'Вчера':d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}); };
-    let lastDay = '';
+    let lastDay = '', prevKey = '';
     const head = split
       ? `<div class="wa-rh"><button type="button" class="dh-back" id="dhBack">←</button><span class="dh-av ${t.group?'grp':''}"${avSt(t)}>${esc(t.group?'Г':(t.title||'?').replace(/^РМ |^Руководитель /,'').slice(0,1))}</span><div><b>${esc(t.title)}</b><small>${t.observer?'наблюдаете':esc(subFor(t))}</small></div></div>`
       : `<div class="dh-h dh-th"><button type="button" class="dh-back" id="dhBack">←</button><h3>${esc(t.title)}</h3>${t.observer?'<span class="dh-obs">наблюдаете</span>':''}</div>${hintFor(t)}`;
@@ -2329,12 +2345,15 @@ function mountDirChat(panel, slug, opts){
         const ask = (m.ask && !m.answer && me==='kairat' && canWrite)
           ? `<div class="dh-ask"><button class="btn" data-ans="yes" data-id="${esc(m.id)}">Согласовать</button><button class="btn ghost" data-ans="no" data-id="${esc(m.id)}">Не сейчас</button></div>`
           : (m.ask && m.answer ? `<div class="dh-ans">${m.answer==='yes'?'✓ Согласовано':'Отложено'}</div>` : '');
-        const tick = m.authorKey===me ? ` <span class="dh-tick ${m.readAt?'rd':''}">${m.readAt?'✓✓ Прочитано':'✓ Отправлено'}</span>` : '';
+        const SV1='<svg viewBox="0 0 16 11" fill="currentColor"><path d="M11.07.65 4.9 7.2 2.2 4.5.9 5.8l4 4 7.5-8z"/></svg>', SV2='<svg viewBox="0 0 16 11" fill="currentColor"><path d="M11.1.65 4.9 7.2 2.2 4.5.9 5.8l4 4 7.5-8zM14.7.65 8.5 7.2l-.9-.9-1.1 1.2 2 2.2 7.5-8z"/></svg>';
+        const tick = m.authorKey===me ? (split ? ` <span class="dh-tick ${m.readAt?'rd':''}" title="${m.readAt?'Прочитано':'Отправлено'}">${m.readAt?SV2:SV1}</span>` : ` <span class="dh-tick ${m.readAt?'rd':''}">${m.readAt?'✓✓ Прочитано':'✓ Отправлено'}</span>`) : '';
+        const first = split && (!prevKey || prevKey!==m.authorKey || dayHtml); prevKey = m.authorKey;
         const tm = m.ts?new Date(m.ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
         const nm = (t.group && m.authorKey!==me) ? `<div class="dh-mh"><b>${esc(m.author||'')}</b></div>` : '';
-        return `${dayHtml}<div class="dh-m ${m.authorKey===me?'me':''}">${nm}<div class="dh-mt">${esc(m.text||'')}</div>${ask}<div class="dh-tm">${tm}${tick}</div></div>`; }).join('') || '<div class="empty">Сообщений пока нет.</div>'}</div>
-      ${canWrite?`<div class="dh-send"><input type="text" id="dhInput" placeholder="Сообщение…"/><button class="btn" id="dhSend" title="Отправить">${split?'➤':'Отправить'}</button></div>`:obsBar(t)}`;
-    C.querySelectorAll('[data-wa]').forEach(b=> b.onclick = ()=> openThread(b.dataset.wa));
+        return `${dayHtml}<div class="dh-m ${m.authorKey===me?'me':''}${first?' first':''}">${nm}<div class="dh-mt">${esc(m.text||'')}</div>${ask}<div class="dh-tm">${tm}${tick}</div></div>`; }).join('') || '<div class="empty">Сообщений пока нет.</div>'}</div>
+      ${canWrite ? (split
+        ? `<div class="wa-comp"><div class="pill"><input type="text" id="dhInput" placeholder="Введите сообщение" autocomplete="off"/><button class="send" id="dhSend" title="Отправить"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>`
+        : `<div class="dh-send"><input type="text" id="dhInput" placeholder="Сообщение…"/><button class="btn" id="dhSend" title="Отправить">Отправить</button></div>`) : ''}`;
     const mEl = C.querySelector('#dhMsgs'); const toEnd = ()=>{ mEl.scrollTop = mEl.scrollHeight; }; toEnd(); requestAnimationFrame(toEnd); setTimeout(toEnd,150);
     chatMarkSeen(slug, t.id, t.last ? t.last.ts : Date.now());
     if(!t.observer) t.msgs.filter(m=> m.authorKey!==me && !m.readAt && m.id && !readSent.has(m.id)).forEach(m=>{ readSent.add(m.id); col.doc(m.id).update({ readAt: Date.now() }).catch(()=>{}); });
@@ -2351,13 +2370,14 @@ function mountDirChat(panel, slug, opts){
       const input = C.querySelector('#dhInput'), send = C.querySelector('#dhSend');
       async function submit(){
         const text = input.value.trim(); if(!text) return;
-        send.disabled = true; input.value = '';
+        send.disabled = true; input.value = ''; send.classList.remove('on');
         try{
           const base = { direction:slug, chat:true, thread:t.id, author: await meName(), authorKey:me, text, ts: Date.now() };
           await col.add(t.members ? { ...base, participants:t.members } : base);
         }catch(err){ input.value = text; }
         send.disabled = false;
       }
+      input.addEventListener('input', ()=> send.classList.toggle('on', !!input.value.trim()));
       send.onclick = submit; input.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); submit(); } });
     }
   }
@@ -6503,7 +6523,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612011130';
+const APP_VERSION = '202612011200';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
