@@ -5877,18 +5877,22 @@ function renderHR(panel, slug){
     const deptCard = d=>{
       const list = rs.filter(r=>r.dept===d.id).sort((a,b)=>(a.order||0)-(b.order||0));
       const q = list.reduce((a,r)=>a+(+r.qty||0),0), f = list.reduce((a,r)=>a+(+r.filled||0),0);
-      const head = list.find(r=>r.reportsTo && ceo && r.reportsTo===ceo.id) || list[0];
+      const part = k=>{ const l=list.filter(r=>(r.kind||'undecided')===k); return { q:l.reduce((a,r)=>a+(+r.qty||0),0), f:l.reduce((a,r)=>a+(+r.filled||0),0) }; };
+      const hu = part('human'), dg = part('digital'), un = part('undecided');
       const on = sel===d.id;
-      return `<div class="hr-dept card" data-d="${d.id}" style="flex:1 0 130px;min-width:130px;cursor:pointer;padding:12px 12px;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">
+      const seg = (n,col)=> n>0?`<div style="flex:${n};background:${col};height:6px"></div>`:'';
+      const row = (dot,label,x)=> x.q>0?`<div style="display:flex;justify-content:space-between;gap:6px;font-size:12px;margin-top:4px"><span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dot};margin-right:5px"></span>${label} ${x.q}</span><span style="color:var(--fg-muted)">занято ${x.f}</span></div>`:'';
+      return `<div class="hr-dept card" data-d="${d.id}" style="flex:1 0 140px;min-width:140px;cursor:pointer;padding:12px 12px;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-weight:600">${esc(d.name)}</div><span style="color:var(--fg-muted)">${on?'▲':'▼'}</span></div>
-        <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">${list.length} должн. · ${q} мест · занято ${f}</div>
-        <div style="font-size:12.5px;margin-top:6px">${head?esc(head.name)+(head.holder?' — '+esc(head.holder):''):'<span style="color:var(--fg-muted)">пока пусто</span>'}</div></div>`;
+        <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">${q} ${q%10===1&&q%100!==11?'сотрудник':(q%10>=2&&q%10<=4&&(q%100<12||q%100>14)?'сотрудника':'сотрудников')} · ${list.length} должн. · занято ${f}</div>
+        <div style="display:flex;gap:2px;border-radius:3px;overflow:hidden;margin-top:8px;background:var(--border)">${seg(hu.q,'var(--good)')}${seg(dg.q,'var(--warn)')}${seg(un.q,'var(--fg-muted)')}</div>
+        ${row('var(--good)','Живые',hu)}${row('var(--warn)','Цифровые',dg)}${row('var(--fg-muted)','Не решено',un)}</div>`;
     };
     const selD = ds.find(d=>d.id===sel);
     const selList = selD ? rs.filter(r=>r.dept===selD.id).sort((a,b)=>(a.order||0)-(b.order||0)) : [];
     panel.innerHTML = `
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        ${kpi(places,'мест по плану')}${kpi(cnt('human'),'для людей')}${kpi(cnt('digital'),'цифровых')}${kpi(cnt('undecided'),'не решено')}${kpi(filled,'занято')}
+        ${kpi(places,'мест по плану')}${kpi(cnt('human'),'живых')}${kpi(cnt('digital'),'цифровых')}${cnt('undecided')>0?kpi(cnt('undecided'),'не решено'):''}${kpi(filled,'занято')}
       </div>
       ${ceo?`<div style="display:flex;justify-content:center;margin-bottom:6px"><div class="hr-role card" data-id="${ceo.id}" style="cursor:pointer;text-align:center;min-width:240px;padding:14px 22px"><div style="font-weight:600;font-size:15px">${esc(ceo.name)}</div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">${esc(ceo.holder||'вакансия')}</div><div style="margin-top:6px">${kindPill(ceo)}</div></div></div>${topOthers.length?`<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">${topOthers.map(r=>`<div class="hr-role card" data-id="${r.id}" style="cursor:pointer;text-align:center;padding:8px 14px;font-size:13px"><div style="font-weight:500">${esc(r.name)}</div><div style="margin-top:4px">${kindPill(r)}</div></div>`).join('')}</div>`:''}<div style="width:1px;height:16px;background:var(--border);margin:0 auto"></div>`:''}
       <div style="border-top:1px solid var(--border);margin:0 8% 0"></div>
@@ -6617,7 +6621,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612011630';
+const APP_VERSION = '202612011600';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
