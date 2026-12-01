@@ -4945,13 +4945,28 @@ const MKT_LISTS = {
     ['status','Статус','select',['Черновик','На согласовании','Идёт','Остановлена']]],
     meta: v=>[v.channel, v.target, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:'', v.leads!=null?`лидов ${fmtInt(v.leads)}`:'', (v.spent&&v.leads)?`цена лида ${fmtInt(v.spent/v.leads)} ₸`:''] , badge:'status' },
   fconv: { add:'Добавить материал', empty:'Конвейер пуст. Каждый материал проходит путь: идея → сценарий → съёмка → монтаж → согласование → опубликовано. У каждого свой ответственный.', title:'name', fields:[
-    ['name','Тема материала','text'],['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
+    ['name','Название (2–4 слова)','text'],
+    ['decision','Решение по идее','select',['На обсуждении','Принято','Доработать','Отклонено']],
+    ['audience','Аудитория','select',['Профессионалы','Смежники','Меняющие профессию']],
+    ['goal','Цель','select',['Охват','Доверие','Заявка']],
+    ['idea','Смысл: что зритель должен понять (одна фраза)','text'],
+    ['hook','Хук: первые 2 секунды, текст на экране','text'],
+    ['cta','Призыв в конце','text'],
+    ['date','Дата выхода','date'],
+    ['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
     ['format','Формат','select',['Reels / Shorts','Пост','Карусель','Stories','Видео','Эфир','Статья']],
-    ['date','Дата выхода','date'],['owner','Ответственный (человек или цифровой сотрудник)','text'],
-    ['direction_for','Для какого направления','text'],['body','Идея, сценарий, заметки','area'],['link','Ссылка на материал','text'],
-    ['views','Просмотры','int'],['leads','Заявки','int'],
-    ['status','Этап','select',['Идея','Сценарий','Съёмка','Монтаж','Согласование','Опубликовано','Отложено']]],
-    meta: v=>[v.platform, v.format, v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'', v.owner, v.direction_for, v.views!=null?`просмотров ${fmtInt(v.views)}`:'', v.leads!=null?`заявок ${fmtInt(v.leads)}`:''], body:'body', badge:'status' },
+    ['owner','Ответственный (человек или цифровой сотрудник)','text'],
+    ['status','Этап','select',['Идея','Сценарий','Съёмка','Монтаж','Согласование','Опубликовано','Отложено']],
+    ['plan_views','Просмотры — план','int'],['views','Просмотры — факт','int'],
+    ['plan_watch','Досмотры, % — план','int'],['watch','Досмотры, % — факт','int'],
+    ['plan_saves','Сохранения — план','int'],['saves','Сохранения — факт','int'],
+    ['plan_leads','Заявки — план','int'],['leads','Заявки — факт','int'],
+    ['body','Сценарий и заметки','area'],['link','Ссылка на готовый материал','text']],
+    meta: v=>{ const d = v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'';
+      const pf = (f,pl,l,u)=> (f!=null||pl!=null) ? `${l} ${f!=null?fmtInt(f)+(u||''):'—'} / ${pl!=null?fmtInt(pl)+(u||''):'—'}` : '';
+      const key = v.goal==='Заявка' ? pf(v.leads,v.plan_leads,'заявки') : v.goal==='Доверие' ? pf(v.saves,v.plan_saves,'сохранения') : v.goal==='Охват' ? pf(v.views,v.plan_views,'просмотры') : '';
+      return [v.audience, v.goal?'цель: '+v.goal:'', d, key]; },
+    body:'hook', badge:'status' },
   fads: { add:'Добавить таргет-кампанию', empty:'Таргета пока нет. Кампания: площадка, аудитория, бюджет, что получили.', title:'name', fields:[
     ['name','Название кампании','text'],['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
     ['audience','Аудитория (город, возраст, интересы)','area'],['creative','Какой материал рекламируем','text'],
@@ -5394,7 +5409,7 @@ function drawMarketing(panel, dirSlug, v, items){
     body = '<div id="salesBox"></div>';
   } else {
     const cfg = MKT_LISTS[mktSub];
-    const rows = items.filter(d=>d.data.kind===mktSub).sort((a,b)=>(b.data.ts||0)-(a.data.ts||0));
+    const rows = items.filter(d=>d.data.kind===mktSub).sort((a,b)=> mktSub==='fconv' ? String(a.data.date||'9').localeCompare(String(b.data.date||'9')) : (b.data.ts||0)-(a.data.ts||0));
     let summary = '';
     if(mktSub==='plan' && rows.length){
       const p = rows.reduce((s,r)=>s+(Number(r.data.plan)||0),0), f = rows.reduce((s,r)=>s+(Number(r.data.fact)||0),0);
@@ -5435,6 +5450,28 @@ function drawMarketing(panel, dirSlug, v, items){
             ${cfg.body && r[cfg.body] ? `<div style="font-size:12.5px;white-space:pre-wrap;color:var(--fg-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${escHtml(r[cfg.body])}</div>`:''}
           </div>`; }).join('') : `<div class="empty">${cfg.empty}</div>`}</div>
       </div>`;
+    if(mktSub==='fconv'){
+      const e = x=> String(x??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const pf = (f,pl,u)=> `${f!=null&&f!==''?fmtInt(Number(f))+(u||''):'—'} / ${pl!=null&&pl!==''?fmtInt(Number(pl))+(u||''):'—'}`;
+      const decCls = {'Принято':'good','Отклонено':'bad','Доработать':'warn'};
+      const th = 'style="text-align:left;font-weight:500;padding:6px 8px;white-space:nowrap;color:var(--fg-muted);border-bottom:1px solid var(--border)"';
+      const td = (x,w)=> `<td style="padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;${w?`min-width:${w}px;`:''}">${x}</td>`;
+      const DEC = ['На обсуждении','Принято','Доработать','Отклонено'], dc = {};
+      rows.forEach(r=>{ const k = r.data.decision||'На обсуждении'; dc[k]=(dc[k]||0)+1; });
+      const decSummary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${DEC.filter(k=>dc[k]).map(k=>`<span class="pill ${decCls[k]||''}">${k} ${dc[k]}</span>`).join('')}</div>`;
+      body = `${decSummary}
+      <div class="card">
+        <div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn" id="mktAdd">${cfg.add}</button></div>
+        ${rows.length ? `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;font-size:12.5px;width:100%">
+          <tr><th ${th}>№</th><th ${th}>Название</th><th ${th}>Хук</th><th ${th}>Смысл</th><th ${th}>Аудитория</th><th ${th}>Цель</th><th ${th}>Призыв</th><th ${th}>Решение</th><th ${th}>Дата запуска</th></tr>
+          ${rows.map(({id,data:r},i)=>`<tr class="mkt-row" data-id="${id}" style="cursor:pointer">
+            ${td(i+1)}${td(`<b>${e(r.name)||'Без названия'}</b>`,140)}${td(e(r.hook),180)}${td(e(r.idea),200)}${td(e(r.audience))}${td(e(r.goal))}${td(e(r.cta),150)}
+            ${td(`<span class="pill ${decCls[r.decision]||''}">${e(r.decision||'На обсуждении')}</span>`)}
+            ${td(r.date?new Date(r.date+'T00:00:00').toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—')}
+          </tr>`).join('')}
+        </table></div>` : `<div class="empty">${cfg.empty}</div>`}
+      </div>`;
+    }
   }
   panel.innerHTML = mktSubnav() + body;
   panel.querySelectorAll('.mkt-nav button[data-sub]').forEach(b=> b.addEventListener('click', ()=>{ mktSub = b.dataset.sub; drawMarketing(panel, dirSlug, v, items); }));
@@ -5976,8 +6013,15 @@ function flatFromRow(row){ return Object.assign({ id: row.id }, row.data||{}); }
 
 async function syncAllFromCloud(){
   if(!sb) return false;
-  const { data, error } = await sb.from('rows').select('*');
-  if(error){ console.error('cloud fetch failed', error); return false; }
+  // Supabase отдаёт не больше 1000 строк за запрос — читаем постранично,
+  // иначе после 1000 записей часть данных (новые задачи, конвейер и т.д.) не доходит до приложения.
+  const data = [];
+  for(let from=0; ; from+=1000){
+    const { data: page, error } = await sb.from('rows').select('*').order('collection').order('id').range(from, from+999);
+    if(error){ console.error('cloud fetch failed', error); return false; }
+    data.push(...(page||[]));
+    if(!page || page.length<1000) break;
+  }
   const byColl = {};
   data.forEach(row=>{
     byColl[row.collection] = byColl[row.collection] || [];
