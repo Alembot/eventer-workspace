@@ -2195,7 +2195,13 @@ function renderDirHome(panel, slug){
     }, ()=>{ evEl.innerHTML = '<div class="empty">Не удалось загрузить события.</div>'; });
     return;
   }
-  // --- чаты ---
+  mountDirChat(panel, slug);
+}
+// Чат с менеджерами направления (collection 'messages'): вынесен из главной, чтобы открывать и во вкладке «Сообщения» Академии.
+function mountDirChat(panel, slug){
+  const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const me = chatMyKey();
+  if(!db){ panel.innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   const cEl = panel.querySelector('#dhChat');
   const col = db.collection('messages');
   const prefId = 'chatprefs_'+me.replace(/[^a-z0-9]/gi,'_')+'_'+slug;
@@ -3431,7 +3437,21 @@ function mountAcademyChats(panel){
   unsubs['academy-chats']=()=>{stopped=true;clearInterval(timer);close();};
 }
 
+let acadMsgView = 'managers';
 function renderAcademyMessageArchive(panel){
+  panel.innerHTML = `<div class="dh-filters" id="acadMsgSwitch" style="margin-bottom:12px"><button type="button" data-v="managers">Менеджеры</button><button type="button" data-v="staff">Сотрудники</button></div><div id="acadMsgBody"></div>`;
+  const body = panel.querySelector('#acadMsgBody');
+  const show = ()=>{
+    clearUnsubs();
+    panel.querySelectorAll('#acadMsgSwitch button').forEach(b=> b.setAttribute('aria-pressed', String(b.dataset.v===acadMsgView)));
+    panel.querySelectorAll('#acadMsgSwitch button').forEach(b=> b.classList.toggle('on', b.dataset.v===acadMsgView));
+    if(acadMsgView==='managers'){ body.innerHTML = '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'; mountDirChat(body, 'academy'); }
+    else renderAcademyStaffChats(body);
+  };
+  panel.querySelectorAll('#acadMsgSwitch button').forEach(b=> b.addEventListener('click', ()=>{ acadMsgView = b.dataset.v; show(); }));
+  show();
+}
+function renderAcademyStaffChats(panel){
   panel.innerHTML = `
     <div class="ms-grid">
       <section class="ms-list" aria-label="Чаты">
@@ -6398,7 +6418,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612010700';
+const APP_VERSION = '202612010830';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
