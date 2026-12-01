@@ -306,6 +306,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .wa-conv .dh-send{flex:none;margin:0;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface);align-items:center}
 .wa-conv .dh-send input{border-radius:22px;border:1px solid var(--border);background:var(--surface-2);padding:10px 16px}
 .wa-conv .dh-send .btn{border-radius:50%;width:42px;height:42px;padding:0;font-size:18px;flex:none}
+.wa-obs{flex:none;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface);font-size:13px;color:var(--fg-muted);display:flex;flex-direction:column;gap:8px}.wa-obs div{display:flex;flex-wrap:wrap;gap:8px}.wa-obs .btn{font-size:13px}
 .wa-ph{margin:auto;color:var(--fg-muted);font-size:14px;text-align:center;padding:20px}
 @media(max-width:800px){
   .wa-grid{grid-template-columns:minmax(0,1fr);height:calc(100vh - 130px)}
@@ -2105,7 +2106,7 @@ function renderProcesses(panel){
 const DIR_HOME_SLUGS = ['afisha','academy'];
 function defTab(slug){ return DIR_HOME_SLUGS.includes(slug) ? 'home' : (slug==='finance' && isRealAdmin() ? 'alem' : 'tasks'); }
 const CHAT_RMS = { afisha:[['rm:afisha-app','Менеджер фронта'],['rm:afisha-db','Менеджер бэка'],['rm:afisha-marketing','Маркетолог'],['rm:afisha-content','Продюсер контент-фабрики'],['rm:afisha-special','Продюсер спецпроектов'],['rm:afisha-journal','Главный редактор журнала'],['rm:afisha-design','Веб-дизайнер'],['rm:afisha-partners','Менеджер по партнёрам'],['rm:afisha-eventer','Менеджер Eventer']],
-  academy:[['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
+  academy:[['rm:academy-gm','РМ Академии'],['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
 const DIR_HEAD_NAMES = { afisha:'Главный менеджер Афиши', academy:'Главный менеджер Академии' };
 const CHAT_ALLOWED = {
   kairat:['general','manager','head','service'], general:['kairat','manager','head','service'],
@@ -2295,6 +2296,11 @@ function mountDirChat(panel, slug, opts){
       drawList();
     });
   }
+  function obsBar(t){
+    const people = chatPeople(slug), nm = k=> (people.find(p=>p.k===k)||{name:k}).name;
+    const btns = (t.members||[]).filter(k=>k!==me).map(k=>`<button type="button" class="btn ghost" data-wa="${esc(chatDmId(me,k))}">Написать: ${esc(nm(k))}</button>`).join('');
+    return `<div class="wa-obs"><span>Это переписка менеджеров между собой — вы только читаете. Чтобы написать самому:</span><div>${btns}</div></div>`;
+  }
   function subFor(t){
     if(t.group) return 'общий чат направления';
     const other = (t.members||[]).find(k=>k!==me)||'';
@@ -2327,7 +2333,8 @@ function mountDirChat(panel, slug, opts){
         const tm = m.ts?new Date(m.ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
         const nm = (t.group && m.authorKey!==me) ? `<div class="dh-mh"><b>${esc(m.author||'')}</b></div>` : '';
         return `${dayHtml}<div class="dh-m ${m.authorKey===me?'me':''}">${nm}<div class="dh-mt">${esc(m.text||'')}</div>${ask}<div class="dh-tm">${tm}${tick}</div></div>`; }).join('') || '<div class="empty">Сообщений пока нет.</div>'}</div>
-      ${canWrite?`<div class="dh-send"><input type="text" id="dhInput" placeholder="Сообщение…"/><button class="btn" id="dhSend" title="Отправить">${split?'➤':'Отправить'}</button></div>`:''}`;
+      ${canWrite?`<div class="dh-send"><input type="text" id="dhInput" placeholder="Сообщение…"/><button class="btn" id="dhSend" title="Отправить">${split?'➤':'Отправить'}</button></div>`:obsBar(t)}`;
+    C.querySelectorAll('[data-wa]').forEach(b=> b.onclick = ()=> openThread(b.dataset.wa));
     const mEl = C.querySelector('#dhMsgs'); const toEnd = ()=>{ mEl.scrollTop = mEl.scrollHeight; }; toEnd(); requestAnimationFrame(toEnd); setTimeout(toEnd,150);
     chatMarkSeen(slug, t.id, t.last ? t.last.ts : Date.now());
     if(!t.observer) t.msgs.filter(m=> m.authorKey!==me && !m.readAt && m.id && !readSent.has(m.id)).forEach(m=>{ readSent.add(m.id); col.doc(m.id).update({ readAt: Date.now() }).catch(()=>{}); });
@@ -4945,28 +4952,13 @@ const MKT_LISTS = {
     ['status','Статус','select',['Черновик','На согласовании','Идёт','Остановлена']]],
     meta: v=>[v.channel, v.target, v.budget!=null?`бюджет ${fmtMoney(v.budget)}`:'', v.spent!=null?`потрачено ${fmtMoney(v.spent)}`:'', v.leads!=null?`лидов ${fmtInt(v.leads)}`:'', (v.spent&&v.leads)?`цена лида ${fmtInt(v.spent/v.leads)} ₸`:''] , badge:'status' },
   fconv: { add:'Добавить материал', empty:'Конвейер пуст. Каждый материал проходит путь: идея → сценарий → съёмка → монтаж → согласование → опубликовано. У каждого свой ответственный.', title:'name', fields:[
-    ['name','Название (2–4 слова)','text'],
-    ['decision','Решение по идее','select',['На обсуждении','Принято','Доработать','Отклонено']],
-    ['audience','Аудитория','select',['Профессионалы','Смежники','Меняющие профессию']],
-    ['goal','Цель','select',['Охват','Доверие','Заявка']],
-    ['idea','Смысл: что зритель должен понять (одна фраза)','text'],
-    ['hook','Хук: первые 2 секунды, текст на экране','text'],
-    ['cta','Призыв в конце','text'],
-    ['date','Дата выхода','date'],
-    ['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
+    ['name','Тема материала','text'],['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
     ['format','Формат','select',['Reels / Shorts','Пост','Карусель','Stories','Видео','Эфир','Статья']],
-    ['owner','Ответственный (человек или цифровой сотрудник)','text'],
-    ['status','Этап','select',['Идея','Сценарий','Съёмка','Монтаж','Согласование','Опубликовано','Отложено']],
-    ['plan_views','Просмотры — план','int'],['views','Просмотры — факт','int'],
-    ['plan_watch','Досмотры, % — план','int'],['watch','Досмотры, % — факт','int'],
-    ['plan_saves','Сохранения — план','int'],['saves','Сохранения — факт','int'],
-    ['plan_leads','Заявки — план','int'],['leads','Заявки — факт','int'],
-    ['body','Сценарий и заметки','area'],['link','Ссылка на готовый материал','text']],
-    meta: v=>{ const d = v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'';
-      const pf = (f,pl,l,u)=> (f!=null||pl!=null) ? `${l} ${f!=null?fmtInt(f)+(u||''):'—'} / ${pl!=null?fmtInt(pl)+(u||''):'—'}` : '';
-      const key = v.goal==='Заявка' ? pf(v.leads,v.plan_leads,'заявки') : v.goal==='Доверие' ? pf(v.saves,v.plan_saves,'сохранения') : v.goal==='Охват' ? pf(v.views,v.plan_views,'просмотры') : '';
-      return [v.audience, v.goal?'цель: '+v.goal:'', d, key]; },
-    body:'hook', badge:'status' },
+    ['date','Дата выхода','date'],['owner','Ответственный (человек или цифровой сотрудник)','text'],
+    ['direction_for','Для какого направления','text'],['body','Идея, сценарий, заметки','area'],['link','Ссылка на материал','text'],
+    ['views','Просмотры','int'],['leads','Заявки','int'],
+    ['status','Этап','select',['Идея','Сценарий','Съёмка','Монтаж','Согласование','Опубликовано','Отложено']]],
+    meta: v=>[v.platform, v.format, v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'', v.owner, v.direction_for, v.views!=null?`просмотров ${fmtInt(v.views)}`:'', v.leads!=null?`заявок ${fmtInt(v.leads)}`:''], body:'body', badge:'status' },
   fads: { add:'Добавить таргет-кампанию', empty:'Таргета пока нет. Кампания: площадка, аудитория, бюджет, что получили.', title:'name', fields:[
     ['name','Название кампании','text'],['platform','Площадка','select',['Instagram','TikTok','Telegram','YouTube','Facebook','Threads','WhatsApp-канал','Другая']],
     ['audience','Аудитория (город, возраст, интересы)','area'],['creative','Какой материал рекламируем','text'],
@@ -5409,7 +5401,7 @@ function drawMarketing(panel, dirSlug, v, items){
     body = '<div id="salesBox"></div>';
   } else {
     const cfg = MKT_LISTS[mktSub];
-    const rows = items.filter(d=>d.data.kind===mktSub).sort((a,b)=> mktSub==='fconv' ? String(a.data.date||'9').localeCompare(String(b.data.date||'9')) : (b.data.ts||0)-(a.data.ts||0));
+    const rows = items.filter(d=>d.data.kind===mktSub).sort((a,b)=>(b.data.ts||0)-(a.data.ts||0));
     let summary = '';
     if(mktSub==='plan' && rows.length){
       const p = rows.reduce((s,r)=>s+(Number(r.data.plan)||0),0), f = rows.reduce((s,r)=>s+(Number(r.data.fact)||0),0);
@@ -5450,28 +5442,6 @@ function drawMarketing(panel, dirSlug, v, items){
             ${cfg.body && r[cfg.body] ? `<div style="font-size:12.5px;white-space:pre-wrap;color:var(--fg-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${escHtml(r[cfg.body])}</div>`:''}
           </div>`; }).join('') : `<div class="empty">${cfg.empty}</div>`}</div>
       </div>`;
-    if(mktSub==='fconv'){
-      const e = x=> String(x??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-      const pf = (f,pl,u)=> `${f!=null&&f!==''?fmtInt(Number(f))+(u||''):'—'} / ${pl!=null&&pl!==''?fmtInt(Number(pl))+(u||''):'—'}`;
-      const decCls = {'Принято':'good','Отклонено':'bad','Доработать':'warn'};
-      const th = 'style="text-align:left;font-weight:500;padding:6px 8px;white-space:nowrap;color:var(--fg-muted);border-bottom:1px solid var(--border)"';
-      const td = (x,w)=> `<td style="padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;${w?`min-width:${w}px;`:''}">${x}</td>`;
-      const DEC = ['На обсуждении','Принято','Доработать','Отклонено'], dc = {};
-      rows.forEach(r=>{ const k = r.data.decision||'На обсуждении'; dc[k]=(dc[k]||0)+1; });
-      const decSummary = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${DEC.filter(k=>dc[k]).map(k=>`<span class="pill ${decCls[k]||''}">${k} ${dc[k]}</span>`).join('')}</div>`;
-      body = `${decSummary}
-      <div class="card">
-        <div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn" id="mktAdd">${cfg.add}</button></div>
-        ${rows.length ? `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;font-size:12.5px;width:100%">
-          <tr><th ${th}>№</th><th ${th}>Название</th><th ${th}>Хук</th><th ${th}>Смысл</th><th ${th}>Аудитория</th><th ${th}>Цель</th><th ${th}>Призыв</th><th ${th}>Решение</th><th ${th}>Дата запуска</th></tr>
-          ${rows.map(({id,data:r},i)=>`<tr class="mkt-row" data-id="${id}" style="cursor:pointer">
-            ${td(i+1)}${td(`<b>${e(r.name)||'Без названия'}</b>`,140)}${td(e(r.hook),180)}${td(e(r.idea),200)}${td(e(r.audience))}${td(e(r.goal))}${td(e(r.cta),150)}
-            ${td(`<span class="pill ${decCls[r.decision]||''}">${e(r.decision||'На обсуждении')}</span>`)}
-            ${td(r.date?new Date(r.date+'T00:00:00').toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—')}
-          </tr>`).join('')}
-        </table></div>` : `<div class="empty">${cfg.empty}</div>`}
-      </div>`;
-    }
   }
   panel.innerHTML = mktSubnav() + body;
   panel.querySelectorAll('.mkt-nav button[data-sub]').forEach(b=> b.addEventListener('click', ()=>{ mktSub = b.dataset.sub; drawMarketing(panel, dirSlug, v, items); }));
@@ -5658,29 +5628,6 @@ function lrnModTile(m){
     <div style="height:3px;border-radius:2px;background:var(--border)"><div style="height:3px;border-radius:2px;width:${pct}%;background:var(--accent)"></div></div>
     <div style="display:flex;gap:2px;margin-top:2px">${lrnChip('монт.',c.edited,t)}${lrnChip('през.',c.pres,t)}${lrnChip('тест',q.test,q.known)}${lrnChip('практ.',q.prac,q.known)}</div></div>`;
 }
-// Готовность курса к запуску (решение 01.12.2026): взвешенная оценка.
-// Видео — от всех видео курса; тест, практика, материалы — от уроков экспертов.
-// Продажи и реклама онлайна стартуют при 85–90% и расписании съёмки оставшихся уроков.
-const LRN_READY_W = [['shot','Видео снято',25,'v'],['edited','Смонтировано',20,'v'],['packed','Загружено в LMS',15,'v'],['test','Тесты',15,'m'],['prac','Практика',15,'m'],['mats','Материалы',10,'m']];
-function lrnReadiness(sc, mc, T){
-  let sum = 0;
-  const parts = LRN_READY_W.map(([k,l,w,src])=>{ const done = src==='v' ? (sc[k]||0) : (mc[k]||0), of = src==='v' ? T : mc.known; const share = of ? done/of : 0; sum += w*share; return { l, w, done, of }; });
-  return { pct: Math.round(sum), parts };
-}
-function lrnReadinessCard(sc, mc, T){
-  const r = lrnReadiness(sc, mc, T), goal = 85;
-  const col = r.pct>=goal ? 'var(--good)' : r.pct>=60 ? 'var(--warn)' : 'var(--bad)';
-  return `<div class="card" style="max-width:1080px;margin-bottom:12px;padding:12px 14px">
-    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-      <div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)">Готовность курса к запуску</div>
-        <div style="font-size:34px;font-weight:700;line-height:1.1;color:${col}">${r.pct}%</div>
-        <div style="font-size:11.5px;color:var(--fg-muted)">старт продаж и рекламы — от ${goal}–90% и при расписании оставшихся съёмок</div></div>
-      <div style="flex:1;min-width:220px">
-        <div class="mkt-bar" style="margin:0 0 8px"><div style="width:${Math.min(100,r.pct)}%;background:${col}"></div></div>
-        <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--fg-muted)">${r.parts.map(p=>`<span>${p.l} ${p.done}/${p.of} · вес ${p.w}%</span>`).join('')}</div>
-      </div>
-    </div></div>`;
-}
 function lrnDrawProgram(body, dirSlug){
   const all = LRN.lessons;
   if(!all.length){ body.innerHTML = `<div class="empty">Уроки пока не загружены.</div>`; return; }
@@ -5694,7 +5641,6 @@ function lrnDrawProgram(body, dirSlug){
   if(!cur){
     body.innerHTML = `
       <div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Event Producer · 11 модулей · ${T} видео · старт — конец января 2027</div>
-      ${lrnReadinessCard(sc, mc, T)}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;max-width:1080px">${tiles}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px;max-width:1080px">${mods.map(lrnModTile).join('')}</div>`;
     body.querySelectorAll('.lrn-tile').forEach(r=>r.addEventListener('click', ()=>{ LRN.cur = Number(r.dataset.mod); lrnDrawProgram(body, dirSlug); window.scrollTo(0,0); }));
@@ -6037,15 +5983,8 @@ function flatFromRow(row){ return Object.assign({ id: row.id }, row.data||{}); }
 
 async function syncAllFromCloud(){
   if(!sb) return false;
-  // Supabase отдаёт не больше 1000 строк за запрос — читаем постранично,
-  // иначе после 1000 записей часть данных (новые задачи, конвейер и т.д.) не доходит до приложения.
-  const data = [];
-  for(let from=0; ; from+=1000){
-    const { data: page, error } = await sb.from('rows').select('*').order('collection').order('id').range(from, from+999);
-    if(error){ console.error('cloud fetch failed', error); return false; }
-    data.push(...(page||[]));
-    if(!page || page.length<1000) break;
-  }
+  const { data, error } = await sb.from('rows').select('*');
+  if(error){ console.error('cloud fetch failed', error); return false; }
   const byColl = {};
   data.forEach(row=>{
     byColl[row.collection] = byColl[row.collection] || [];
@@ -6564,7 +6503,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612011100';
+const APP_VERSION = '202612011130';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
