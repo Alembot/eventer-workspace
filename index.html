@@ -1139,6 +1139,7 @@ function renderRailFooter(){
       </div>
       ${isAdmin() ? `<div id="railTeamLink" style="cursor:pointer;color:var(--rail-fg-dim);margin-bottom:8px" onmouseover="this.style.color='var(--rail-fg)'" onmouseout="this.style.color='var(--rail-fg-dim)'">👥 Управление сотрудниками</div>` : ''}
       <button id="railPush" style="width:100%;margin-bottom:8px;padding:6px;font-size:12px;background:none;border:1px solid var(--rail-fg-dim);color:var(--rail-fg);border-radius:7px;cursor:pointer">${pushSubscribed ? '🔕 Выключить уведомления' : '🔔 Включить уведомления'}</button>
+      ${!isRealAdmin() ? `<button id="railBug" style="width:100%;margin-bottom:8px;padding:6px;font-size:12px;background:none;border:1px solid var(--rail-fg-dim);color:var(--rail-fg);border-radius:7px;cursor:pointer">🐞 Сообщить об ошибке</button>` : ''}
       <button id="railLogout" style="width:100%;padding:6px;font-size:12px;background:none;border:1px solid var(--rail-fg-dim);color:var(--rail-fg);border-radius:7px;cursor:pointer">Выйти</button>
     </div>`;
 
@@ -1167,10 +1168,45 @@ function renderRailFooter(){
       render();
     });
   });
+  const bugBtn = document.getElementById('railBug'); if(bugBtn) bugBtn.addEventListener('click', ()=> openBugReport());
   const lo = document.getElementById('railLogout');
   if(lo) lo.addEventListener('click', ()=>{ if(sb) sb.auth.signOut(); });
 }
 
+function openBugReport(){
+  const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const bg = document.createElement('div'); bg.className='modal-backdrop';
+  bg.innerHTML = `<div class="modal-card" style="max-width:480px"><div class="modal-head"><div class="modal-label">Сообщить об ошибке или предложить улучшение</div><button class="modal-close" aria-label="Закрыть">×</button></div>
+    <div class="modal-body">
+      <div class="modal-field"><div class="modal-label">Кому</div>
+        <select id="bgTo" style="width:100%"><option value="main">Главному менеджеру (разберёт и согласует с Кайратом)</option><option value="kairat">Кайрату напрямую</option></select></div>
+      <div class="modal-field" style="margin-top:10px"><div class="modal-label">Что не так или что нужно</div>
+        <textarea id="bgText" rows="5" style="width:100%" placeholder="Где это было и что произошло. Например: на главной не видно задачу №480."></textarea></div>
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:6px">Страница и версия приложения добавятся сами.</div>
+      <div class="msg-acts" style="margin-top:12px"><button class="btn" id="bgSend">Отправить</button><span id="bgNote" style="font-size:12.5px;color:var(--fg-muted)"></span></div>
+    </div></div>`;
+  document.body.appendChild(bg);
+  const close = ()=> bg.remove();
+  bg.querySelector('.modal-close').onclick = close; bg.addEventListener('click', e=>{ if(e.target===bg) close(); });
+  const note = bg.querySelector('#bgNote');
+  bg.querySelector('#bgSend').onclick = async ()=>{
+    const text = bg.querySelector('#bgText').value.trim(); if(!text){ note.textContent='Опишите, что случилось.'; return; }
+    const to = bg.querySelector('#bgTo').value;
+    const me = currentProfile || {};
+    const author = me.display_name || (me.email||'').split('@')[0] || 'Сотрудник';
+    const dir = me.direction || (state && state.dir) || '';
+    const toKairat = to==='kairat';
+    try{
+      await db.collection('messages').doc(uid()).set({
+        direction: dir, author, ts: Date.now(), kind:'bug', to: [to], status:'open',
+        text: text + '\n\nСтраница: ' + location.hash + ' · версия ' + APP_VERSION,
+        title: 'Ошибка: ' + (text.length>70 ? text.slice(0,70)+'…' : text),
+        forKairat: toKairat, type: 'info', why: 'сообщил(а) ' + author
+      });
+      note.textContent = 'Отправлено ✓'; setTimeout(close, 900);
+    }catch(e){ note.textContent = 'Не отправилось, попробуйте ещё раз.'; }
+  };
+}
 const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives'];
 const DIRS_WITH_MARKETING = ['academy','explosives'];
 // Вкладки, которые у руководителя Взрывтехнологий показаны серыми (пока недоступны); у админа активны
@@ -3376,7 +3412,7 @@ function openTaskModal(col, id, getter){
     const focusWasOnInput = document.activeElement && document.activeElement.classList.contains('ciInput');
     checklistBox.innerHTML = `
       ${localChecklist.map((c,i)=>checklistItemHTML(c,i,{allowAddSub:true})).join('')}
-      <div class="ci-add"><input type="text" placeholder="Добавить подзадачу…" class="ciInput"/><button class="btn ghost ciAdd">+ Подзадача</button></div>`;
+      <div class="ci-add"><input type="text" placeholder="Новый пункт чек-листа…" class="ciInput"/><button class="btn ciAdd">+ Добавить пункт</button></div>`;
     wireChecklistBlocks(
       checklistBox,
       localChecklist,
@@ -6657,7 +6693,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612021100';
+const APP_VERSION = '202612021300';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
