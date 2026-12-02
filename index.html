@@ -2259,7 +2259,7 @@ function renderDirHome(panel, slug){
   const ymd = ms=>{ if(!ms) return ''; const x=new Date(ms); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
   const projChip = (t,id)=>{ const cur=t.project||''; const all=[...new Set(tdocs.map(d=>d.data.project).filter(Boolean).concat(cur?[cur]:[]))].sort();
     return `<label class="dh-oval" title="Сменить проект">${esc(cur||'+ проект')}<select data-pset="${esc(id)}"><option value="">— без проекта —</option>${all.map(k=>`<option value="${esc(k)}"${k===cur?' selected':''}>${esc(k)}</option>`).join('')}</select></label>`; };
-  const dueChip = (t,id,od)=> `<label class="dh-oval ${od&&t.status!=='done'?'od':''}" title="Сменить срок">${t.due?esc(new Date(t.due).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})):'+ срок'}<input type="date" data-dset="${esc(id)}" value="${ymd(t.due)}"></label>`;
+  const dueChip = (t,id,od)=> `<label class="dh-oval ${od&&t.status!=='done'?'od':''}" title="Сменить срок">${t.due?esc(new Date(t.due).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}).replace(/\s?г\.$/,'')):'+ срок'}<input type="date" data-dset="${esc(id)}" value="${ymd(t.due)}"></label>`;
   function drawTasks(){
     const baseOpen = tdocs.filter(d=>{ const t=d.data; return !t.parentId && t.status!=='done' && t.status!=='postponed' && !t.archived; });
     const odCount = baseOpen.filter(d=> d.data.due && d.data.due < dayStart).length;
@@ -2286,8 +2286,8 @@ function renderDirHome(panel, slug){
           return `<div class="dh-task" data-id="${esc(d.id)}">
             <span class="dh-pd" style="background:${dot[t.priority||'medium']}"></span>
             <span class="dh-no">${t.no?'№'+esc(t.no):''}</span>
-            ${projChip(t,d.id)}<span class="dh-tt">${esc(ttl)}</span>
-            <span class="dh-mk">${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${cl.length?`<span class="dh-ck">${dn}/${cl.length}</span>`:''}${t.status==='done'?'<span class="dh-chip">выполнена</span>':''}${dueChip(t,d.id,od)}</span>
+            <span class="dh-tt">${esc(ttl)}</span>
+            <span class="dh-mk">${projChip(t,d.id)}${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${t.status==='done'?'<span class="dh-chip">выполнена</span>':''}${dueChip(t,d.id,od)}</span>
           </div>`; };
     if(flat){
       const list = open.slice().sort((x,y)=> (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)));
@@ -2313,8 +2313,8 @@ function renderDirHome(panel, slug){
           return `<div class="dh-task" data-id="${esc(d.id)}">
             <span class="dh-pd" style="background:${dot[t.priority||'medium']}"></span>
             <span class="dh-no">${t.no?'№'+esc(t.no):''}</span>
-            ${projChip(t,d.id)}<span class="dh-tt">${esc(ttl)}</span>
-            <span class="dh-mk">${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${cl.length?`<span class="dh-ck">${dn}/${cl.length}</span>`:''}${t.status==='done'?'<span class="dh-chip">выполнена</span>':''}${dueChip(t,d.id,od)}</span>
+            <span class="dh-tt">${esc(ttl)}</span>
+            <span class="dh-mk">${projChip(t,d.id)}${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${t.status==='done'?'<span class="dh-chip">выполнена</span>':''}${dueChip(t,d.id,od)}</span>
           </div>`; }).join('') : ''}
       </div>`;
     }).join('') || '<div class="empty">'+(tFilter==='overdue'?'Просроченных задач нет.':tFilter==='today'?'На сегодня задач нет.':'Открытых задач нет.')+'</div>';
@@ -6733,7 +6733,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612021900';
+const APP_VERSION = '202612022000';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
