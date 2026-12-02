@@ -2259,7 +2259,7 @@ function renderDirHome(panel, slug){
   let tFilter = 'active';
   let projFilter = '', projOpen = false;
   let secFilter = '', secPick = false;
-  const flat = slug==='explosives';
+  const flat = slug==='explosives' || slug==='academy';
   const MET = {open:0, today:0, over:0, week:0};
   function drawMetrics(){ const w=panel.querySelector('#dhWeek'); if(w) w.textContent=MET.week; }
   const ymd = ms=>{ if(!ms) return ''; const x=new Date(ms); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
@@ -6737,7 +6737,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612022200';
+const APP_VERSION = '202612022300';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
