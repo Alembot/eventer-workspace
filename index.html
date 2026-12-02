@@ -338,6 +338,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-pd{width:9px;height:9px;border-radius:50%;flex:none}
 .dh-tt{flex:1 1 260px;min-width:0}
 .dh-mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
+.dh-add{margin-left:auto;margin-right:10px;background:#f08a24;color:#fff;border:none;border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.dh-add:hover{background:#e07a14}
 .dh-oval{position:relative;display:inline-block;font-size:11.5px;border:1px solid var(--border);border-radius:99px;padding:1px 9px;color:var(--fg-muted);white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;cursor:pointer}.dh-oval:hover{border-color:var(--fg-muted)}.dh-oval.od{color:var(--bad);border-color:var(--bad)}.dh-oval select,.dh-oval input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 .dh-chip{font-size:11.5px;border:1px solid var(--border);border-radius:99px;padding:1px 8px;color:var(--fg-muted);white-space:nowrap}
 .dh-ck{font-size:12px;color:var(--fg-muted);white-space:nowrap}
@@ -2238,7 +2239,7 @@ function renderDirHome(panel, slug){
   const me = chatMyKey();
   panel.innerHTML = `
     <div class="dh-grid">
-      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3><a href="#${slug}/tasks" class="dh-all">Фильтры и добавить задачу</a></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
+      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button><a href="#${slug}/tasks" class="dh-all">Все фильтры</a></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
       <div class="dh-side">${(slug==='academy'||slug==='explosives') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
@@ -2320,6 +2321,16 @@ function renderDirHome(panel, slug){
     tEl.querySelectorAll('[data-dset]').forEach(x=> x.onchange = ()=>{ colT.doc(x.dataset.dset).update({due: x.value ? (()=>{ const o=(tdocs.find(d=>d.id===x.dataset.dset)||{}).data||{}; const hm=o.due?new Date(o.due).toTimeString().slice(0,5):'00:00'; return new Date(x.value+'T'+hm+':00').getTime(); })() : null}).catch(()=>{}); });
     tEl.querySelectorAll('.dh-task').forEach(r=> r.onclick = ()=>{ const id=r.dataset.id; openTaskModal(colT, id, ()=>tdocs.find(d=>d.id===id)); });
   }
+  const addBtn = panel.querySelector('#dhAddTask');
+  if(addBtn) addBtn.onclick = async ()=>{
+    try{
+      const nextNo = tdocs.reduce((mx,d)=> Math.max(mx, d.data.no||0), 0) + 1;
+      const draft = { text:'', direction:slug, project:(flat && projFilter) ? projFilter : null, due:null, status:'active', priority:'medium', responsible:'', expected:'', checklist:[], no:nextNo, ts: Date.now() };
+      if(slug==='explosives' && !isAdmin() && currentProfile){ const me = EXPL_PEOPLE.find(x=>x.email && x.email.toLowerCase()===String(currentProfile.email||'').toLowerCase()); draft.responsible = me ? me.name : ''; draft.responsibleEmail = currentProfile.email || null; }
+      const ref = await colT.add(draft);
+      openTaskModal(colT, ref.id, ()=> tdocs.find(d=>d.id===ref.id) || { id:ref.id, data:draft });
+    }catch(e){ alert('Не удалось создать задачу: '+(e&&e.code||e)); }
+  };
   unsubs['dh-tasks'] = colT.where('direction','==',slug).orderBy('ts','desc').limit(300).onSnapshot(snap=>{
     tdocs = snap.docs.map(d=>({id:d.id, data:d.data()})); drawTasks();
   }, err=>{ tEl.innerHTML = `<div class="empty">Нет доступа (${esc(err.code||'')}).</div>`; });
@@ -6716,7 +6727,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612021600';
+const APP_VERSION = '202612021700';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
