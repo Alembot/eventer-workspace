@@ -3311,7 +3311,7 @@ function openTaskModal(col, id, getter){
         ${collapsibleFieldHTML('mDesc', 'Описание', v.description, 'Описание задачи…')}
         <div class="modal-field">
           <div class="modal-label">${isDept(v.direction)?'Отдел':'Проект'}</div>
-          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}"/>
+          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}" list="mProjList" autocomplete="off"/><datalist id="mProjList"></datalist>
         </div>
         <div class="modal-row">
           <div class="modal-field" style="flex:1;min-width:100px">
@@ -3379,6 +3379,12 @@ function openTaskModal(col, id, getter){
   autoGrowTextarea(titleEl);
   if(!v.text) titleEl.focus();
   const projEl = backdrop.querySelector('#mProj');
+  (async()=>{ try{
+    const names = new Set();
+    const ps = await db.collection('projects').where('direction','==',v.direction).get(); ps.docs.forEach(d=>{ const n=d.data().name; if(n) names.add(n); });
+    const ts = await db.collection('tasks').where('direction','==',v.direction).get(); ts.docs.forEach(d=>{ const n=d.data().project; if(n) names.add(n); });
+    const dl = backdrop.querySelector('#mProjList'); if(dl) dl.innerHTML = [...names].sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"></option>`).join('');
+  }catch(e){} })();
   projEl.addEventListener('blur', ()=>{
     const name = projEl.value.trim();
     patch({ project: name||null });
@@ -6693,7 +6699,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612021300';
+const APP_VERSION = '202612021400';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
