@@ -3311,7 +3311,7 @@ function openTaskModal(col, id, getter){
         ${collapsibleFieldHTML('mDesc', 'Описание', v.description, 'Описание задачи…')}
         <div class="modal-field">
           <div class="modal-label">${isDept(v.direction)?'Отдел':'Проект'}</div>
-          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}" list="mProjList" autocomplete="off"/><datalist id="mProjList"></datalist>
+          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}" autocomplete="off" style="display:none;margin-top:6px"/><select id="mProjSel" style="width:100%"><option value="${(v.project||'').replace(/"/g,'&quot;')}">${(v.project||(isDept(v.direction)?'Без отдела':'Без проекта')).replace(/</g,'&lt;')}</option></select>
         </div>
         <div class="modal-row">
           <div class="modal-field" style="flex:1;min-width:100px">
@@ -3383,7 +3383,9 @@ function openTaskModal(col, id, getter){
     const names = new Set();
     const ps = await db.collection('projects').where('direction','==',v.direction).get(); ps.docs.forEach(d=>{ const n=d.data().name; if(n) names.add(n); });
     const ts = await db.collection('tasks').where('direction','==',v.direction).get(); ts.docs.forEach(d=>{ const n=d.data().project; if(n) names.add(n); });
-    const dl = backdrop.querySelector('#mProjList'); if(dl) dl.innerHTML = [...names].sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"></option>`).join('');
+    const sel = backdrop.querySelector('#mProjSel'); const cur0 = v.project||''; const list = [...names]; if(cur0 && !names.has(cur0)) list.push(cur0);
+    sel.innerHTML = `<option value="">${isDept(v.direction)?'Без отдела':'Без проекта'}</option>` + list.sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"${n===cur0?' selected':''}>${String(n).replace(/</g,'&lt;')}</option>`).join('') + `<option value="__new__">+ Новый…</option>`;
+    sel.onchange = ()=>{ const pe = backdrop.querySelector('#mProj'); if(sel.value==='__new__'){ pe.style.display=''; pe.value=''; pe.focus(); } else { pe.style.display='none'; pe.value = sel.value; pe.dispatchEvent(new Event('blur')); } };
   }catch(e){} })();
   projEl.addEventListener('blur', ()=>{
     const name = projEl.value.trim();
@@ -3699,12 +3701,22 @@ function renderAcademyCalendar(panel, calSlug){
         <label id="cfOnlineW"><input type="checkbox" id="cfOnline"> онлайн</label>
       </div>
       <input type="text" id="cfPart" placeholder="Участники" autocomplete="off"/>
+      <div id="cfPeople" class="dh-filters" style="margin:0"></div>
       <input type="text" id="cfNote" placeholder="Заметка" autocomplete="off"/>
       <div class="cal-row"><button class="btn" id="cfSave">Сохранить</button><button class="btn ghost" id="cfCancel">Отмена</button></div>
     </div>
     <div id="calBody" class="card"><div class="empty">Загрузка…</div></div>`;
   if(!db){ panel.querySelector('#calBody').innerHTML='<div class="empty">База данных недоступна.</div>'; return; }
   const col = db.collection('events'), body = panel.querySelector('#calBody'), $ = id=> panel.querySelector('#'+id);
+  (function(){
+    const box = $('cfPeople'), inp = $('cfPart'); if(!box) return;
+    let ppl = calSlug==='explosives' ? EXPL_PEOPLE.map(x=>x.name) : ['Кайрат'].concat((window.CHAT_EXTRA&&window.CHAT_EXTRA[calSlug]||[]).map(x=>x.name));
+    ppl = [...new Set(ppl)];
+    const cur = ()=> inp.value.split(',').map(x=>x.trim()).filter(Boolean);
+    const draw = ()=>{ const c = cur(); box.innerHTML = ppl.map(n=>`<button type="button" data-n="${n.replace(/"/g,'&quot;')}" class="${c.includes(n)?'on':''}">${n}</button>`).join(''); box.querySelectorAll('button').forEach(b=> b.onclick = ()=>{ let c2 = cur(); const n=b.dataset.n; c2 = c2.includes(n) ? c2.filter(x=>x!==n) : c2.concat(n); inp.value = c2.join(', '); draw(); }); };
+    inp.addEventListener('input', draw); draw();
+    $('calAdd')?.addEventListener('click', ()=> setTimeout(draw, 0));
+  })();
   let docs = [], mode = 'day';
   let cur = new Date(); cur.setHours(0,0,0,0);
   const day0 = d=> new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -6699,7 +6711,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612021400';
+const APP_VERSION = '202612021500';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
