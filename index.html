@@ -2325,7 +2325,7 @@ function renderDirHome(panel, slug){
     tEl.querySelectorAll('[data-sf]').forEach(b=> b.onclick = ()=>{ const v=b.dataset.sf; if(v==='toggle'){ if(secFilter){ secFilter=''; secPick=false; } else secPick=!secPick; } else { secFilter=v; secPick=false; } drawTasks(); });
     tEl.querySelectorAll('[data-pj]').forEach(b=> b.onclick = ()=>{ const v=b.dataset.pj; if(v==='toggle'){ if(projFilter){ projFilter=''; projOpen=false; } else projOpen=!projOpen; } else { projFilter=v; projOpen=false; } drawTasks(); });
     tEl.querySelectorAll('.dh-sh').forEach(h=> h.onclick = ()=>{ const k=h.dataset.k; if(secOpen.has(k)) secOpen.delete(k); else secOpen.add(k); drawTasks(); });
-    tEl.querySelectorAll('.dh-oval').forEach(l=> l.onclick = e=> e.stopPropagation());
+    tEl.querySelectorAll('.dh-oval').forEach(l=> l.onclick = e=>{ e.stopPropagation(); const i=l.querySelector('input[type=date]'); if(i && typeof i.showPicker==='function'){ e.preventDefault(); try{ i.showPicker(); }catch(err){ try{ i.focus(); i.click(); }catch(_){} } } });
     tEl.querySelectorAll('[data-pset]').forEach(x=> x.onchange = ()=>{ colT.doc(x.dataset.pset).update({project: x.value||null}).catch(()=>{}); });
     tEl.querySelectorAll('[data-rset]').forEach(x=> x.onchange = ()=>{ const pr = slug==='explosives' ? EXPL_PEOPLE.find(y=>y.name===x.value) : null; colT.doc(x.dataset.rset).update({responsible: x.value||'', responsibleEmail: (pr&&pr.email)||null}).catch(()=>{}); });
     tEl.querySelectorAll('[data-dset]').forEach(x=> x.onchange = ()=>{ colT.doc(x.dataset.dset).update({due: x.value ? (()=>{ const o=(tdocs.find(d=>d.id===x.dataset.dset)||{}).data||{}; const hm=o.due?new Date(o.due).toTimeString().slice(0,5):'00:00'; return new Date(x.value+'T'+hm+':00').getTime(); })() : null}).catch(()=>{}); });
@@ -6737,7 +6737,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612022100';
+const APP_VERSION = '202612022200';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
