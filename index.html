@@ -340,6 +340,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
 .dh-add{margin-left:auto;background:#f08a24;color:#fff;border:none;border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.dh-add:hover{background:#e07a14}
 .dh-task,.dh-th{display:grid;grid-template-columns:10px 54px minmax(0,1fr) 170px 118px 130px;gap:8px;align-items:center}
+.dh-sortb{background:none;border:none;font:inherit;color:inherit;cursor:pointer;padding:2px 6px;border-radius:6px;text-align:center}.dh-sortb:hover{background:var(--surface-2)}
 .dh-th{padding:6px 12px;font-size:11.5px;color:var(--fg-muted);border-bottom:1px solid var(--border);margin-bottom:2px}
 .dh-task .dh-oval,.dh-th+*{}
 .dh-task .dh-oval{display:block;width:100%;box-sizing:border-box;text-align:center;max-width:none}
@@ -2257,7 +2258,7 @@ function renderDirHome(panel, slug){
   const secOpen = new Set(['1','2']);
   let tdocs = [];
   let tFilter = 'active';
-  let projFilter = '', projOpen = false, showAll = false;
+  let projFilter = '', projOpen = false, showAll = false, dueSort = '';
   let secFilter = '', secPick = false;
   const flat = slug==='explosives' || slug==='academy';
   const MET = {open:0, today:0, over:0, week:0};
@@ -2289,6 +2290,9 @@ function renderDirHome(panel, slug){
     const fbar = `<div class="dh-filters">${[['active','Активные <span class="dh-n">'+baseOpen.length+'</span>'],['today','Сегодня <span class="dh-n">'+todayList.length+'</span>'],['overdue','Просроченные'+(odCount?' <span style="color:var(--bad);font-weight:600">'+odCount+'</span>':'')],['postponed','Отложенные <span class="dh-n">'+ppList.length+'</span>'],['all','Все']].map(([k,l])=>`<button type="button" data-tf="${k}" class="${tFilter===k?'on':''}">${l}</button>`).join('')}${flat?`<button type="button" data-pj="toggle" class="${projFilter||projOpen?'on':''}">${projFilter?esc(projFilter)+' ✕':'Проекты ▾'}</button>`:`<button type="button" data-sf="toggle" class="${secFilter||secPick?'on':''}">${secFilter?esc(secTitle(secFilter))+' ✕':'Отделы ▾'}</button>`}</div>`;
     const srow = (!flat && secPick && !secFilter) ? `<div class="dh-filters" style="margin-top:-2px">${keys.map(k=>`<button type="button" data-sf="${k}">${esc(secTitle(k))} <span class="dh-n">${bySec[k].length}</span></button>`).join('')||'<span class="empty">Отделов нет</span>'}</div>` : '';
     const prow = (flat && projOpen && !projFilter) ? `<div class="dh-filters" style="margin-top:-2px">${Object.keys(projCnt).sort().map(k=>`<button type="button" data-pj="${esc(k)}">${esc(k)} <span class="dh-n">${projCnt[k]}</span></button>`).join('')||'<span class="empty">Проектов нет</span>'}</div>` : '';
+    const sortFn = (x,y)=>{
+      if(dueSort){ const a=x.data.due||0, b=y.data.due||0; if(!a&&!b){} else if(!a) return 1; else if(!b) return -1; else if(a!==b) return dueSort==='asc' ? a-b : b-a; }
+      return (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)); };
     const rowHtml = d=>{ const t=d.data;
           const ttl = (typeof splitRecordText==='function' ? splitRecordText(t.text).title : '') || t.title || t.text || 'Без названия';
           const od = t.due && t.due < dayStart;
@@ -2299,13 +2303,13 @@ function renderDirHome(panel, slug){
             <span class="dh-tt">${esc(ttl)}${st}</span>
             ${projChip(t,d.id)}${dueChip(t,d.id,od)}${respChip(t,d.id)}
           </div>`; };
-    const thead = '<div class="dh-th"><span></span><span>№</span><span>Задача</span><span style="text-align:center">Проект</span><span style="text-align:center">Срок</span><span style="text-align:center">Ответственный</span></div>';
+    const thead = `<div class="dh-th"><span></span><span>№</span><span>Задача</span><span style="text-align:center">Проект</span><button type="button" data-dsort="1" class="dh-sortb" title="Сортировать по сроку">Срок ${dueSort==='asc'?'↑':dueSort==='desc'?'↓':'↕'}</button><span style="text-align:center">Ответственный</span></div>`;
     if(flat){
-      const list = open.slice().sort((x,y)=> (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)));
+      const list = open.slice().sort(sortFn);
       tEl.innerHTML = fbar + prow + (list.length ? `<div style="border:1px solid var(--border);border-radius:12px;overflow:hidden">${thead}${(showAll?list:list.slice(0,15)).map(rowHtml).join('')}</div>${list.length>15?`<div style="text-align:center;margin-top:10px"><button type="button" class="btn ghost" data-showall="1">${showAll?'Свернуть':'Открыть все ('+list.length+')'}</button></div>`:''}` : '<div class="empty">'+(projFilter?'В проекте открытых задач нет.':tFilter==='overdue'?'Просроченных задач нет.':tFilter==='today'?'На сегодня задач нет.':'Открытых задач нет.')+'</div>');
     } else
     tEl.innerHTML = fbar + srow + (secFilter ? keys.filter(k=>k===secFilter) : keys).map(k=>{
-      const list = bySec[k].slice().sort((x,y)=> (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)));
+      const list = bySec[k].slice().sort(sortFn);
       const color = SEC[k] || '#888780';
       const title = secTitle(k);
       let done = 0, all = 0;
@@ -2322,6 +2326,7 @@ function renderDirHome(panel, slug){
       </div>`;
     }).join('') || '<div class="empty">'+(tFilter==='overdue'?'Просроченных задач нет.':tFilter==='today'?'На сегодня задач нет.':'Открытых задач нет.')+'</div>';
     tEl.querySelectorAll('[data-tf]').forEach(b=> b.onclick = ()=>{ tFilter = b.dataset.tf; showAll = false; drawTasks(); });
+    tEl.querySelectorAll('[data-dsort]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); dueSort = dueSort==='asc' ? 'desc' : 'asc'; drawTasks(); });
     tEl.querySelectorAll('[data-showall]').forEach(b=> b.onclick = ()=>{ showAll = !showAll; drawTasks(); });
     tEl.querySelectorAll('[data-sf]').forEach(b=> b.onclick = ()=>{ const v=b.dataset.sf; if(v==='toggle'){ if(secFilter){ secFilter=''; secPick=false; } else secPick=!secPick; } else { secFilter=v; secPick=false; } drawTasks(); });
     tEl.querySelectorAll('[data-pj]').forEach(b=> b.onclick = ()=>{ const v=b.dataset.pj; if(v==='toggle'){ if(projFilter){ projFilter=''; projOpen=false; } else projOpen=!projOpen; } else { projFilter=v; projOpen=false; } drawTasks(); });
@@ -6738,7 +6743,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612022400';
+const APP_VERSION = '202612022500';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
