@@ -3379,14 +3379,19 @@ function openTaskModal(col, id, getter){
   autoGrowTextarea(titleEl);
   if(!v.text) titleEl.focus();
   const projEl = backdrop.querySelector('#mProj');
-  (async()=>{ try{
-    const names = new Set();
-    const ps = await db.collection('projects').where('direction','==',v.direction).get(); ps.docs.forEach(d=>{ const n=d.data().name; if(n) names.add(n); });
-    const ts = await db.collection('tasks').where('direction','==',v.direction).get(); ts.docs.forEach(d=>{ const n=d.data().project; if(n) names.add(n); });
-    const sel = backdrop.querySelector('#mProjSel'); const cur0 = v.project||''; const list = [...names]; if(cur0 && !names.has(cur0)) list.push(cur0);
-    sel.innerHTML = `<option value="">${isDept(v.direction)?'Без отдела':'Без проекта'}</option>` + list.sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"${n===cur0?' selected':''}>${String(n).replace(/</g,'&lt;')}</option>`).join('') + `<option value="__new__">+ Новый…</option>`;
-    sel.onchange = ()=>{ const pe = backdrop.querySelector('#mProj'); if(sel.value==='__new__'){ pe.style.display=''; pe.value=''; pe.focus(); } else { pe.style.display='none'; pe.value = sel.value; pe.dispatchEvent(new Event('blur')); } };
-  }catch(e){} })();
+  (function(){
+    const names = new Set(); let unsubs2 = [];
+    const fill = ()=>{
+      const sel = backdrop.querySelector('#mProjSel'); if(!sel) { unsubs2.forEach(u=>{try{u()}catch(e){}}); return; }
+      const cur0 = v.project||''; const list = [...names]; if(cur0 && !names.has(cur0)) list.push(cur0);
+      sel.innerHTML = `<option value="">${isDept(v.direction)?'Без отдела':'Без проекта'}</option>` + list.sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"${n===cur0?' selected':''}>${String(n).replace(/</g,'&lt;')}</option>`).join('') + `<option value="__new__">+ Новый…</option>`;
+      sel.onchange = ()=>{ const pe = backdrop.querySelector('#mProj'); if(sel.value==='__new__'){ pe.style.display=''; pe.value=''; pe.focus(); } else { pe.style.display='none'; pe.value = sel.value; pe.dispatchEvent(new Event('blur')); } };
+    };
+    try{
+      unsubs2.push(db.collection('projects').where('direction','==',v.direction).onSnapshot(sn=>{ sn.docs.forEach(d=>{ const n=d.data().name; if(n) names.add(n); }); fill(); }, ()=>{}));
+      unsubs2.push(db.collection('tasks').where('direction','==',v.direction).onSnapshot(sn=>{ sn.docs.forEach(d=>{ const n=d.data().project; if(n) names.add(n); }); fill(); }, ()=>{}));
+    }catch(e){}
+  })();
   projEl.addEventListener('blur', ()=>{
     const name = projEl.value.trim();
     patch({ project: name||null });
@@ -6711,7 +6716,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612021500';
+const APP_VERSION = '202612021600';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
