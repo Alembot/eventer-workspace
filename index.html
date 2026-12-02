@@ -339,6 +339,12 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-tt{flex:1 1 260px;min-width:0}
 .dh-mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
 .dh-add{margin-left:auto;background:#f08a24;color:#fff;border:none;border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.dh-add:hover{background:#e07a14}
+.dh-task,.dh-th{display:grid;grid-template-columns:10px 54px minmax(0,1fr) 170px 118px 130px;gap:8px;align-items:center}
+.dh-th{padding:6px 12px;font-size:11.5px;color:var(--fg-muted);border-bottom:1px solid var(--border);margin-bottom:2px}
+.dh-task .dh-oval,.dh-th+*{}
+.dh-task .dh-oval{display:block;width:100%;box-sizing:border-box;text-align:center;max-width:none}
+.dh-task .dh-tt{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:760px){.dh-th{display:none}.dh-task{display:flex;flex-wrap:wrap}.dh-task .dh-oval{display:inline-block;width:auto;max-width:48%}.dh-task .dh-tt{flex:1 1 60%}}
 .dh-oval{position:relative;display:inline-block;font-size:11.5px;border:1px solid var(--border);border-radius:99px;padding:1px 9px;color:var(--fg-muted);white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;cursor:pointer}.dh-oval:hover{border-color:var(--fg-muted)}.dh-oval.od{color:var(--bad);border-color:var(--bad)}.dh-oval select,.dh-oval input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 .dh-chip{font-size:11.5px;border:1px solid var(--border);border-radius:99px;padding:1px 8px;color:var(--fg-muted);white-space:nowrap}
 .dh-ck{font-size:12px;color:var(--fg-muted);white-space:nowrap}
@@ -2258,8 +2264,11 @@ function renderDirHome(panel, slug){
   function drawMetrics(){ const w=panel.querySelector('#dhWeek'); if(w) w.textContent=MET.week; }
   const ymd = ms=>{ if(!ms) return ''; const x=new Date(ms); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
   const projChip = (t,id)=>{ const cur=t.project||''; const all=[...new Set(tdocs.map(d=>d.data.project).filter(Boolean).concat(cur?[cur]:[]))].sort();
-    return `<label class="dh-oval" title="Сменить проект">${esc(cur||'+ проект')}<select data-pset="${esc(id)}"><option value="">— без проекта —</option>${all.map(k=>`<option value="${esc(k)}"${k===cur?' selected':''}>${esc(k)}</option>`).join('')}</select></label>`; };
-  const dueChip = (t,id,od)=> `<label class="dh-oval ${od&&t.status!=='done'?'od':''}" title="Сменить срок">${t.due?esc(new Date(t.due).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}).replace(/\s?г\.$/,'')):'+ срок'}<input type="date" data-dset="${esc(id)}" value="${ymd(t.due)}"></label>`;
+    return `<label class="dh-oval" title="Сменить проект">${esc(cur||'без проекта')}<select data-pset="${esc(id)}"><option value="">— без проекта —</option>${all.map(k=>`<option value="${esc(k)}"${k===cur?' selected':''}>${esc(k)}</option>`).join('')}</select></label>`; };
+  const dueChip = (t,id,od)=> `<label class="dh-oval ${od&&t.status!=='done'?'od':''}" title="Сменить срок">${t.due?esc(new Date(t.due).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}).replace(/\s?г\.$/,'')):'без срока'}<input type="date" data-dset="${esc(id)}" value="${ymd(t.due)}"></label>`;
+  const respChip = (t,id)=>{ const cur=t.responsible||''; const base = slug==='explosives' ? EXPL_PEOPLE.map(x=>x.name) : [...new Set(tdocs.map(d=>d.data.responsible).filter(Boolean))];
+    const all=[...new Set(base.concat(cur?[cur]:[]))];
+    return `<label class="dh-oval" title="Сменить ответственного">${esc(cur||'без ответств.')}<select data-rset="${esc(id)}"><option value="">— не назначен —</option>${all.map(k=>`<option value="${esc(k)}"${k===cur?' selected':''}>${esc(k)}</option>`).join('')}</select></label>`; };
   function drawTasks(){
     const baseOpen = tdocs.filter(d=>{ const t=d.data; return !t.parentId && t.status!=='done' && t.status!=='postponed' && !t.archived; });
     const odCount = baseOpen.filter(d=> d.data.due && d.data.due < dayStart).length;
@@ -2280,18 +2289,20 @@ function renderDirHome(panel, slug){
     const fbar = `<div class="dh-filters">${[['active','Активные <span class="dh-n">'+baseOpen.length+'</span>'],['today','Сегодня <span class="dh-n">'+todayList.length+'</span>'],['overdue','Просроченные'+(odCount?' <span style="color:var(--bad);font-weight:600">'+odCount+'</span>':'')],['postponed','Отложенные <span class="dh-n">'+ppList.length+'</span>'],['all','Все']].map(([k,l])=>`<button type="button" data-tf="${k}" class="${tFilter===k?'on':''}">${l}</button>`).join('')}${flat?`<button type="button" data-pj="toggle" class="${projFilter||projOpen?'on':''}">${projFilter?esc(projFilter)+' ✕':'Проекты ▾'}</button>`:`<button type="button" data-sf="toggle" class="${secFilter||secPick?'on':''}">${secFilter?esc(secTitle(secFilter))+' ✕':'Отделы ▾'}</button>`}</div>`;
     const srow = (!flat && secPick && !secFilter) ? `<div class="dh-filters" style="margin-top:-2px">${keys.map(k=>`<button type="button" data-sf="${k}">${esc(secTitle(k))} <span class="dh-n">${bySec[k].length}</span></button>`).join('')||'<span class="empty">Отделов нет</span>'}</div>` : '';
     const prow = (flat && projOpen && !projFilter) ? `<div class="dh-filters" style="margin-top:-2px">${Object.keys(projCnt).sort().map(k=>`<button type="button" data-pj="${esc(k)}">${esc(k)} <span class="dh-n">${projCnt[k]}</span></button>`).join('')||'<span class="empty">Проектов нет</span>'}</div>` : '';
-    const rowHtml = d=>{ const t=d.data, cl=Array.isArray(t.checklist)?t.checklist:[], dn=cl.filter(c=>c.done).length;
+    const rowHtml = d=>{ const t=d.data;
           const ttl = (typeof splitRecordText==='function' ? splitRecordText(t.text).title : '') || t.title || t.text || 'Без названия';
           const od = t.due && t.due < dayStart;
+          const st = t.status==='in_progress'?' <span class="dh-chip">в работе</span>':t.status==='approval'?' <span class="dh-chip">ждёт согласования</span>':t.status==='done'?' <span class="dh-chip">выполнена</span>':'';
           return `<div class="dh-task" data-id="${esc(d.id)}">
             <span class="dh-pd" style="background:${dot[t.priority||'medium']}"></span>
             <span class="dh-no">${t.no?'№'+esc(t.no):''}</span>
-            <span class="dh-tt">${esc(ttl)}</span>
-            <span class="dh-mk">${projChip(t,d.id)}${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${t.status==='done'?'<span class="dh-chip">выполнена</span>':''}${dueChip(t,d.id,od)}</span>
+            <span class="dh-tt">${esc(ttl)}${st}</span>
+            ${projChip(t,d.id)}${dueChip(t,d.id,od)}${respChip(t,d.id)}
           </div>`; };
+    const thead = '<div class="dh-th"><span></span><span>№</span><span>Задача</span><span style="text-align:center">Проект</span><span style="text-align:center">Срок</span><span style="text-align:center">Ответственный</span></div>';
     if(flat){
       const list = open.slice().sort((x,y)=> (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)));
-      tEl.innerHTML = fbar + prow + (list.length ? `<div style="border:1px solid var(--border);border-radius:12px;overflow:hidden">${list.map(rowHtml).join('')}</div>` : '<div class="empty">'+(projFilter?'В проекте открытых задач нет.':tFilter==='overdue'?'Просроченных задач нет.':tFilter==='today'?'На сегодня задач нет.':'Открытых задач нет.')+'</div>');
+      tEl.innerHTML = fbar + prow + (list.length ? `<div style="border:1px solid var(--border);border-radius:12px;overflow:hidden">${thead}${list.map(rowHtml).join('')}</div>` : '<div class="empty">'+(projFilter?'В проекте открытых задач нет.':tFilter==='overdue'?'Просроченных задач нет.':tFilter==='today'?'На сегодня задач нет.':'Открытых задач нет.')+'</div>');
     } else
     tEl.innerHTML = fbar + srow + (secFilter ? keys.filter(k=>k===secFilter) : keys).map(k=>{
       const list = bySec[k].slice().sort((x,y)=> (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)));
@@ -2307,15 +2318,7 @@ function renderDirHome(panel, slug){
             <div style="font-size:12px;color:var(--fg-muted)">${list.length} задач · ${pct}%</div>
             <div style="height:4px;background:${color}33;border-radius:2px;margin-top:5px"><div style="height:4px;width:${pct}%;background:${color};border-radius:2px"></div></div></div>
           <span style="flex:none;color:var(--fg-muted)">${isOpen?'▾':'▸'}</span></div>
-        ${isOpen ? list.map(d=>{ const t=d.data, cl=Array.isArray(t.checklist)?t.checklist:[], dn=cl.filter(c=>c.done).length;
-          const ttl = (typeof splitRecordText==='function' ? splitRecordText(t.text).title : '') || t.title || t.text || 'Без названия';
-          const od = t.due && t.due < dayStart;
-          return `<div class="dh-task" data-id="${esc(d.id)}">
-            <span class="dh-pd" style="background:${dot[t.priority||'medium']}"></span>
-            <span class="dh-no">${t.no?'№'+esc(t.no):''}</span>
-            <span class="dh-tt">${esc(ttl)}</span>
-            <span class="dh-mk">${projChip(t,d.id)}${t.status==='in_progress'?'<span class="dh-chip">в работе</span>':''}${t.status==='approval'?'<span class="dh-chip">ждёт согласования</span>':''}${t.status==='done'?'<span class="dh-chip">выполнена</span>':''}${dueChip(t,d.id,od)}</span>
-          </div>`; }).join('') : ''}
+        ${isOpen ? thead + list.map(rowHtml).join('') : ''}
       </div>`;
     }).join('') || '<div class="empty">'+(tFilter==='overdue'?'Просроченных задач нет.':tFilter==='today'?'На сегодня задач нет.':'Открытых задач нет.')+'</div>';
     tEl.querySelectorAll('[data-tf]').forEach(b=> b.onclick = ()=>{ tFilter = b.dataset.tf; drawTasks(); });
@@ -2324,6 +2327,7 @@ function renderDirHome(panel, slug){
     tEl.querySelectorAll('.dh-sh').forEach(h=> h.onclick = ()=>{ const k=h.dataset.k; if(secOpen.has(k)) secOpen.delete(k); else secOpen.add(k); drawTasks(); });
     tEl.querySelectorAll('.dh-oval').forEach(l=> l.onclick = e=> e.stopPropagation());
     tEl.querySelectorAll('[data-pset]').forEach(x=> x.onchange = ()=>{ colT.doc(x.dataset.pset).update({project: x.value||null}).catch(()=>{}); });
+    tEl.querySelectorAll('[data-rset]').forEach(x=> x.onchange = ()=>{ const pr = slug==='explosives' ? EXPL_PEOPLE.find(y=>y.name===x.value) : null; colT.doc(x.dataset.rset).update({responsible: x.value||'', responsibleEmail: (pr&&pr.email)||null}).catch(()=>{}); });
     tEl.querySelectorAll('[data-dset]').forEach(x=> x.onchange = ()=>{ colT.doc(x.dataset.dset).update({due: x.value ? (()=>{ const o=(tdocs.find(d=>d.id===x.dataset.dset)||{}).data||{}; const hm=o.due?new Date(o.due).toTimeString().slice(0,5):'00:00'; return new Date(x.value+'T'+hm+':00').getTime(); })() : null}).catch(()=>{}); });
     tEl.querySelectorAll('.dh-task').forEach(r=> r.onclick = ()=>{ const id=r.dataset.id; openTaskModal(colT, id, ()=>tdocs.find(d=>d.id===id)); });
   }
@@ -6733,7 +6737,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612022000';
+const APP_VERSION = '202612022100';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
