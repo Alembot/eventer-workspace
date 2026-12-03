@@ -2247,7 +2247,7 @@ function renderDirHome(panel, slug){
   const me = chatMyKey();
   panel.innerHTML = `
     <div class="dh-grid">
-      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта рекламы по чек-листу запуска"><span class="dl-l">Старт рекламы</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
+      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта рекламы по чек-листу запуска"><span class="dl-l">Старт рекламы</span><b class="dl-d">…</b><span class="dl-s" style="display:none"></span></button>':''}<button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
       <div class="dh-side">${(slug==='academy'||slug==='explosives') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
@@ -2382,12 +2382,12 @@ function renderDirHome(panel, slug){
       launchRefs = c.open.slice().sort((x,y)=>(y.due||9e15)-(x.due||9e15)).map(r=>r.ref).filter(Boolean);
       lBtn.classList.remove('bad','warn','good');
       lBtn.classList.toggle('on', tFilter==='launch');
-      if(!c.rows.length){ lBtn.querySelector('.dl-d').textContent='—'; lBtn.querySelector('.dl-s').textContent='чек-лист не заполнен'; return; }
-      if(!c.open.length){ lBtn.classList.add('good'); lBtn.querySelector('.dl-d').textContent='можно'; lBtn.querySelector('.dl-s').textContent='все стоп-факторы закрыты'; return; }
+      if(!c.rows.length){ lBtn.querySelector('.dl-d').textContent='—'; return; }
+      if(!c.open.length){ lBtn.classList.add('good'); lBtn.querySelector('.dl-d').textContent='можно'; return; }
       lBtn.classList.add(c.noDate.length||c.open.some(r=>r.over)?'bad':'warn');
       lBtn.querySelector('.dl-d').textContent = c.noDate.length ? 'не ясно' : fmtD(c.date);
       const hold = c.noDate[0] || c.last;
-      lBtn.querySelector('.dl-s').textContent = 'держит: '+(hold.t&&hold.t.no?'№'+hold.t.no+' ':'')+hold.text+(c.noDate.length?' (нет срока)':'')+' · готово '+c.doneN+'/'+c.rows.length;
+      lBtn.querySelector('.dl-s').textContent = c.noDate.length ? 'у стоп-фактора нет срока' : '';
     };
     const lOpen = ()=>{
       const c = lCalc(); const depts = [...new Set(c.rows.map(r=>r.dept||'Общее'))];
@@ -6800,7 +6800,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612030845';
+const APP_VERSION = '202612030915';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
