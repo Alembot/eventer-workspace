@@ -3390,7 +3390,8 @@ function openTaskModal(col, id, getter){
         <button class="modal-close" id="mClose">×</button>
       </div>
       <div class="modal-body">
-        ${collapsibleFieldHTML('mDesc', 'Описание', v.description, 'Описание задачи…')}
+        ${collapsibleFieldHTML('mWhy', 'Зачем', v.why || v.description, 'Что сломается или не случится без этой задачи…')}
+        ${collapsibleFieldHTML('mExpected', 'Результат', v.expected, 'Что должно быть на выходе — по этому закрываем задачу…')}
         <div class="modal-field">
           <div class="modal-label">${isDept(v.direction)?'Отдел':'Проект'}</div>
           <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Общие задачи':'Без проекта'}" autocomplete="off" style="display:none;margin-top:6px"/><select id="mProjSel" style="width:100%"><option value="${(v.project||'').replace(/"/g,'&quot;')}">${(v.project||(isDept(v.direction)?'Общие задачи':'Без проекта')).replace(/</g,'&lt;')}</option></select>
@@ -3431,7 +3432,6 @@ function openTaskModal(col, id, getter){
         </div>
         ${v.direction==='explosives' ? `<div class="modal-field"><div class="modal-label">Исполнитель</div>
           <select id="mExec"><option value="">— не указан —</option>${EXPL_PEOPLE.map(p=>`<option value="${p.name}" ${(v.executor||'')===p.name?'selected':''}>${p.name}</option>`).join('')}</select></div>` : ''}
-        ${collapsibleFieldHTML('mExpected', 'Ожидаемый результат', v.expected, 'Что должно быть на выходе…')}
         <div class="modal-field">
           <div class="modal-label">Чек-лист</div>
           <div class="task-checklist" id="mChecklist" style="border-top:none;padding:0;padding-left:0"></div>
@@ -3498,8 +3498,8 @@ function openTaskModal(col, id, getter){
     respEl.addEventListener('change', ()=>{ const pr = EXPL_PEOPLE.find(x=>x.name===respEl.value); patch({ responsible: respEl.value, responsibleEmail: pr && pr.email || null }); });
     const exEl = backdrop.querySelector('#mExec'); if(exEl) exEl.addEventListener('change', ()=> patch({ executor: exEl.value || null }));
   } else respEl.addEventListener('blur', ()=> patch({ responsible: respEl.value.trim() }));
-  wireCollapsibleField(backdrop, 'mDesc', 'Описание задачи…', (val)=> patch({ description: val||null }));
-  wireCollapsibleField(backdrop, 'mExpected', 'Что должно быть на выходе…', (val)=> patch({ expected: val||null }));
+  wireCollapsibleField(backdrop, 'mWhy', 'Что сломается или не случится без этой задачи…', (val)=> patch({ why: val||null, description: null }));
+  wireCollapsibleField(backdrop, 'mExpected', 'Что должно быть на выходе — по этому закрываем задачу…', (val)=> patch({ expected: val||null }));
   backdrop.querySelector('#mPri').addEventListener('change', e=> patch({ priority: e.target.value }));
   backdrop.querySelector('#mStatus').addEventListener('change', e=> patch({ status: e.target.value }));
   const checklistBox = backdrop.querySelector('#mChecklist');
@@ -6801,7 +6801,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031130';
+const APP_VERSION = '202612031000';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
