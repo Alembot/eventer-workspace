@@ -1273,7 +1273,7 @@ function tabsForDirBase(slug){
     ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
   ];
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
-  if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
+  if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='explosives'){
     const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы']];
     if(isAdmin()) t.push(['apps','Приложения'],['decisions','Решения'],['context','Контекст']);
@@ -2364,7 +2364,7 @@ function renderDirHome(panel, slug){
   const me = chatMyKey();
   panel.innerHTML = `
     <div class="dh-grid">
-      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта рекламы по чек-листу запуска"><span class="dl-l">Старт рекламы</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
+      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${(slug==='academy'||slug==='afisha')?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта рекламы по чек-листу запуска"><span class="dl-l">Старт рекламы</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
       <div class="dh-side">${(slug==='academy'||slug==='explosives'||slug==='afisha') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
@@ -2512,13 +2512,14 @@ function renderDirHome(panel, slug){
   unsubs['dh-tasks'] = colT.where('direction','==',slug).orderBy('ts','desc').limit(300).onSnapshot(snap=>{
     tdocs = snap.docs.map(d=>({id:d.id, data:d.data()})); drawTasks();
   }, err=>{ tEl.innerHTML = `<div class="empty">Нет доступа (${esc(err.code||'')}).</div>`; });
-  if(slug==='academy'){
+  if(slug==='academy'||slug==='afisha'){
     // --- Индикатор «Старт рекламы»: чек-лист запуска, прогноз даты по срокам задач стоп-факторов (решение 03.12.2026) ---
     let lItems = [], lLearn = [];
     const lBtn = panel.querySelector('#dhLaunch');
     const DAY = 86400000;
+    const L_TARGET = slug==='afisha' ? new Date(2027,1,1).getTime() : null; // цель старта рекламы Афиши: 1 февраля 2027
     const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
-    const coursePct = ()=>{ try{ if(!lLearn.length) return null; const ls=lLearn.filter(l=>l.data.kind!=='kairat'); return lrnReadiness(lrnStageCounts(lLearn), lrnMatCounts(ls), lLearn.length).pct; }catch(e){ return null; } };
+    const coursePct = ()=>{ try{ if(slug!=='academy' || !lLearn.length) return null; const ls=lLearn.filter(l=>l.data.kind!=='kairat'); return lrnReadiness(lrnStageCounts(lLearn), lrnMatCounts(ls), lLearn.length).pct; }catch(e){ return null; } };
     const lCalc = ()=>{
       const today = dayBounds(0), byId = Object.fromEntries(tdocs.map(d=>[d.id,d.data])), cp = coursePct();
       const rows = lItems.map(d=>({id:d.id, ...d.data})).sort((a,b)=>(a.order||0)-(b.order||0)).map(it=>{
@@ -2540,12 +2541,13 @@ function renderDirHome(panel, slug){
       launchRefs = c.open.slice().sort((x,y)=>(y.due||9e15)-(x.due||9e15)).map(r=>r.ref).filter(Boolean);
       lBtn.classList.remove('bad','warn','good');
       lBtn.classList.toggle('on', tFilter==='launch');
-      if(!c.rows.length){ lBtn.querySelector('.dl-d').textContent='—'; return; }
-      if(!c.open.length){ lBtn.classList.add('good'); lBtn.querySelector('.dl-d').textContent='можно'; return; }
-      lBtn.classList.add(c.noDate.length||c.open.some(r=>r.over)?'bad':'warn');
+      const tgt = L_TARGET ? 'цель '+fmtD(L_TARGET)+' 2027' : '';
+      if(!c.rows.length){ lBtn.querySelector('.dl-d').textContent = L_TARGET ? fmtD(L_TARGET) : '—'; lBtn.querySelector('.dl-s').textContent = L_TARGET ? 'цель · чек-лист пуст' : ''; return; }
+      if(!c.open.length){ lBtn.classList.add('good'); lBtn.querySelector('.dl-d').textContent='можно'; lBtn.querySelector('.dl-s').textContent = tgt; return; }
+      const late = L_TARGET && !c.noDate.length && c.date > L_TARGET;
+      lBtn.classList.add(c.noDate.length||late||c.open.some(r=>r.over)?'bad':'warn');
       lBtn.querySelector('.dl-d').textContent = c.noDate.length ? 'не ясно' : fmtD(c.date);
-      const hold = c.noDate[0] || c.last;
-      lBtn.querySelector('.dl-s').textContent = c.noDate.length ? 'у стоп-фактора нет срока' : '';
+      lBtn.querySelector('.dl-s').textContent = c.noDate.length ? 'у стоп-фактора нет срока' : (late ? 'позже цели · '+fmtD(L_TARGET) : tgt);
     };
     const lOpen = ()=>{
       const c = lCalc(); const depts = [...new Set(c.rows.map(r=>r.dept||'Общее'))];
@@ -2554,7 +2556,7 @@ function renderDirHome(panel, slug){
         <span style="width:18px;flex:none;color:${r.done?'var(--good)':(r.over?'var(--bad)':'var(--fg-muted)')}">${r.done?'✓':'○'}</span>
         <div style="flex:1;min-width:0"><div>${esc(r.text)}${r.stop?' <span class="pill" style="color:var(--bad);font-size:11px">стоп-фактор</span>':''}</div>
         <div style="font-size:12px;color:var(--fg-muted)">${r.auto==='course'?'считается сам: курс '+(c.cp==null?'—':c.cp+'%')+' из 85% · ':''}${r.t?('№'+esc(r.t.no||'')+' · срок '+(r.t.due?fmtD(r.t.due):'не задан')+(r.over?' · <span style="color:var(--bad)">просрочено</span>':'')):(r.ref?'задача не найдена':'отмечается вручную')}</div></div></div>`;
-      bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">Чек-лист запуска онлайна</div><h3 style="margin:0">Старт рекламы: ${c.open.length?(c.noDate.length?'не ясно':fmtD(c.date)):'можно'}</h3></div><button class="modal-close">×</button></div>
+      bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${slug==='afisha'?'Чек-лист запуска рекламы':'Чек-лист запуска онлайна'}</div><h3 style="margin:0">Старт рекламы: ${c.open.length?(c.noDate.length?'не ясно':fmtD(c.date)):'можно'}</h3></div><button class="modal-close">×</button></div>
         <div class="modal-body"><div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Дата = самый поздний срок незакрытых стоп-факторов + 1 день. Просроченная задача считается «сегодня» и сдвигает дату каждый день, пока её не закроют. Готово ${c.doneN} из ${c.rows.length}.</div>
         ${depts.map(dp=>`<div style="margin-top:10px"><div style="font-weight:600;margin-bottom:2px">${esc(dp)}</div>${c.rows.filter(r=>(r.dept||'Общее')===dp).map(line).join('')}</div>`).join('')}</div></div>`;
       document.body.appendChild(bg);
@@ -2562,8 +2564,8 @@ function renderDirHome(panel, slug){
     };
     if(lBtn) lBtn.addEventListener('click', ()=>{ tFilter = tFilter==='launch' ? 'active' : 'launch'; drawTasks(); });
     const _dt = drawTasks; drawTasks = function(){ _dt(); lDraw(); };
-    unsubs['dh-launch'] = db.collection('launch_items').where('direction','==','academy').onSnapshot(snap=>{ lItems = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
-    unsubs['dh-launch-lrn'] = db.collection('learning').where('direction','==','academy').onSnapshot(snap=>{ lLearn = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
+    unsubs['dh-launch'] = db.collection('launch_items').where('direction','==',slug).onSnapshot(snap=>{ lItems = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
+    if(slug==='academy') unsubs['dh-launch-lrn'] = db.collection('learning').where('direction','==','academy').onSnapshot(snap=>{ lLearn = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
   }
   if(slug==='academy'||slug==='explosives'||slug==='afisha'){
     const evEl = panel.querySelector('#dhEvList');
@@ -7049,7 +7051,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031800';
+const APP_VERSION = '202612031830';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
