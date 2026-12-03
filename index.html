@@ -4739,7 +4739,7 @@ async function budFetchPlan(year){
 }
 
 // ---- факт из учёта Alem по проекту «Академия Eventer» ----
-function budCalcFact(plan, ops, manual){
+function budCalcFact(plan, ops, manual, sales){
   manual = manual || {};
   const catToArt = {};
   plan.expenses.forEach(e=>{ const cats = budCatsFor(e.name); if(cats) cats.forEach(c=>{ if(!catToArt[c]) catToArt[c] = e.name; }); });
@@ -4755,7 +4755,7 @@ function budCalcFact(plan, ops, manual){
     if(BUD_FIN_CATS.test(cat) || !amt) return;
     opsCount++;
     if(amt>0){
-      if(BUD_INCOME_CATS.includes(cat)) incomeFact[m] += amt; else other[m] -= amt;
+      if(BUD_INCOME_CATS.includes(cat)){ if(!sales) incomeFact[m] += amt; } else other[m] -= amt;
     } else {
       const art = catToArt[cat];
       if(art) by[art][m] += -amt; else { other[m] += -amt; otherCats[cat] = (otherCats[cat]||0) - amt; }
@@ -4769,6 +4769,9 @@ function budCalcFact(plan, ops, manual){
       by[e.name] = [...Array(12).keys()].map(i=> Number(mm[i])||0);
     }
   });
+  // Доход в факте бюджета = оплаты из модуля «Продажи» (решение 30.11.2026: факт доходов = оплаты по дате оплаты).
+  // Поступления из банковского учёта по доходным статьям в этом случае не суммируем, чтобы не задвоить.
+  if(sales) sales.forEach(p=>{ const d = String(p.date||''); if(d.slice(0,4)!==String(plan.year)) return; const m = Number(d.slice(5,7))-1; if(m>=0&&m<12) incomeFact[m] += Number(p.amount)||0; });
   return { income:incomeFact, by, other, otherCats, isManual, opsCount };
 }
 function budModel(plan, fact){
@@ -4832,7 +4835,7 @@ function budTableHtml(M, canEdit){
   return `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;min-width:${260+groups.length*3*96}px">
     <thead>${head1}${head2}</thead>
     <tbody>
-      ${row('Доходы', incPlan, M.incomeFact, 'inc', { bold:true, toggle:'inc', note:'<span title="Факт по продуктам в учёте не делится">факт — общий</span>' })}
+      ${row('Доходы', incPlan, M.incomeFact, 'inc', { bold:true, toggle:'inc', note:'<span title="Факт доходов — оплаты из вкладки «Продажи»">факт — из «Продаж»</span>' })}
       ${BUD.open.inc ? M.income.map(x=> row(x.name, x.plan, null, 'inc', { indent:true })).join('') : ''}
       ${row('Расходы', expPlan, expFact, 'exp', { bold:true, toggle:'exp' })}
       ${BUD.open.exp ? M.expenses.map(e=> row(e.name, e.plan, e.fact, 'exp', Object.assign({ indent:true }, e.manual ? { note:'вручную', edit:e.name } : {}))).join('') + row('Прочие расходы учёта (нет в модели)', Array(12).fill(0), M.other, 'exp', { note: otherNote, indent:true }) : ''}
@@ -4880,7 +4883,7 @@ function budBindCommon(panel, doc, refresh){
 function renderBudgetPL(panel){
   if(!isRealAdmin()){ panel.innerHTML = '<div class="card"><div class="empty">Раздел доступен финансовому отделу.</div></div>'; return; }
   panel.innerHTML = '<div class="empty">Загружаю план из финансовой модели и факт из учёта…</div>';
-  const S = { ops:null, doc:null, plan:null, planErr:'', docs:{} };
+  const S = { ops:null, doc:null, plan:null, planErr:'', docs:{}, sales:[] };
   const keyOps = 'bud_ops', keyDoc = 'bud_doc';
   [keyOps, keyDoc].forEach(k=>{ if(unsubs[k]){ try{unsubs[k]()}catch(e){} delete unsubs[k]; } });
   let saving = false, lastSaved = '';
@@ -4896,7 +4899,7 @@ function renderBudgetPL(panel){
     const frozen = doc && doc.status && doc.status!=='draft' && doc.model && doc.model.plan;
     const plan = frozen ? doc.model.plan : S.plan;
     if(!plan) return { doc, M:null };
-    const fact = budCalcFact(plan, S.ops||[], (doc&&doc.manual)||{});
+    const fact = budCalcFact(plan, S.ops||[], (doc&&doc.manual)||{}, S.sales);
     return { doc, plan, M: budModel(plan, fact), frozen };
   }
   async function maybeSave(c){
@@ -4954,6 +4957,8 @@ function renderBudgetPL(panel){
       maybeSave(c);
     }
   }
+  if(unsubs['bud_sales']){ try{unsubs['bud_sales']()}catch(e){} }
+  unsubs['bud_sales'] = db.collection('sales_payments').where('direction','==','academy').onSnapshot(snap=>{ S.sales = snap.docs.map(d=>d.data()); draw(); }, ()=>{ S.sales = []; draw(); });
   unsubs[keyOps] = db.collection('fin_operations').onSnapshot(snap=>{ S.ops = snap.docs.map(d=>({ ...d.data(), id:d.id })); draw(); }, ()=>{ S.ops = []; draw(); });
   unsubs[keyDoc] = db.collection('fin_budget').onSnapshot(snap=>{ S.docs = {}; snap.docs.forEach(d=>{ S.docs[d.id] = { ...d.data(), id:d.id }; }); draw(); }, ()=>{ S.docs = {}; draw(); });
   loadPlan();
@@ -6959,7 +6964,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031500';
+const APP_VERSION = '202612031400';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
