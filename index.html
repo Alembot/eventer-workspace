@@ -119,6 +119,12 @@ button{font:inherit;cursor:pointer}
 .mkt-select{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;color:var(--fg);padding:8px 10px;font:inherit}
 .home-ind-wrap{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
 .home-ind-wrap .yeartabs{margin-bottom:0;flex-wrap:wrap}
+.home-bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 12px}
+.home-bar-t{font-size:16px;line-height:1;margin:0 4px 0 0;white-space:nowrap}
+.home-bar .yeartabs{margin-bottom:0;flex-wrap:wrap;gap:5px}
+.home-bar .yeartabs button{padding:4px 10px;font-size:13px}
+.home-bar .home-remind{gap:6px;margin-left:auto}
+.home-bar .remind-btn{font-size:13px;padding:4px 10px;text-decoration:none;display:inline-flex;align-items:center;border-radius:7px}
 .home-remind{display:flex;gap:10px;margin-left:auto}
 .remind-btn{position:relative;font:inherit;font-size:15px;font-weight:600;padding:7px 14px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;white-space:nowrap}
 .remind-btn .cnt{opacity:.6;font-weight:500;margin-left:4px}
@@ -1401,18 +1407,11 @@ function renderHome(panel){
   panel.innerHTML = `
     <div class="home-grid">
       <div class="home-col-main">
-        <div class="card">
-          <div class="home-ind-wrap">
-            <div class="yeartabs" id="homeIndicators"></div>
-            <div class="home-remind" id="homeRemind"></div>
-          </div>
+        <div class="card home-bar">
+          <h1 class="home-bar-t">Eventer Workspace</h1>
+          <div class="yeartabs" id="homeIndicators"></div>
+          <div class="home-remind" id="homeRemind"></div>
         </div>
-        <nav class="card" id="homeWorkspaceRecords" aria-label="Общие записи Workspace" style="padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <span>Workspace:</span>
-          <a href="#workspace/decisions">Решения</a>
-          <span aria-hidden="true">|</span>
-          <a href="#workspace/context">Контекст</a>
-        </nav>
         <div class="card">
           <div class="task-toolbar" style="justify-content:space-between">
             <div class="yeartabs" id="homeDayTabs">
@@ -1665,7 +1664,9 @@ function renderHome(panel){
     const ideasOpen = ideaDocsHome.filter(d=> ideaOpen(d.data));
     const ideasDue = ideasOpen.filter(d=> ideaDue(d.data)).length;
     remindEl.innerHTML = `
-      <button class="remind-btn ${ideasDue?'has-due':''}" id="homeIdeasBtn" title="Открыть идеи">Идеи<span class="cnt">${ideasOpen.length}</span>${ideasDue?`<span class="due">${ideasDue}</span>`:''}</button>`;
+      <button class="remind-btn ${ideasDue?'has-due':''}" id="homeIdeasBtn" title="Открыть идеи">Идеи<span class="cnt">${ideasOpen.length}</span>${ideasDue?`<span class="due">${ideasDue}</span>`:''}</button>
+      <a class="remind-btn" href="#workspace/decisions" title="Общие решения Workspace">Решения</a>
+      <a class="remind-btn" href="#workspace/context" title="Общий контекст Workspace">Контекст</a>`;
     remindEl.querySelector('#homeIdeasBtn').addEventListener('click', ()=>{ location.hash = '#ideas'; });
   }
   const unsubIdeasHome = db.collection('context').where('idea','==',true).onSnapshot(snap=>{
@@ -2575,7 +2576,6 @@ function render(){
     clearUnsubs();
     const main = document.getElementById('main');
     main.innerHTML = `
-      <div class="header"><div><div class="eyebrow">главная</div><h1>Eventer Workspace</h1></div></div>
       <div id="panel"></div>`;
     renderHome(document.getElementById('panel'));
     return;
@@ -6799,7 +6799,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612030900';
+const APP_VERSION = '202612031100';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
