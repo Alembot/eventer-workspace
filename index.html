@@ -2407,7 +2407,7 @@ function renderDirHome(panel, slug){
     const prio = {high:0, medium:1, low:2}, dot = {high:'#d64545', medium:'#e0a32e', low:'#9a9a94'};
     const keys = Object.keys(bySec).sort((x,y)=> (x==='0')-(y==='0') || x-y);
     const secTitle = k=> k==='0' ? 'Общие задачи' : ((bySec[k]&&bySec[k][0].data.section)||'').replace(/^\s*\d+\.\s*/,'');
-    const fbar = `<div class="dh-filters">${[['active','Активные <span class="dh-n">'+baseOpen.length+'</span>'],['today','Сегодня <span class="dh-n">'+todayList.length+'</span>'],['overdue','Просроченные'+(odCount?' <span style="color:var(--bad);font-weight:600">'+odCount+'</span>':'')],['postponed','Отложенные <span class="dh-n">'+ppList.length+'</span>'],['all','Все']].map(([k,l])=>`<button type="button" data-tf="${k}" class="${tFilter===k?'on':''}">${l}</button>`).join('')}${flat?`<button type="button" data-pj="toggle" class="${projFilter||projOpen?'on':''}">${projFilter?esc(projFilter)+' ✕':'Проекты ▾'}</button>`:`<button type="button" data-sf="toggle" class="${secFilter||secPick?'on':''}">${secFilter?esc(secTitle(secFilter))+' ✕':'Отделы ▾'}</button>`}</div>`;
+    const fbar = `<div class="dh-filters">${[['active','Активные <span class="dh-n">'+baseOpen.length+'</span>'],['today','Сегодня <span class="dh-n">'+todayList.length+'</span>'],['overdue','Просроченные <span class="dh-n"'+(odCount?' style="color:var(--bad);font-weight:600"':'')+'>'+odCount+'</span>'],['postponed','Отложенные <span class="dh-n">'+ppList.length+'</span>'],['all','Все <span class="dh-n">'+tdocs.filter(d=> !d.data.parentId && !d.data.archived).length+'</span>']].map(([k,l])=>`<button type="button" data-tf="${k}" class="${tFilter===k?'on':''}">${l}</button>`).join('')}${flat?`<button type="button" data-pj="toggle" class="${projFilter||projOpen?'on':''}">${projFilter?esc(projFilter)+' <span class="dh-n">'+(projCnt[projFilter]||0)+'</span> ✕':'Проекты ▾'}</button>`:`<button type="button" data-sf="toggle" class="${secFilter||secPick?'on':''}">${secFilter?esc(secTitle(secFilter))+' <span class="dh-n">'+((bySec[secFilter]||[]).length)+'</span> ✕':'Отделы ▾'}</button>`}</div>`;
     const srow = (!flat && secPick && !secFilter) ? `<div class="dh-filters" style="margin-top:-2px">${keys.map(k=>`<button type="button" data-sf="${k}">${esc(secTitle(k))} <span class="dh-n">${bySec[k].length}</span></button>`).join('')||'<span class="empty">Отделов нет</span>'}</div>` : '';
     const prow = (flat && projOpen && !projFilter) ? `<div class="dh-filters" style="margin-top:-2px">${Object.keys(projCnt).sort().map(k=>`<button type="button" data-pj="${esc(k)}">${esc(k)} <span class="dh-n">${projCnt[k]}</span></button>`).join('')||'<span class="empty">Проектов нет</span>'}</div>` : '';
     const sortFn = (x,y)=>{
@@ -5359,7 +5359,7 @@ function mktDevSpan(fact, plan){
 const MKT_GROUPS = [
   ['Маркетинг', [['kpi','KPI'],['funnel','Воронка'],['campaigns','Рекламные кампании'],['readiness','Готовность к запуску'],['mplan','Маркетинг-план'],['strategy','Коммуникационная стратегия'],['brandbook','Брендбук'],['research','Исследования'],['content','Контент-план'],['creatives','Креативы и тесты']]],
   ['Фабрика', [['fconv','Конвейер'],['fads','Таргет'],['fassets','Материалы']]],
-  ['Продажи',   [['scripts','Скрипты'],['objections','Возражения'],['consults','Консультации'],['orgs','Организации'],['plan','План продаж']]],
+  ['Продажи',   [['plan','План продаж'],['scripts','Скрипты'],['objections','Возражения'],['consults','Консультации'],['orgs','Организации']]],
 ];
 const MKT_LISTS = {
   campaigns: { add:'Добавить кампанию', empty:'Кампаний пока нет.', title:'name', fields:[
@@ -5689,6 +5689,8 @@ function mktGroupSubs(){ const g = MKT_GROUPS.find(x=> x[0]===(mktMode==='sales'
 function renderMarketing(panel, dirSlug, mode){
   mktDirSlug = dirSlug;
   mktMode = mode==='sales' ? 'sales' : mode==='factory' ? 'factory' : 'marketing';
+  if(mktMode==='sales' && window.__mktLastMode!=='sales') mktSub = 'plan';
+  window.__mktLastMode = mktMode;
   if(!mktGroupSubs().some(x=>x[0]===mktSub)) mktSub = mktGroupSubs()[0][0];
   panel.innerHTML = `<div class="empty">Загружаю раздел «Маркетинг и продажи»…</div>`;
   let mainDoc = null, items = [];
@@ -6995,7 +6997,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031600';
+const APP_VERSION = '202612031630';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
