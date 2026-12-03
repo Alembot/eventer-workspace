@@ -1579,7 +1579,7 @@ function renderHome(panel){
     taskListEl.querySelectorAll('.home-due').forEach(l=>{
       l.addEventListener('click', e=>{ e.stopPropagation(); const i=l.querySelector('input[type=date]'); if(i && typeof i.showPicker==='function'){ e.preventDefault(); try{ i.showPicker(); }catch(err){ try{ i.focus(); i.click(); }catch(_){} } } });
       const inp = l.querySelector('input[type=date]');
-      inp.addEventListener('click', e=> e.stopPropagation());
+      inp.addEventListener('click', e=>{ e.stopPropagation(); if(typeof inp.showPicker==='function'){ e.preventDefault(); try{ inp.showPicker(); }catch(_){} } });
       inp.addEventListener('change', ()=>{
         const id = inp.dataset.hdue; const o = (allDocs.find(d=>d.id===id)||{}).data||{};
         const hm = o.due ? new Date(o.due).toTimeString().slice(0,5) : '00:00';
@@ -7115,7 +7115,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612032000';
+const APP_VERSION = '202612032030';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
