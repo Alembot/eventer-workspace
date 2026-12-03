@@ -373,6 +373,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
 .dh-launch{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;background:var(--card,transparent);border:1px solid var(--border);border-radius:12px;padding:6px 12px;font:inherit;cursor:pointer;line-height:1.15;text-align:right}.dh-launch .dl-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)}.dh-launch .dl-d{font-size:20px;font-weight:700}.dh-launch .dl-s{font-size:11px;color:var(--fg-muted);max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dh-launch.bad .dl-d{color:var(--bad)}.dh-launch.warn .dl-d{color:var(--warn)}.dh-launch.good .dl-d{color:var(--good)}.dh-launch.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.dh-launch .dl-s:empty{display:none}.dh-launch+.dh-add{margin-left:10px;align-self:center}
 .dh-sw{margin-left:auto;display:flex;gap:8px;align-items:center;min-width:0}.dh-sw .dh-add{margin-left:0;flex:none}.dh-search{width:150px;min-width:0;border:1px solid var(--border);border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;background:var(--card,transparent);color:inherit}.dh-search:focus{outline:none;border-color:#f08a24}.dh-sres{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin:0 0 10px}.dh-sres .dh-task{cursor:pointer}.dh-sres .dh-snone{padding:12px;color:var(--muted,#888);font-size:13px}@media(max-width:700px){.dh-search{width:100%;flex:1}.dh-sw{flex:1}}
+.help-toc-h{font-size:18px;font-weight:600;margin:4px 0 2px}.help-row{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:10px 4px;font:inherit;color:inherit;cursor:pointer}.help-row:hover .help-rt{text-decoration:underline}.help-n{flex:none;min-width:26px;color:var(--fg-muted)}.help-rt{font-weight:500}.help-back{background:none;border:0;padding:0 0 10px;font:inherit;color:#c4621a;cursor:pointer}.help-h{margin:2px 0 12px;font-size:20px}.help-art .help-b{padding:0;font-size:15px}.help-nav{display:flex;justify-content:space-between;gap:10px;margin-top:22px;padding-top:12px;border-top:1px solid var(--border)}.help-nav button{background:none;border:0;font:inherit;font-size:13px;color:#c4621a;cursor:pointer;text-align:left}
 .help-card{max-width:820px}.help-q{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;padding:11px 14px;font:inherit;font-size:15px;background:var(--card,transparent);color:inherit;margin-bottom:12px}.help-q:focus{outline:none;border-color:#f08a24}.help-g{margin:14px 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-muted)}.help-a{border:1px solid var(--border);border-radius:10px;margin-bottom:6px;overflow:hidden}.help-t{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;padding:11px 14px;font:inherit;font-weight:600;color:inherit;cursor:pointer}.help-b{padding:0 14px 14px;white-space:pre-wrap;line-height:1.5;font-size:14px}.help-ask{margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}.help-ask-h{font-weight:600;margin-bottom:8px}.help-ask textarea{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font:inherit;background:var(--card,transparent);color:inherit;resize:vertical}.help-ask-row{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}.help-st{font-size:13px;color:var(--fg-muted)}
 .dh-add{margin-left:auto;background:#f08a24;color:#fff;border:none;border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.dh-add:hover{background:#e07a14}
 .dh-task,.dh-th{display:grid;grid-template-columns:10px 54px minmax(0,1fr) 170px 118px 130px;gap:8px;align-items:center}
@@ -1930,14 +1931,23 @@ function renderHelp(panel){
     for(const w0 of ws){ const w=stem(w0); if(t.includes(w)) sc+=5; if(k.includes(w)) sc+=3; if(b.includes(w)) sc+=1; } return sc; };
   function draw(){
     const q = qEl.value.trim();
+    const num = a=> arts.indexOf(a)+1;
+    const cur = openId && arts.find(a=>a.id===openId);
+    if(cur && !q){
+      const k = arts.indexOf(cur);
+      listEl.innerHTML = `<button type="button" class="help-back">← Содержание</button><div class="help-art"><div class="help-g">${esc(cur.group||'')}</div><h2 class="help-h">${num(cur)}. ${esc(cur.title)}</h2><div class="help-b">${esc(cur.body)}</div>
+        <div class="help-nav">${k>0?`<button type="button" data-go="${esc(arts[k-1].id)}">← ${num(arts[k-1])}. ${esc(arts[k-1].title)}</button>`:'<span></span>'}${k<arts.length-1?`<button type="button" data-go="${esc(arts[k+1].id)}">${num(arts[k+1])}. ${esc(arts[k+1].title)} →</button>`:''}</div></div>`;
+      listEl.querySelector('.help-back').onclick = ()=>{ openId=null; draw(); };
+      listEl.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=>{ openId=b.dataset.go; draw(); window.scrollTo({top:0}); });
+      return;
+    }
     let list = arts.slice();
     if(q){ const ws = words(q); list = list.map(a=>({a, s:score(a,ws)})).filter(x=>x.s>0).sort((x,y)=>y.s-x.s).map(x=>x.a); }
     if(!list.length){ listEl.innerHTML = `<div class="empty">${arts.length ? 'По этому запросу статей нет. Опишите вопрос ниже — главный менеджер ответит.' : 'Справочник наполняется. Напишите вопрос ниже — главный менеджер ответит.'}</div>`; return; }
     let lastG = null;
-    listEl.innerHTML = list.map(a=>{ const g = (!q && a.group && a.group!==lastG) ? (lastG=a.group, `<div class="help-g">${esc(a.group)}</div>`) : '';
-      const on = openId===a.id || (q && list.length===1);
-      return g + `<div class="help-a ${on?'on':''}" data-id="${esc(a.id)}"><button type="button" class="help-t"><span>${esc(a.title)}</span><span class="help-ch">${on?'▾':'▸'}</span></button>${on?`<div class="help-b">${esc(a.body)}</div>`:''}</div>`; }).join('');
-    listEl.querySelectorAll('.help-t').forEach(b=> b.onclick = ()=>{ const id=b.parentElement.dataset.id; openId = openId===id ? null : id; draw(); });
+    listEl.innerHTML = (q?'':'<div class="help-toc-h">Содержание</div>') + list.map(a=>{ const g = (!q && a.group && a.group!==lastG) ? (lastG=a.group, `<div class="help-g">${esc(a.group)}</div>`) : '';
+      return g + `<button type="button" class="help-row" data-id="${esc(a.id)}"><span class="help-n">${num(a)}.</span><span class="help-rt">${esc(a.title)}</span></button>`; }).join('');
+    listEl.querySelectorAll('.help-row').forEach(b=> b.onclick = ()=>{ openId=b.dataset.id; qEl.value=''; draw(); window.scrollTo({top:0}); });
   }
   qEl.oninput = draw;
   if(db) unsubs['help'] = db.collection('help_articles').onSnapshot(snap=>{
@@ -7115,7 +7125,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612032030';
+const APP_VERSION = '202612032100';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
