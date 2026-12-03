@@ -5328,7 +5328,7 @@ function mktDevSpan(fact, plan){
 const MKT_GROUPS = [
   ['Маркетинг', [['kpi','KPI'],['funnel','Воронка'],['campaigns','Рекламные кампании'],['readiness','Готовность к запуску'],['mplan','Маркетинг-план'],['strategy','Коммуникационная стратегия'],['brandbook','Брендбук'],['research','Исследования'],['content','Контент-план'],['creatives','Креативы и тесты']]],
   ['Фабрика', [['fconv','Конвейер'],['fads','Таргет'],['fassets','Материалы']]],
-  ['Продажи',   [['scripts','Скрипты'],['objections','Возражения'],['consults','Консультации'],['orgs','Организации'],['plan','План продаж']]],
+  ['Продажи',   [['plan','План продаж'],['scripts','Скрипты'],['objections','Возражения'],['consults','Консультации'],['orgs','Организации']]],
 ];
 const MKT_LISTS = {
   campaigns: { add:'Добавить кампанию', empty:'Кампаний пока нет.', title:'name', fields:[
@@ -5658,6 +5658,8 @@ function mktGroupSubs(){ const g = MKT_GROUPS.find(x=> x[0]===(mktMode==='sales'
 function renderMarketing(panel, dirSlug, mode){
   mktDirSlug = dirSlug;
   mktMode = mode==='sales' ? 'sales' : mode==='factory' ? 'factory' : 'marketing';
+  if(mktMode==='sales' && window.__mktLastMode!=='sales') mktSub = 'plan';
+  window.__mktLastMode = mktMode;
   if(!mktGroupSubs().some(x=>x[0]===mktSub)) mktSub = mktGroupSubs()[0][0];
   panel.innerHTML = `<div class="empty">Загружаю раздел «Маркетинг и продажи»…</div>`;
   let mainDoc = null, items = [];
@@ -6964,7 +6966,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031415';
+const APP_VERSION = '202612031420';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
