@@ -2937,7 +2937,7 @@ function renderTasks(panel, dirSlug){
           </div>
           <div class="task-title ${v.status==='done'?'done':''}">${(v.text||'').replace(/</g,'&lt;')}</div>
           <div class="task-meta">
-            <button class="task-proj">${v.project ? v.project.replace(/</g,'&lt;') : (isDept(dirSlug)?'Без отдела':'Без проекта')}</button>
+            <button class="task-proj">${v.project ? v.project.replace(/</g,'&lt;') : (isDept(dirSlug)?'Общие задачи':'Без проекта')}</button>
             <button class="task-pp" title="${v.status==='postponed'?'Вернуть в активные':'Отложить'}">${v.status==='postponed'?'▶':'⏸'}</button>
             <button class="task-due" data-due="${v.due||''}">${v.due?(v.hasDueTime?fmtDueTime(v.due):fmtDue(v.due)):'+ срок'}</button>
             <button class="task-del" title="Удалить">×</button>
@@ -3006,7 +3006,7 @@ function renderTasks(panel, dirSlug){
         const known = projectNamesFor(dirSlug, [...dirProjectNames, ...allDocs.map(d=>d.data.project)]);
         const { menu, close } = openFloatingMenu(btn, m=>{
           m.innerHTML = `
-            <button class="fm-item ${!curProj?'sel':''}" data-v="">${isDept(dirSlug)?'Без отдела':'Без проекта'}</button>
+            <button class="fm-item ${!curProj?'sel':''}" data-v="">${isDept(dirSlug)?'Общие задачи':'Без проекта'}</button>
             ${known.map(p=>`<button class="fm-item ${p===curProj?'sel':''}" data-v="${p.replace(/"/g,'&quot;')}">${p.replace(/</g,'&lt;')}</button>`).join('')}
             ${dirSlug==='afisha' ? '' : `<div class="fm-sep"></div><div class="fm-addrow"><input type="text" placeholder="${isDept(dirSlug)?'Новый отдел…':'Новый проект…'}" class="fmNewProj"/><button class="btn" style="padding:5px 9px">+</button></div>`}`;
           m.querySelectorAll('.fm-item').forEach(opt=>{
@@ -3395,7 +3395,7 @@ function openTaskModal(col, id, getter){
         ${collapsibleFieldHTML('mDesc', 'Описание', v.description, 'Описание задачи…')}
         <div class="modal-field">
           <div class="modal-label">${isDept(v.direction)?'Отдел':'Проект'}</div>
-          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}" autocomplete="off" style="display:none;margin-top:6px"/><select id="mProjSel" style="width:100%"><option value="${(v.project||'').replace(/"/g,'&quot;')}">${(v.project||(isDept(v.direction)?'Без отдела':'Без проекта')).replace(/</g,'&lt;')}</option></select>
+          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Общие задачи':'Без проекта'}" autocomplete="off" style="display:none;margin-top:6px"/><select id="mProjSel" style="width:100%"><option value="${(v.project||'').replace(/"/g,'&quot;')}">${(v.project||(isDept(v.direction)?'Общие задачи':'Без проекта')).replace(/</g,'&lt;')}</option></select>
         </div>
         <div class="modal-row">
           <div class="modal-field" style="flex:1;min-width:100px">
@@ -3468,7 +3468,7 @@ function openTaskModal(col, id, getter){
     const fill = ()=>{
       const sel = backdrop.querySelector('#mProjSel'); if(!sel) { unsubs2.forEach(u=>{try{u()}catch(e){}}); return; }
       const cur0 = v.project||''; const list = [...names]; if(cur0 && !names.has(cur0)) list.push(cur0);
-      sel.innerHTML = `<option value="">${isDept(v.direction)?'Без отдела':'Без проекта'}</option>` + list.sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"${n===cur0?' selected':''}>${String(n).replace(/</g,'&lt;')}</option>`).join('') + `<option value="__new__">+ Новый…</option>`;
+      sel.innerHTML = `<option value="">${isDept(v.direction)?'Общие задачи':'Без проекта'}</option>` + list.sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"${n===cur0?' selected':''}>${String(n).replace(/</g,'&lt;')}</option>`).join('') + `<option value="__new__">+ Новый…</option>`;
       sel.onchange = ()=>{ const pe = backdrop.querySelector('#mProj'); if(sel.value==='__new__'){ pe.style.display=''; pe.value=''; pe.focus(); } else { pe.style.display='none'; pe.value = sel.value; pe.dispatchEvent(new Event('blur')); } };
     };
     try{
@@ -6800,7 +6800,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031100';
+const APP_VERSION = '202612030945';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
