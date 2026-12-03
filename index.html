@@ -2416,7 +2416,7 @@ function renderDirHome(panel, slug){
     const rowHtml = d=>{ const t=d.data;
           const ttl = (typeof splitRecordText==='function' ? splitRecordText(t.text).title : '') || t.title || t.text || 'Без названия';
           const od = t.due && t.due < dayStart;
-          const st = t.status==='in_progress'?' <span class="dh-chip">в работе</span>':t.status==='approval'?' <span class="dh-chip">ждёт согласования</span>':t.status==='done'?' <span class="dh-chip">выполнена</span>':'';
+          const st = t.status==='in_progress'?' <span class="dh-chip">в работе</span>':t.status==='approval'?' <span class="dh-chip">ждёт согласования</span>':t.status==='review'?' <span class="dh-chip">на проверке</span>':t.status==='done'?' <span class="dh-chip">выполнена</span>':'';
           return `<div class="dh-task" data-id="${esc(d.id)}">
             <span class="dh-pd" style="background:${dot[t.priority||'medium']}"></span>
             <span class="dh-no">${t.no?'№'+esc(t.no):''}</span>
@@ -2463,6 +2463,7 @@ function renderDirHome(panel, slug){
       const nextNo = tdocs.reduce((mx,d)=> Math.max(mx, d.data.no||0), 0) + 1;
       const draft = { text:'', direction:slug, project:(flat && projFilter) ? projFilter : null, due:null, status:'active', priority:'medium', responsible:'', expected:'', checklist:[], no:nextNo, ts: Date.now() };
       if(slug==='explosives' && !isAdmin() && currentProfile){ const me = EXPL_PEOPLE.find(x=>x.email && x.email.toLowerCase()===String(currentProfile.email||'').toLowerCase()); draft.responsible = me ? me.name : ''; draft.responsibleEmail = currentProfile.email || null; }
+      draft.creator = taskMe();
       const ref = await colT.add(draft);
       openTaskModal(colT, ref.id, ()=> tdocs.find(d=>d.id===ref.id) || { id:ref.id, data:draft });
     }catch(e){ alert('Не удалось создать задачу: '+(e&&e.code||e)); }
@@ -2784,7 +2785,7 @@ function render(){
 const EXPL_PEOPLE = [{name:'Даурен Ахметов',email:'ads.akhmetov@gmail.com'},{name:'Нариман'},{name:'Тимур'},{name:'Кайрат'}];
 const DEPT_DIRS = ['afisha','academy'];
 const isDept = slug => DEPT_DIRS.includes(slug);
-const PROJECT_ORDER = { afisha:['Афиша Фронт','Афиша Бэк','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
+const PROJECT_ORDER = { afisha:['Афиша Фронт','Eventer DataBase','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
 function projectNamesFor(slug, names){ const o=PROJECT_ORDER[slug]||[]; const u=[...new Set(names.filter(Boolean))]; return u.sort((a,b)=>{ const ia=o.indexOf(a), ib=o.indexOf(b); if(ia<0&&ib<0) return a.localeCompare(b,'ru'); if(ia<0) return 1; if(ib<0) return -1; return ia-ib; }); }
 const TASK_FILTERS = [['active','Активные'],['all','Все'],['overdue','Просроченные'],['postponed','Отложенные']];
 const PRIORITY_LABELS = { high:'Высокий', medium:'Средний', low:'Низкий' };
@@ -2891,13 +2892,16 @@ function isOverdue(t){
 // had a checklist in the old Workspace). Shared rendering + wiring for both the
 // inline expand panel and the full task-form modal.
 function escHtml(s){ return (s||'').replace(/</g,'&lt;'); }
+function taskMe(){ if(typeof isRealAdmin==='function' && isRealAdmin()) return 'Кайрат'; const p=currentProfile||{}; return p.full_name||p.name||p.email||'Сотрудник'; }
+function taskIsSetter(v){ const me=taskMe(); return (typeof isRealAdmin==='function' && isRealAdmin()) || (!!v.creator && v.creator===me); }
+function ciWho(c){ if(!c||!c.done||!c.by) return ''; const d=c.at?new Date(c.at).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.',''):''; return `<span style="font-size:11px;color:var(--fg-muted);margin-left:6px;white-space:nowrap">${escHtml(c.by)}${d?', '+d:''}</span>`; }
 function checklistItemHTML(c, i, opts){
   opts = opts || {};
   const subs = Array.isArray(c.items) ? c.items : [];
-  const subRows = subs.map((s,j)=>`<div class="ci" data-j="${j}"><input type="checkbox" ${s.done?'checked':''}/><span class="ct ${s.done?'done':''}">${escHtml(s.text)}</span><button class="ci-del">×</button></div>`).join('');
+  const subRows = subs.map((s,j)=>`<div class="ci" data-j="${j}"><input type="checkbox" ${s.done?'checked':''}/><span class="ct ${s.done?'done':''}">${escHtml(s.text)}${ciWho(s)}</span><button class="ci-del">×</button></div>`).join('');
   const addSubRow = opts.allowAddSub ? `<div class="ci-sub-add"><input type="text" placeholder="Добавить пункт…" class="ciSubInput"/><button class="btn ghost ciSubAdd" style="padding:4px 8px">+</button></div>` : '';
   return `<div class="ci-block" data-i="${i}">
-    <div class="ci"><input type="checkbox" ${c.done?'checked':''}/><span class="ct ${c.done?'done':''}">${escHtml(c.text)}</span><button class="ci-del">×</button></div>
+    <div class="ci"><input type="checkbox" ${c.done?'checked':''}/><span class="ct ${c.done?'done':''}">${escHtml(c.text)}${ciWho(c)}</span><button class="ci-del">×</button></div>
     ${(subs.length || opts.allowAddSub)?`<div class="ci-sub">${subRows}</div>`:''}
     ${addSubRow}
   </div>`;
@@ -2907,8 +2911,8 @@ function wireChecklistBlocks(container, list, save, rerender){
     const i = Number(block.dataset.i);
     const mainRow = block.querySelector(':scope > .ci');
     mainRow.querySelector('input[type=checkbox]').addEventListener('change', e=>{
-      list[i] = { ...list[i], done: e.target.checked };
-      save();
+      list[i] = { ...list[i], done: e.target.checked, by: e.target.checked ? taskMe() : null, at: e.target.checked ? Date.now() : null };
+      save(); if(rerender) rerender();
     });
     mainRow.querySelector('.ci-del').addEventListener('click', ()=>{
       list.splice(i,1);
@@ -2918,7 +2922,7 @@ function wireChecklistBlocks(container, list, save, rerender){
       const j = Number(subRow.dataset.j);
       subRow.querySelector('input[type=checkbox]').addEventListener('change', e=>{
         const items = (list[i].items||[]).slice();
-        items[j] = { ...items[j], done: e.target.checked };
+        items[j] = { ...items[j], done: e.target.checked, by: e.target.checked ? taskMe() : null, at: e.target.checked ? Date.now() : null };
         list[i] = { ...list[i], items };
         save();
       });
@@ -3263,6 +3267,7 @@ function renderTasks(panel, dirSlug){
           const nextNo = allDocs.reduce((mx,d)=> Math.max(mx, d.data.no||0), 0) + 1;
           const draft = { text:'', direction:dirSlug, project:null, due:null, status:'active', priority:'medium', responsible:'', expected:'', checklist:[], no:nextNo, ts: Date.now() };
           if(dirSlug==='explosives' && !isAdmin() && currentProfile){ const me = EXPL_PEOPLE.find(x=>x.email && x.email.toLowerCase()===String(currentProfile.email||'').toLowerCase()); draft.responsible = me ? me.name : ''; draft.responsibleEmail = currentProfile.email || null; }
+          draft.creator = taskMe();
           const ref = await col.add(draft);
           openTaskModal(col, ref.id, ()=> allDocs.find(d=>d.id===ref.id) || { id:ref.id, data:draft });
         }catch(e){ alert('Не удалось создать задачу: '+(e&&e.code||e)); }
@@ -3537,16 +3542,19 @@ function openTaskModal(col, id, getter){
             <div class="modal-label">Статус</div>
             <select id="mStatus">
               <option value="approval" ${status==='approval'?'selected':''}>Ждёт согласования</option>
+              <option value="review" ${status==='review'?'selected':''}>На проверке</option>
               <option value="active" ${status==='active'?'selected':''}>Активна</option>
               <option value="postponed" ${status==='postponed'?'selected':''}>Отложена</option>
-              <option value="done" ${status==='done'?'selected':''}>Завершена</option>
+              ${(taskIsSetter(v) || status==='done') ? `<option value="done" ${status==='done'?'selected':''}>Завершена</option>` : ''}
             </select>
           </div>
         </div>
-        <div class="modal-field">
-          <div class="modal-label">Ответственный</div>
+        <div class="modal-row">
+          <div class="modal-field" style="flex:1;min-width:130px"><div class="modal-label">Постановщик</div><input type="text" id="mCreator" value="${(v.creator||'').replace(/"/g,'&quot;')}" placeholder="Кто поставил задачу" ${taskIsSetter(v)?'':'disabled'}/></div>
+          <div class="modal-field" style="flex:1;min-width:130px"><div class="modal-label">${v.direction==='explosives'?'Ответственный':'Исполнитель'}</div>
           ${v.direction==='explosives' ? `<select id="mResp"><option value="">— не указан —</option>${EXPL_PEOPLE.map(p=>`<option value="${p.name}" ${(v.responsible||'')===p.name?'selected':''}>${p.name}</option>`).join('')}${EXPL_PEOPLE.some(p=>p.name===(v.responsible||'')) || !v.responsible ? '' : `<option value="${String(v.responsible).replace(/"/g,'&quot;')}" selected>${String(v.responsible).replace(/[<>&]/g,'')}</option>`}</select>`
             : `<input type="text" id="mResp" value="${(v.responsible||'').replace(/"/g,'&quot;')}" placeholder="Кто отвечает за задачу"/>`}
+          </div>
         </div>
         ${v.direction==='explosives' ? `<div class="modal-field"><div class="modal-label">Исполнитель</div>
           <select id="mExec"><option value="">— не указан —</option>${EXPL_PEOPLE.map(p=>`<option value="${p.name}" ${(v.executor||'')===p.name?'selected':''}>${p.name}</option>`).join('')}</select></div>` : ''}
@@ -3633,7 +3641,22 @@ function openTaskModal(col, id, getter){
     const title = (prompt('Как назвать? (например: «Оферта, финальная версия»)', '')||'').trim();
     localAtt.push({ url, title: title||url, ts: Date.now() }); patch({ attachments: localAtt }); renderAtt();
   });
+  const crEl = backdrop.querySelector('#mCreator'); if(crEl) crEl.addEventListener('blur', ()=> patch({ creator: crEl.value.trim()||null }));
+  (function(){ const st = backdrop.querySelector('#mStatus'); const bar = document.createElement('div'); bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:6px';
+    const cur = v.status||'active';
+    if(cur!=='done' && cur!=='review') bar.innerHTML = '<button type="button" class="btn ghost" data-rv="send" style="padding:5px 12px;font-size:13px">Сдать на проверку</button>';
+    if(cur==='review' && taskIsSetter(v)) bar.innerHTML = '<button type="button" class="btn" data-rv="ok" style="padding:5px 12px;font-size:13px">Принять</button><button type="button" class="btn ghost" data-rv="back" style="padding:5px 12px;font-size:13px">Вернуть</button>';
+    if(cur==='review' && !taskIsSetter(v)) bar.innerHTML = '<span style="font-size:12.5px;color:var(--fg-muted)">На проверке у постановщика</span>';
+    st.closest('.modal-row').after(bar);
+    bar.querySelectorAll('[data-rv]').forEach(b=> b.onclick=()=>{
+      const a=b.dataset.rv;
+      if(a==='send'){ if((backdrop.querySelector('#mExpected').value||'').trim() && !localAtt.length && !confirm('Результат не прикреплён. Всё равно сдать?')) return; patch({ status:'review', reviewAt: Date.now(), reviewBy: taskMe() }); st.value='review'; bar.innerHTML='<span style="font-size:12.5px;color:var(--fg-muted)">Сдано на проверку</span>'; }
+      if(a==='ok'){ patch({ status:'done', acceptedBy: taskMe(), acceptedAt: Date.now() }); st.value='done'; bar.innerHTML='<span style="font-size:12.5px;color:var(--good)">Принято</span>'; }
+      if(a==='back'){ const why=(prompt('Что доработать?')||'').trim(); patch({ status:'active', returnedNote: why||null, returnedAt: Date.now() }); st.value='active'; bar.innerHTML='<span style="font-size:12.5px;color:var(--bad)">Возвращено'+(why?': '+why.replace(/</g,'&lt;'):'')+'</span>'; }
+    });
+  })();
   backdrop.querySelector('#mStatus').addEventListener('change', e=>{
+    if(e.target.value==='done' && !taskIsSetter(v)){ alert('Закрыть задачу может только постановщик. Нажмите «Сдать на проверку».'); e.target.value = v.status||'active'; return; }
     if(e.target.value==='done' && (backdrop.querySelector('#mExpected').value||'').trim() && !localAtt.length && !confirm('Результат не прикреплён. Всё равно закрыть задачу?')){ e.target.value = v.status||'active'; return; }
     patch({ status: e.target.value });
   });
@@ -6936,7 +6959,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031300';
+const APP_VERSION = '202612031500';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
