@@ -122,6 +122,7 @@ button{font:inherit;cursor:pointer}
 .home-bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 12px}
 .home-title{font-size:20px;line-height:1.1;margin:0 0 8px 2px}
 .home-bar-sep{width:1px;align-self:stretch;background:var(--border);margin:2px 0}
+.home-more{margin:8px auto 2px;display:block;padding:5px 14px;font-size:13px}
 .home-bar .home-all{padding:4px 10px;font-size:13px;border-radius:7px}
 .home-bar .home-remind{margin-left:auto}
 .home-bar .yeartabs{margin-bottom:0;flex-wrap:wrap;gap:5px}
@@ -761,7 +762,7 @@ function renderHomeMsgCard(el, fromLoad){
   const dirs = [...new Set(all.map(x=> x.dir).filter(Boolean))];
   const view = ntDir==='all' ? all : all.filter(x=> x.dir===ntDir);
   const waiting = queues.reduce((a,x)=> a+x.n, 0) + msgs.filter(x=> x.type!=='info').length;
-  const head = `<div class="side-card-head"><div class="modal-label">Мне${waiting?` · ${waiting}`:''}</div>${qBusy&&!qAt?'':''}</div>`;
+  const head = `<div class="side-card-head"><div class="modal-label">Согласовать${waiting?` · ${waiting}`:''}</div>${qBusy&&!qAt?'':''}</div>`;
   if(!all.length){ el.innerHTML = head + `<div class="empty">${qAt?'Ничего не ждёт вашего решения.':'Проверяю…'}</div>`; return; }
   const chips = dirs.length>1 ? `<div class="nt-dirs"><button class="${ntDir==='all'?'on':''}" data-ntdir="all">Все</button>${dirs.map(d=>`<button class="${ntDir===d?'on':''}" data-ntdir="${esc(d)}">${esc(dirName(d)||d)}</button>`).join('')}</div>` : '';
   const row = x=> x.kind==='queue'
@@ -1406,7 +1407,8 @@ function renderIdeas(panel){
 
 function renderHome(panel){
   if(!db){ panel.innerHTML = '<div class="empty">База данных недоступна в этом окне.</div>'; return; }
-  let dayMode = 'today'; // 'today' | 'tomorrow' | 'week'
+  let dayMode = 'today'; // 'today' | 'tomorrow' | 'week' | 'active' | 'all' | 'overdue' | 'postponed'
+  let homeShowAll = false; const HOME_LIMIT = 7;
   panel.innerHTML = `
     <div class="home-grid">
       <div class="home-col-main">
@@ -1490,10 +1492,11 @@ function renderHome(panel){
       postponed: top.filter(d=> d.data.status==='postponed').length,
     };
     indicatorsEl.innerHTML = `
-      <button disabled>Активные ${counts.active}</button>
-      <button disabled>Всего ${counts.all}</button>
-      <button disabled>Просроченные ${counts.overdue}</button>
-      <button disabled>Отложенные ${counts.postponed}</button>`;
+      <button data-d="active">Активные ${counts.active}</button>
+      <button data-d="all">Всего ${counts.all}</button>
+      <button data-d="overdue">Просроченные ${counts.overdue}</button>
+      <button data-d="postponed">Отложенные ${counts.postponed}</button>`;
+    markActive();
   }
   function renderDayList(){
     const todayEnd = dayBounds(1);
@@ -1512,12 +1515,23 @@ function renderHome(panel){
       const end = dayBounds(7);
       docs = allDocs.filter(d=> !d.data.parentId && d.data.status!=='done' && d.data.status!=='postponed' && d.data.due && d.data.due<end);
       emptyMsg = 'На ближайшую неделю задач нет.';
+    } else if(dayMode==='all'){
+      docs = allDocs.filter(d=> !d.data.parentId);
+      emptyMsg = 'Задач пока нет.';
+    } else if(dayMode==='overdue'){
+      docs = allDocs.filter(d=> !d.data.parentId && d.data.status!=='done' && isOverdue(d.data));
+      emptyMsg = 'Просроченных задач нет.';
+    } else if(dayMode==='postponed'){
+      docs = allDocs.filter(d=> !d.data.parentId && d.data.status==='postponed');
+      emptyMsg = 'Отложенных задач нет.';
     } else {
       docs = allDocs.filter(d=> !d.data.parentId && d.data.status!=='done' && d.data.status!=='postponed');
       emptyMsg = 'Активных задач нет.';
     }
     docs = docs.slice().sort((a,b)=>(a.data.due||Infinity)-(b.data.due||Infinity));
     if(!docs.length){ taskListEl.innerHTML = `<div class="empty">${emptyMsg}</div>`; return; }
+    const totalN = docs.length;
+    if(!homeShowAll) docs = docs.slice(0, HOME_LIMIT);
     taskListEl.innerHTML = docs.map(({id,data:v})=>{
       const dirObj = DIRECTIONS.find(d=>d.slug===v.direction);
       const overdue = isOverdue(v);
@@ -1530,7 +1544,9 @@ function renderHome(panel){
           <span class="pill ${overdue?'bad':''}" style="flex:none;margin-left:auto">${overdue?'Просрочена · ':''}${v.due?(v.hasDueTime?fmtDueTime(v.due):fmtDue(v.due)):'без срока'}</span>
         </div>
       </div>`;
-    }).join('');
+    }).join('') + (totalN>HOME_LIMIT ? `<button type="button" class="btn ghost home-more" id="homeMore">${homeShowAll?'Свернуть':'Показать все ('+totalN+')'}</button>` : '');
+    const moreBtn = taskListEl.querySelector('#homeMore');
+    if(moreBtn) moreBtn.onclick = ()=>{ homeShowAll = !homeShowAll; renderDayList(); };
     taskListEl.querySelectorAll('.task-title').forEach(el=>{
       el.addEventListener('click', ()=>{
         const taskEl = el.closest('.task');
@@ -1551,16 +1567,16 @@ function renderHome(panel){
     renderDayList();
   }, err=>{ taskListEl.innerHTML = `<div class="empty">Нет доступа на чтение (${err.code}).</div>`; });
   unsubs['home-tasks']=unsub;
-  dayTabsEl.addEventListener('click', e=>{
+  function markActive(){ panel.querySelectorAll('.home-bar button[data-d]').forEach(b=> b.classList.toggle('active', homeShowAll===false && b.dataset.d===dayMode)); }
+  const barEl = panel.querySelector('.home-bar');
+  barEl.addEventListener('click', e=>{
     const btn = e.target.closest('button[data-d]'); if(!btn) return;
-    dayMode = btn.dataset.d;
-    dayTabsEl.querySelectorAll('button[data-d]').forEach(b=>b.classList.toggle('active', b===btn));
-    renderDayList();
+    dayMode = btn.dataset.d; homeShowAll = false;
+    markActive(); renderDayList();
   });
   panel.querySelector('#homeAllTasks').addEventListener('click', ()=>{
-    dayMode = 'all';
-    dayTabsEl.querySelectorAll('button[data-d]').forEach(b=>b.classList.remove('active'));
-    renderDayList();
+    dayMode = 'active'; homeShowAll = true;
+    markActive(); renderDayList();
   });
 
   // events
@@ -2935,7 +2951,7 @@ function renderTasks(panel, dirSlug){
           </div>
           <div class="task-title ${v.status==='done'?'done':''}">${(v.text||'').replace(/</g,'&lt;')}</div>
           <div class="task-meta">
-            <button class="task-proj">${v.project ? v.project.replace(/</g,'&lt;') : (isDept(dirSlug)?'Общие задачи':'Без проекта')}</button>
+            <button class="task-proj">${v.project ? v.project.replace(/</g,'&lt;') : (isDept(dirSlug)?'Без отдела':'Без проекта')}</button>
             <button class="task-pp" title="${v.status==='postponed'?'Вернуть в активные':'Отложить'}">${v.status==='postponed'?'▶':'⏸'}</button>
             <button class="task-due" data-due="${v.due||''}">${v.due?(v.hasDueTime?fmtDueTime(v.due):fmtDue(v.due)):'+ срок'}</button>
             <button class="task-del" title="Удалить">×</button>
@@ -3004,7 +3020,7 @@ function renderTasks(panel, dirSlug){
         const known = projectNamesFor(dirSlug, [...dirProjectNames, ...allDocs.map(d=>d.data.project)]);
         const { menu, close } = openFloatingMenu(btn, m=>{
           m.innerHTML = `
-            <button class="fm-item ${!curProj?'sel':''}" data-v="">${isDept(dirSlug)?'Общие задачи':'Без проекта'}</button>
+            <button class="fm-item ${!curProj?'sel':''}" data-v="">${isDept(dirSlug)?'Без отдела':'Без проекта'}</button>
             ${known.map(p=>`<button class="fm-item ${p===curProj?'sel':''}" data-v="${p.replace(/"/g,'&quot;')}">${p.replace(/</g,'&lt;')}</button>`).join('')}
             ${dirSlug==='afisha' ? '' : `<div class="fm-sep"></div><div class="fm-addrow"><input type="text" placeholder="${isDept(dirSlug)?'Новый отдел…':'Новый проект…'}" class="fmNewProj"/><button class="btn" style="padding:5px 9px">+</button></div>`}`;
           m.querySelectorAll('.fm-item').forEach(opt=>{
@@ -3390,10 +3406,11 @@ function openTaskModal(col, id, getter){
         <button class="modal-close" id="mClose">×</button>
       </div>
       <div class="modal-body">
-        ${collapsibleFieldHTML('mDesc', 'Описание', v.description, 'Описание задачи…')}
+        ${collapsibleFieldHTML('mWhy', 'Зачем', v.why || v.description, 'Что сломается или не случится без этой задачи…')}
+        ${collapsibleFieldHTML('mExpected', 'Результат', v.expected, 'Что должно быть на выходе — по этому закрываем задачу…')}
         <div class="modal-field">
           <div class="modal-label">${isDept(v.direction)?'Отдел':'Проект'}</div>
-          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Общие задачи':'Без проекта'}" autocomplete="off" style="display:none;margin-top:6px"/><select id="mProjSel" style="width:100%"><option value="${(v.project||'').replace(/"/g,'&quot;')}">${(v.project||(isDept(v.direction)?'Общие задачи':'Без проекта')).replace(/</g,'&lt;')}</option></select>
+          <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}" autocomplete="off" style="display:none;margin-top:6px"/><select id="mProjSel" style="width:100%"><option value="${(v.project||'').replace(/"/g,'&quot;')}">${(v.project||(isDept(v.direction)?'Без отдела':'Без проекта')).replace(/</g,'&lt;')}</option></select>
         </div>
         <div class="modal-row">
           <div class="modal-field" style="flex:1;min-width:100px">
@@ -3431,7 +3448,6 @@ function openTaskModal(col, id, getter){
         </div>
         ${v.direction==='explosives' ? `<div class="modal-field"><div class="modal-label">Исполнитель</div>
           <select id="mExec"><option value="">— не указан —</option>${EXPL_PEOPLE.map(p=>`<option value="${p.name}" ${(v.executor||'')===p.name?'selected':''}>${p.name}</option>`).join('')}</select></div>` : ''}
-        ${collapsibleFieldHTML('mExpected', 'Ожидаемый результат', v.expected, 'Что должно быть на выходе…')}
         <div class="modal-field">
           <div class="modal-label">Чек-лист</div>
           <div class="task-checklist" id="mChecklist" style="border-top:none;padding:0;padding-left:0"></div>
@@ -3466,7 +3482,7 @@ function openTaskModal(col, id, getter){
     const fill = ()=>{
       const sel = backdrop.querySelector('#mProjSel'); if(!sel) { unsubs2.forEach(u=>{try{u()}catch(e){}}); return; }
       const cur0 = v.project||''; const list = [...names]; if(cur0 && !names.has(cur0)) list.push(cur0);
-      sel.innerHTML = `<option value="">${isDept(v.direction)?'Общие задачи':'Без проекта'}</option>` + list.sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"${n===cur0?' selected':''}>${String(n).replace(/</g,'&lt;')}</option>`).join('') + `<option value="__new__">+ Новый…</option>`;
+      sel.innerHTML = `<option value="">${isDept(v.direction)?'Без отдела':'Без проекта'}</option>` + list.sort((a,b)=>a.localeCompare(b,'ru')).map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}"${n===cur0?' selected':''}>${String(n).replace(/</g,'&lt;')}</option>`).join('') + `<option value="__new__">+ Новый…</option>`;
       sel.onchange = ()=>{ const pe = backdrop.querySelector('#mProj'); if(sel.value==='__new__'){ pe.style.display=''; pe.value=''; pe.focus(); } else { pe.style.display='none'; pe.value = sel.value; pe.dispatchEvent(new Event('blur')); } };
     };
     try{
@@ -3498,8 +3514,8 @@ function openTaskModal(col, id, getter){
     respEl.addEventListener('change', ()=>{ const pr = EXPL_PEOPLE.find(x=>x.name===respEl.value); patch({ responsible: respEl.value, responsibleEmail: pr && pr.email || null }); });
     const exEl = backdrop.querySelector('#mExec'); if(exEl) exEl.addEventListener('change', ()=> patch({ executor: exEl.value || null }));
   } else respEl.addEventListener('blur', ()=> patch({ responsible: respEl.value.trim() }));
-  wireCollapsibleField(backdrop, 'mDesc', 'Описание задачи…', (val)=> patch({ description: val||null }));
-  wireCollapsibleField(backdrop, 'mExpected', 'Что должно быть на выходе…', (val)=> patch({ expected: val||null }));
+  wireCollapsibleField(backdrop, 'mWhy', 'Что сломается или не случится без этой задачи…', (val)=> patch({ why: val||null, description: null }));
+  wireCollapsibleField(backdrop, 'mExpected', 'Что должно быть на выходе — по этому закрываем задачу…', (val)=> patch({ expected: val||null }));
   backdrop.querySelector('#mPri').addEventListener('change', e=> patch({ priority: e.target.value }));
   backdrop.querySelector('#mStatus').addEventListener('change', e=> patch({ status: e.target.value }));
   const checklistBox = backdrop.querySelector('#mChecklist');
@@ -6801,7 +6817,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031130';
+const APP_VERSION = '202612031200';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
