@@ -1273,7 +1273,7 @@ function tabsForDirBase(slug){
     ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
   ];
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
-  if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
+  if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['product','Продукт'],['special','Спецпроекты'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='explosives'){
     const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы']];
     if(isAdmin()) t.push(['apps','Приложения'],['decisions','Решения'],['context','Контекст']);
@@ -2819,6 +2819,8 @@ function render(){
   else if(state.tab==='accounting' && dir.slug==='academy') renderTasks(panel, 'accounting');
   else if(state.tab==='apps') renderApps(panel, dir.slug);
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
+  else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
+  else if(dir.slug==='afisha' && state.tab==='special') renderTasks(panel, dir.slug, {projects:['Афиша Спецпроекты'], def:'Афиша Спецпроекты'});
   else renderRecordList(panel, state.tab, dir.slug);
 }
 
@@ -2991,7 +2993,7 @@ function wireChecklistBlocks(container, list, save, rerender){
     }
   });
 }
-function renderTasks(panel, dirSlug){
+function renderTasks(panel, dirSlug, scope){
   let filter = 'active';
   let projectFilter = '';
   panel.innerHTML = `
@@ -3107,7 +3109,7 @@ function renderTasks(panel, dirSlug){
   function applyFilterAndRender(){
     // Subtasks (tasks with a parentId) are full tasks of their own, but they live
     // nested under their parent's "+" toggle rather than as flat rows here.
-    const topDocs = allDocs.filter(d=> !d.data.parentId);
+    const topDocs = allDocs.filter(d=> !d.data.parentId && (!scope || scope.projects.includes(d.data.project)));
     let scoped = projectFilter ? topDocs.filter(d=> (d.data.project||'')===projectFilter) : topDocs;
     const counts = countsFor(scoped);
     filterTabsEl.querySelectorAll('.filter-count').forEach(el=>{ el.textContent = counts[el.dataset.c] ?? 0; });
@@ -3309,7 +3311,7 @@ function renderTasks(panel, dirSlug){
   }
 
   function rebuildProjectSelect(){
-    const projects = projectNamesFor(dirSlug, [...dirProjectNames, ...allDocs.map(d=>d.data.project)]);
+    const projects = projectNamesFor(dirSlug, [...dirProjectNames, ...allDocs.map(d=>d.data.project)]).filter(p=> !scope || scope.projects.includes(p));
     const curVal = projectSelect.value;
     projectSelect.innerHTML = `<option value="">${isDept(dirSlug)?'Отделы':'Проекты'}</option>` + projects.map(p=>`<option value="${p.replace(/"/g,'&quot;')}">${p}</option>`).join('');
     projectSelect.value = projects.includes(curVal) ? curVal : '';
@@ -3350,7 +3352,7 @@ function renderTasks(panel, dirSlug){
         m.remove();
         try{
           const nextNo = allDocs.reduce((mx,d)=> Math.max(mx, d.data.no||0), 0) + 1;
-          const draft = { text:'', direction:dirSlug, project:null, due:null, status:'active', priority:'medium', responsible:'', expected:'', checklist:[], no:nextNo, ts: Date.now() };
+          const draft = { text:'', direction:dirSlug, project:(scope&&scope.def)||null, due:null, status:'active', priority:'medium', responsible:'', expected:'', checklist:[], no:nextNo, ts: Date.now() };
           if(dirSlug==='explosives' && !isAdmin() && currentProfile){ const me = EXPL_PEOPLE.find(x=>x.email && x.email.toLowerCase()===String(currentProfile.email||'').toLowerCase()); draft.responsible = me ? me.name : ''; draft.responsibleEmail = currentProfile.email || null; }
           draft.creator = taskMe();
           const ref = await col.add(draft);
@@ -7051,7 +7053,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031830';
+const APP_VERSION = '202612031900';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
