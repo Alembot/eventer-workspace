@@ -3412,7 +3412,8 @@ function openTaskModal(col, id, getter){
       </div>
       <div class="modal-body">
         ${collapsibleFieldHTML('mWhy', 'Зачем', v.why || v.description, 'Что сломается или не случится без этой задачи…')}
-        ${collapsibleFieldHTML('mExpected', 'Результат', v.expected, 'Что должно быть на выходе — по этому закрываем задачу…')}
+        ${collapsibleFieldHTML('mExpected', 'Результат', v.expected, 'Что сдаём на выходе: файл, ссылка, отчёт… (если нужен)')}
+        <div class="modal-field" style="margin-top:-6px"><div id="mAtt"></div><button type="button" class="btn ghost" id="mAttAdd" style="padding:4px 10px;font-size:12.5px;margin-top:4px">📎 Прикрепить результат</button></div>
         <div class="modal-field">
           <div class="modal-label">${isDept(v.direction)?'Отдел':'Проект'}</div>
           <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}" autocomplete="off" style="display:none;margin-top:6px"/><select id="mProjSel" style="width:100%"><option value="${(v.project||'').replace(/"/g,'&quot;')}">${(v.project||(isDept(v.direction)?'Без отдела':'Без проекта')).replace(/</g,'&lt;')}</option></select>
@@ -3522,7 +3523,24 @@ function openTaskModal(col, id, getter){
   wireCollapsibleField(backdrop, 'mWhy', 'Что сломается или не случится без этой задачи…', (val)=> patch({ why: val||null, description: null }));
   wireCollapsibleField(backdrop, 'mExpected', 'Что должно быть на выходе — по этому закрываем задачу…', (val)=> patch({ expected: val||null }));
   backdrop.querySelector('#mPri').addEventListener('change', e=> patch({ priority: e.target.value }));
-  backdrop.querySelector('#mStatus').addEventListener('change', e=> patch({ status: e.target.value }));
+  // --- Прикреплённый результат: ссылки на файл, отчёт, договор и т.п. (03.12.2026) ---
+  let localAtt = Array.isArray(v.attachments) ? v.attachments.slice() : [];
+  const attBox = backdrop.querySelector('#mAtt');
+  const escA = x=> String(x||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function renderAtt(){
+    attBox.innerHTML = localAtt.map((a,i)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><a href="${escA(a.url)}" target="_blank" rel="noopener" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📎 ${escA(a.title||a.url)}</a><button type="button" data-attdel="${i}" style="border:none;background:none;color:var(--fg-muted);cursor:pointer">×</button></div>`).join('');
+    attBox.querySelectorAll('[data-attdel]').forEach(b=> b.onclick=()=>{ if(!confirm('Убрать вложение?')) return; localAtt.splice(+b.dataset.attdel,1); patch({ attachments: localAtt }); renderAtt(); });
+  }
+  renderAtt();
+  backdrop.querySelector('#mAttAdd').addEventListener('click', ()=>{
+    const url = (prompt('Ссылка на результат (Google Диск, документ, таблица, сайт…)')||'').trim(); if(!url) return;
+    const title = (prompt('Как назвать? (например: «Оферта, финальная версия»)', '')||'').trim();
+    localAtt.push({ url, title: title||url, ts: Date.now() }); patch({ attachments: localAtt }); renderAtt();
+  });
+  backdrop.querySelector('#mStatus').addEventListener('change', e=>{
+    if(e.target.value==='done' && (backdrop.querySelector('#mExpected').value||'').trim() && !localAtt.length && !confirm('Результат не прикреплён. Всё равно закрыть задачу?')){ e.target.value = v.status||'active'; return; }
+    patch({ status: e.target.value });
+  });
   const checklistBox = backdrop.querySelector('#mChecklist');
   function renderChecklist(){
     const focusWasOnInput = document.activeElement && document.activeElement.classList.contains('ciInput');
@@ -6822,7 +6840,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031230';
+const APP_VERSION = '202612031300';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
