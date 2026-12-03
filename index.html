@@ -122,6 +122,11 @@ button{font:inherit;cursor:pointer}
 .home-bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 12px}
 .home-title{font-size:20px;line-height:1.1;margin:0 0 8px 2px}
 .home-bar-sep{width:1px;align-self:stretch;background:var(--border);margin:2px 0}
+.home-bar .home-create{margin-left:0;padding:4px 14px;border-radius:7px;font-size:13px;white-space:nowrap}
+.home-cmenu{position:fixed;z-index:1000;min-width:250px;max-width:calc(100vw - 16px);background:var(--surface,#fff);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px #0003;padding:6px;display:grid;gap:2px}
+.home-cmenu button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:none;border:0;border-radius:8px;padding:9px 12px;color:var(--fg);font:inherit;cursor:pointer}
+.home-cmenu button:hover,.home-cmenu button:focus{background:var(--surface-2,#f1eee8);outline:none}
+.home-cmenu button b{font-size:14px}.home-cmenu button span{font-size:12px;color:var(--fg-muted)}
 .home-due{position:relative;cursor:pointer}
 .home-due input[type=date]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 @media(max-width:700px){
@@ -136,6 +141,9 @@ button{font:inherit;cursor:pointer}
   .home-bar #homeAllTasks{grid-column:span 3;order:2}
   .home-bar .remind-btn{grid-column:span 2;order:3}
   .home-bar .remind-btn .due{top:-6px;right:-3px}
+  .home-bar .home-create{position:fixed;right:16px;bottom:calc(104px + env(safe-area-inset-bottom,0px));width:56px;height:56px;padding:0;border-radius:50%;z-index:900;box-shadow:0 6px 18px #0004;display:flex;align-items:center;justify-content:center;overflow:visible}
+  .home-bar .home-create .hc-plus{font-size:32px;line-height:1;font-weight:400;margin-top:-3px}
+  .home-bar .home-create .hc-t{display:none}
 }
 .home-more{margin:8px auto 2px;display:block;padding:5px 14px;font-size:13px}
 .home-bar .home-all{padding:4px 10px;font-size:13px;border-radius:7px}
@@ -1438,6 +1446,7 @@ function renderHome(panel){
           <div class="yeartabs" id="homeIndicators"></div>
           <div class="home-remind" id="homeRemind"></div>
           <button class="btn ghost home-all" id="homeAllTasks">Все задачи</button>
+          <button type="button" class="dh-add home-create" id="homeCreate" aria-haspopup="menu" aria-label="Создать"><span class="hc-plus">+</span><span class="hc-t"> Создать</span></button>
         </div>
         <div class="card">
           <div class="list" id="homeTaskList"><div class="empty">Загрузка…</div></div>
@@ -1548,7 +1557,7 @@ function renderHome(panel){
     const totalN = docs.length;
     if(!homeShowAll) docs = docs.slice(0, HOME_LIMIT);
     taskListEl.innerHTML = docs.map(({id,data:v})=>{
-      const dirObj = DIRECTIONS.find(d=>d.slug===v.direction);
+      const dirObj = v.direction==='workspace' ? {name:'Workspace (общее)'} : DIRECTIONS.find(d=>d.slug===v.direction);
       const overdue = isOverdue(v);
       return `<div class="task ${overdue?'overdue':''}" data-id="${id}" data-dir="${v.direction}">
         <div class="task-row" style="flex-wrap:wrap;row-gap:4px">
@@ -1603,6 +1612,68 @@ function renderHome(panel){
     dayMode = 'active'; homeShowAll = true;
     markActive(); renderDayList();
   });
+
+
+  // ---------- «+ Создать»: одно меню для задачи, события, заметки, идеи и заявки (решение Кайрата 03.12.2026) ----------
+  const createBtn = panel.querySelector('#homeCreate');
+  function homeNewTask(){
+    const dirOpts = ACTIVE_DIRECTIONS.map(d=>`<option value="${d.slug}">${d.name}</option>`).join('');
+    const inp = 'width:100%;box-sizing:border-box;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;color:var(--fg);padding:9px 10px;font:inherit';
+    const m = procModal('Новая задача', `
+      <div style="display:grid;gap:10px">
+        <input id="ntTitle" type="text" placeholder="Что сделать? Начните с глагола: Подготовить…" style="${inp}" autocomplete="off"/>
+        <select id="ntDir" style="${inp}"><option value="">— Куда: направление или служба —</option>${dirOpts}<option value="workspace">Общее — Workspace</option></select>
+        <label style="font-size:12px;color:var(--fg-muted)">Срок (необязательно)</label>
+        <input id="ntDue" type="date" lang="ru-RU" style="${inp}"/>
+        <div id="ntErr" style="color:var(--bad);font-size:12.5px;min-height:16px"></div>
+        <button class="btn" id="ntOk" type="button">Создать задачу</button>
+      </div>`);
+    const t = m.bg.querySelector('#ntTitle'); t.focus();
+    const ok = m.bg.querySelector('#ntOk'), err = m.bg.querySelector('#ntErr');
+    const go = async ()=>{
+      const title = t.value.trim(), dir = m.bg.querySelector('#ntDir').value, due = m.bg.querySelector('#ntDue').value;
+      if(!title){ err.textContent = 'Напишите название задачи.'; t.focus(); return; }
+      if(!dir){ err.textContent = 'Выберите, куда относится задача: направление, служба или «Общее — Workspace».'; return; }
+      ok.disabled = true;
+      try{
+        const nextNo = allDocs.reduce((mx,d)=> Math.max(mx, d.data.no||0), 0) + 1;
+        const draft = { text:title, direction:dir, project:null, due: due ? new Date(due+'T00:00:00').getTime() : null, status:'active', priority:'medium', responsible: dir==='workspace' ? 'Главный менеджер' : '', expected:'', checklist:[], no:nextNo, ts:Date.now() };
+        const ref = await col.add(draft);
+        m.close();
+        openTaskModal(col, ref.id, ()=> allDocs.find(d=>d.id===ref.id) || { id:ref.id, data:draft });
+      }catch(e){ ok.disabled = false; err.textContent = 'Не удалось создать: '+(e&&e.code||e); }
+    };
+    ok.onclick = go;
+    t.addEventListener('keydown', e=>{ if(e.key==='Enter') go(); });
+  }
+  const openSide = (formSel, toggleSel, focusSel)=>{
+    const f = panel.querySelector(formSel); if(!f) return;
+    if(f.style.display==='none') panel.querySelector(toggleSel).click();
+    try{ f.scrollIntoView({behavior:'smooth', block:'center'}); }catch(_){}
+    const i = panel.querySelector(focusSel); if(i) setTimeout(()=>i.focus(), 250);
+  };
+  function homeCreateMenu(){
+    document.querySelectorAll('.home-cmenu').forEach(x=>x.remove());
+    const items = [
+      ['Задача','в направление, службу или «Общее»', homeNewTask],
+      ['Событие','встреча или напоминание', ()=> openSide('#addEventForm','#toggleAddEvent','#newEventTitle')],
+      ['Заметка','с датой «Вернуться»', ()=> openSide('#addNoteForm','#toggleAddNote','#newNoteText')]
+    ];
+    if(isAdmin()) items.push(['Идея','записать идею', ()=>{ location.hash = '#ideas'; }]);
+    if(typeof openProcessCreateMenu==='function') items.push(['Заявка','оплата, контрагент и другие процессы', ()=> openProcessCreateMenu()]);
+    const menu = document.createElement('div'); menu.className = 'home-cmenu'; menu.setAttribute('role','menu');
+    menu.innerHTML = items.map((x,i)=>`<button type="button" role="menuitem" data-i="${i}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('');
+    document.body.appendChild(menu);
+    const r = createBtn.getBoundingClientRect();
+    menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    if(r.top > window.innerHeight/2) menu.style.bottom = (window.innerHeight - r.top + 8) + 'px'; else menu.style.top = (r.bottom + 8) + 'px';
+    const close = ()=>{ menu.remove(); document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', esc, true); };
+    const outside = e=>{ if(!menu.contains(e.target) && !createBtn.contains(e.target)) close(); };
+    const esc = e=>{ if(e.key==='Escape') close(); };
+    setTimeout(()=>{ document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', esc, true); }, 0);
+    menu.addEventListener('click', e=>{ const b = e.target.closest('button[data-i]'); if(!b) return; close(); items[+b.dataset.i][2](); });
+  }
+  createBtn.addEventListener('click', ()=>{ if(document.querySelector('.home-cmenu')){ document.querySelectorAll('.home-cmenu').forEach(x=>x.remove()); } else homeCreateMenu(); });
 
   // events
   const eventsCol = db.collection('events');
@@ -3436,7 +3507,9 @@ function openTaskModal(col, id, getter){
         <button class="modal-close" id="mClose">×</button>
       </div>
       <div class="modal-body">
-        ${collapsibleFieldHTML('mDesc', 'Описание', v.description, 'Описание задачи…')}
+        ${collapsibleFieldHTML('mWhy', 'Зачем', v.why || v.description, 'Что сломается или не случится без этой задачи…')}
+        ${collapsibleFieldHTML('mExpected', 'Результат', v.expected, 'Что сдаём на выходе: файл, ссылка, отчёт… (если нужен)')}
+        <div class="modal-field" style="margin-top:-6px"><div id="mAtt"></div><button type="button" class="btn ghost" id="mAttAdd" style="padding:4px 10px;font-size:12.5px;margin-top:4px">📎 Прикрепить результат</button></div>
         <div class="modal-field">
           <div class="modal-label">${isDept(v.direction)?'Отдел':'Проект'}</div>
           <input type="text" id="mProj" value="${(v.project||'').replace(/"/g,'&quot;')}" placeholder="${isDept(v.direction)?'Без отдела':'Без проекта'}" autocomplete="off" style="display:none;margin-top:6px"/><select id="mProjSel" style="width:100%"><option value="${(v.project||'').replace(/"/g,'&quot;')}">${(v.project||(isDept(v.direction)?'Без отдела':'Без проекта')).replace(/</g,'&lt;')}</option></select>
@@ -3477,7 +3550,6 @@ function openTaskModal(col, id, getter){
         </div>
         ${v.direction==='explosives' ? `<div class="modal-field"><div class="modal-label">Исполнитель</div>
           <select id="mExec"><option value="">— не указан —</option>${EXPL_PEOPLE.map(p=>`<option value="${p.name}" ${(v.executor||'')===p.name?'selected':''}>${p.name}</option>`).join('')}</select></div>` : ''}
-        ${collapsibleFieldHTML('mExpected', 'Ожидаемый результат', v.expected, 'Что должно быть на выходе…')}
         <div class="modal-field">
           <div class="modal-label">Чек-лист</div>
           <div class="task-checklist" id="mChecklist" style="border-top:none;padding:0;padding-left:0"></div>
@@ -3544,10 +3616,27 @@ function openTaskModal(col, id, getter){
     respEl.addEventListener('change', ()=>{ const pr = EXPL_PEOPLE.find(x=>x.name===respEl.value); patch({ responsible: respEl.value, responsibleEmail: pr && pr.email || null }); });
     const exEl = backdrop.querySelector('#mExec'); if(exEl) exEl.addEventListener('change', ()=> patch({ executor: exEl.value || null }));
   } else respEl.addEventListener('blur', ()=> patch({ responsible: respEl.value.trim() }));
-  wireCollapsibleField(backdrop, 'mDesc', 'Описание задачи…', (val)=> patch({ description: val||null }));
-  wireCollapsibleField(backdrop, 'mExpected', 'Что должно быть на выходе…', (val)=> patch({ expected: val||null }));
+  wireCollapsibleField(backdrop, 'mWhy', 'Что сломается или не случится без этой задачи…', (val)=> patch({ why: val||null, description: null }));
+  wireCollapsibleField(backdrop, 'mExpected', 'Что должно быть на выходе — по этому закрываем задачу…', (val)=> patch({ expected: val||null }));
   backdrop.querySelector('#mPri').addEventListener('change', e=> patch({ priority: e.target.value }));
-  backdrop.querySelector('#mStatus').addEventListener('change', e=> patch({ status: e.target.value }));
+  // --- Прикреплённый результат: ссылки на файл, отчёт, договор и т.п. (03.12.2026) ---
+  let localAtt = Array.isArray(v.attachments) ? v.attachments.slice() : [];
+  const attBox = backdrop.querySelector('#mAtt');
+  const escA = x=> String(x||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function renderAtt(){
+    attBox.innerHTML = localAtt.map((a,i)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><a href="${escA(a.url)}" target="_blank" rel="noopener" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📎 ${escA(a.title||a.url)}</a><button type="button" data-attdel="${i}" style="border:none;background:none;color:var(--fg-muted);cursor:pointer">×</button></div>`).join('');
+    attBox.querySelectorAll('[data-attdel]').forEach(b=> b.onclick=()=>{ if(!confirm('Убрать вложение?')) return; localAtt.splice(+b.dataset.attdel,1); patch({ attachments: localAtt }); renderAtt(); });
+  }
+  renderAtt();
+  backdrop.querySelector('#mAttAdd').addEventListener('click', ()=>{
+    const url = (prompt('Ссылка на результат (Google Диск, документ, таблица, сайт…)')||'').trim(); if(!url) return;
+    const title = (prompt('Как назвать? (например: «Оферта, финальная версия»)', '')||'').trim();
+    localAtt.push({ url, title: title||url, ts: Date.now() }); patch({ attachments: localAtt }); renderAtt();
+  });
+  backdrop.querySelector('#mStatus').addEventListener('change', e=>{
+    if(e.target.value==='done' && (backdrop.querySelector('#mExpected').value||'').trim() && !localAtt.length && !confirm('Результат не прикреплён. Всё равно закрыть задачу?')){ e.target.value = v.status||'active'; return; }
+    patch({ status: e.target.value });
+  });
   const checklistBox = backdrop.querySelector('#mChecklist');
   function renderChecklist(){
     const focusWasOnInput = document.activeElement && document.activeElement.classList.contains('ciInput');
@@ -6847,7 +6936,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031230';
+const APP_VERSION = '202612031300';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
