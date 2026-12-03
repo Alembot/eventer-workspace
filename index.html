@@ -338,7 +338,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-pd{width:9px;height:9px;border-radius:50%;flex:none}
 .dh-tt{flex:1 1 260px;min-width:0}
 .dh-mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
-.dh-launch{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;background:var(--card,transparent);border:1px solid var(--border);border-radius:12px;padding:6px 12px;font:inherit;cursor:pointer;line-height:1.15;text-align:right}.dh-launch .dl-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)}.dh-launch .dl-d{font-size:20px;font-weight:700}.dh-launch .dl-s{font-size:11px;color:var(--fg-muted);max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dh-launch.bad .dl-d{color:var(--bad)}.dh-launch.warn .dl-d{color:var(--warn)}.dh-launch.good .dl-d{color:var(--good)}.dh-launch+.dh-add{margin-left:10px;align-self:center}
+.dh-launch{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;background:var(--card,transparent);border:1px solid var(--border);border-radius:12px;padding:6px 12px;font:inherit;cursor:pointer;line-height:1.15;text-align:right}.dh-launch .dl-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)}.dh-launch .dl-d{font-size:20px;font-weight:700}.dh-launch .dl-s{font-size:11px;color:var(--fg-muted);max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dh-launch.bad .dl-d{color:var(--bad)}.dh-launch.warn .dl-d{color:var(--warn)}.dh-launch.good .dl-d{color:var(--good)}.dh-launch.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.dh-launch+.dh-add{margin-left:10px;align-self:center}
 .dh-add{margin-left:auto;background:#f08a24;color:#fff;border:none;border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.dh-add:hover{background:#e07a14}
 .dh-task,.dh-th{display:grid;grid-template-columns:10px 54px minmax(0,1fr) 170px 118px 130px;gap:8px;align-items:center}
 .dh-sortb{background:none;border:none;font:inherit;color:inherit;cursor:pointer;padding:2px 6px;border-radius:6px;text-align:center}.dh-sortb:hover{background:var(--surface-2)}
@@ -2259,6 +2259,7 @@ function renderDirHome(panel, slug){
   const secOpen = new Set(['1','2']);
   let tdocs = [];
   let tFilter = 'active';
+  let launchRefs = [];
   let projFilter = '', projOpen = false, showAll = false, dueSort = '';
   let secFilter = '', secPick = false;
   const flat = slug==='explosives' || slug==='academy';
@@ -2279,6 +2280,7 @@ function renderDirHome(panel, slug){
     const ppList = tdocs.filter(d=> !d.data.parentId && d.data.status==='postponed' && !d.data.archived);
     let open = tFilter==='today' ? todayList : tFilter==='overdue' ? baseOpen.filter(d=> d.data.due && d.data.due < dayStart)
       : tFilter==='postponed' ? ppList
+      : tFilter==='launch' ? tdocs.filter(d=> launchRefs.includes(d.id)).sort((x,y)=> launchRefs.indexOf(x.id)-launchRefs.indexOf(y.id))
       : tFilter==='all' ? tdocs.filter(d=> !d.data.parentId && !d.data.archived)
       : baseOpen;
     const projCnt = {}; open.forEach(d=>{ const pr=d.data.project||'Без проекта'; projCnt[pr]=(projCnt[pr]||0)+1; });
@@ -2292,6 +2294,7 @@ function renderDirHome(panel, slug){
     const srow = (!flat && secPick && !secFilter) ? `<div class="dh-filters" style="margin-top:-2px">${keys.map(k=>`<button type="button" data-sf="${k}">${esc(secTitle(k))} <span class="dh-n">${bySec[k].length}</span></button>`).join('')||'<span class="empty">Отделов нет</span>'}</div>` : '';
     const prow = (flat && projOpen && !projFilter) ? `<div class="dh-filters" style="margin-top:-2px">${Object.keys(projCnt).sort().map(k=>`<button type="button" data-pj="${esc(k)}">${esc(k)} <span class="dh-n">${projCnt[k]}</span></button>`).join('')||'<span class="empty">Проектов нет</span>'}</div>` : '';
     const sortFn = (x,y)=>{
+      if(tFilter==='launch') return launchRefs.indexOf(x.id)-launchRefs.indexOf(y.id);
       if(dueSort){ const a=x.data.due||0, b=y.data.due||0; if(!a&&!b){} else if(!a) return 1; else if(!b) return -1; else if(a!==b) return dueSort==='asc' ? a-b : b-a; }
       return (prio[x.data.priority||'medium']-prio[y.data.priority||'medium']) || ((x.data.no||0)-(y.data.no||0)); };
     const rowHtml = d=>{ const t=d.data;
@@ -2376,7 +2379,9 @@ function renderDirHome(panel, slug){
     };
     const lDraw = ()=>{
       if(!lBtn) return; const c = lCalc();
+      launchRefs = c.open.slice().sort((x,y)=>(y.due||9e15)-(x.due||9e15)).map(r=>r.ref).filter(Boolean);
       lBtn.classList.remove('bad','warn','good');
+      lBtn.classList.toggle('on', tFilter==='launch');
       if(!c.rows.length){ lBtn.querySelector('.dl-d').textContent='—'; lBtn.querySelector('.dl-s').textContent='чек-лист не заполнен'; return; }
       if(!c.open.length){ lBtn.classList.add('good'); lBtn.querySelector('.dl-d').textContent='можно'; lBtn.querySelector('.dl-s').textContent='все стоп-факторы закрыты'; return; }
       lBtn.classList.add(c.noDate.length||c.open.some(r=>r.over)?'bad':'warn');
@@ -2397,7 +2402,7 @@ function renderDirHome(panel, slug){
       document.body.appendChild(bg);
       const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.addEventListener('click',e=>{ if(e.target===bg) close(); });
     };
-    if(lBtn) lBtn.addEventListener('click', lOpen);
+    if(lBtn) lBtn.addEventListener('click', ()=>{ tFilter = tFilter==='launch' ? 'active' : 'launch'; drawTasks(); });
     const _dt = drawTasks; drawTasks = function(){ _dt(); lDraw(); };
     unsubs['dh-launch'] = db.collection('launch_items').where('direction','==','academy').onSnapshot(snap=>{ lItems = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
     unsubs['dh-launch-lrn'] = db.collection('learning').where('direction','==','academy').onSnapshot(snap=>{ lLearn = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
@@ -6795,7 +6800,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612030830';
+const APP_VERSION = '202612030845';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
