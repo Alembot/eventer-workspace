@@ -338,6 +338,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-pd{width:9px;height:9px;border-radius:50%;flex:none}
 .dh-tt{flex:1 1 260px;min-width:0}
 .dh-mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
+.dh-launch{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;background:var(--card,transparent);border:1px solid var(--border);border-radius:12px;padding:6px 12px;font:inherit;cursor:pointer;line-height:1.15;text-align:right}.dh-launch .dl-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)}.dh-launch .dl-d{font-size:20px;font-weight:700}.dh-launch .dl-s{font-size:11px;color:var(--fg-muted);max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dh-launch.bad .dl-d{color:var(--bad)}.dh-launch.warn .dl-d{color:var(--warn)}.dh-launch.good .dl-d{color:var(--good)}.dh-launch+.dh-add{margin-left:10px;align-self:center}
 .dh-add{margin-left:auto;background:#f08a24;color:#fff;border:none;border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.dh-add:hover{background:#e07a14}
 .dh-task,.dh-th{display:grid;grid-template-columns:10px 54px minmax(0,1fr) 170px 118px 130px;gap:8px;align-items:center}
 .dh-sortb{background:none;border:none;font:inherit;color:inherit;cursor:pointer;padding:2px 6px;border-radius:6px;text-align:center}.dh-sortb:hover{background:var(--surface-2)}
@@ -2246,7 +2247,7 @@ function renderDirHome(panel, slug){
   const me = chatMyKey();
   panel.innerHTML = `
     <div class="dh-grid">
-      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
+      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта рекламы по чек-листу запуска"><span class="dl-l">Старт рекламы</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
       <div class="dh-side">${(slug==='academy'||slug==='explosives') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
@@ -2350,6 +2351,57 @@ function renderDirHome(panel, slug){
   unsubs['dh-tasks'] = colT.where('direction','==',slug).orderBy('ts','desc').limit(300).onSnapshot(snap=>{
     tdocs = snap.docs.map(d=>({id:d.id, data:d.data()})); drawTasks();
   }, err=>{ tEl.innerHTML = `<div class="empty">Нет доступа (${esc(err.code||'')}).</div>`; });
+  if(slug==='academy'){
+    // --- Индикатор «Старт рекламы»: чек-лист запуска, прогноз даты по срокам задач стоп-факторов (решение 03.12.2026) ---
+    let lItems = [], lLearn = [];
+    const lBtn = panel.querySelector('#dhLaunch');
+    const DAY = 86400000;
+    const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
+    const coursePct = ()=>{ try{ if(!lLearn.length) return null; const ls=lLearn.filter(l=>l.data.kind!=='kairat'); return lrnReadiness(lrnStageCounts(lLearn), lrnMatCounts(ls), lLearn.length).pct; }catch(e){ return null; } };
+    const lCalc = ()=>{
+      const today = dayBounds(0), byId = Object.fromEntries(tdocs.map(d=>[d.id,d.data])), cp = coursePct();
+      const rows = lItems.map(d=>({id:d.id, ...d.data})).sort((a,b)=>(a.order||0)-(b.order||0)).map(it=>{
+        const t = it.ref ? byId[it.ref] : null;
+        let done = !!it.done;
+        if(it.auto==='course') done = cp!=null && cp>=85;
+        else if(t) done = t.status==='done' || t.done===true;
+        const due = t && t.due ? Math.max(t.due, today) : null;
+        return {...it, t, done, due, over: t && t.due && t.due<today && !done};
+      });
+      const open = rows.filter(r=>r.stop && !r.done);
+      const noDate = open.filter(r=>!r.due);
+      const last = open.filter(r=>r.due).sort((a,b)=>b.due-a.due)[0];
+      const date = open.length ? (last ? last.due + DAY : null) : today;
+      return { rows, open, noDate, last, date, cp, doneN: rows.filter(r=>r.done).length };
+    };
+    const lDraw = ()=>{
+      if(!lBtn) return; const c = lCalc();
+      lBtn.classList.remove('bad','warn','good');
+      if(!c.rows.length){ lBtn.querySelector('.dl-d').textContent='—'; lBtn.querySelector('.dl-s').textContent='чек-лист не заполнен'; return; }
+      if(!c.open.length){ lBtn.classList.add('good'); lBtn.querySelector('.dl-d').textContent='можно'; lBtn.querySelector('.dl-s').textContent='все стоп-факторы закрыты'; return; }
+      lBtn.classList.add(c.noDate.length||c.open.some(r=>r.over)?'bad':'warn');
+      lBtn.querySelector('.dl-d').textContent = c.noDate.length ? 'не ясно' : fmtD(c.date);
+      const hold = c.noDate[0] || c.last;
+      lBtn.querySelector('.dl-s').textContent = 'держит: '+(hold.t&&hold.t.no?'№'+hold.t.no+' ':'')+hold.text+(c.noDate.length?' (нет срока)':'')+' · готово '+c.doneN+'/'+c.rows.length;
+    };
+    const lOpen = ()=>{
+      const c = lCalc(); const depts = [...new Set(c.rows.map(r=>r.dept||'Общее'))];
+      const bg = document.createElement('div'); bg.className='modal-backdrop';
+      const line = r=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--border)">
+        <span style="width:18px;flex:none;color:${r.done?'var(--good)':(r.over?'var(--bad)':'var(--fg-muted)')}">${r.done?'✓':'○'}</span>
+        <div style="flex:1;min-width:0"><div>${esc(r.text)}${r.stop?' <span class="pill" style="color:var(--bad);font-size:11px">стоп-фактор</span>':''}</div>
+        <div style="font-size:12px;color:var(--fg-muted)">${r.auto==='course'?'считается сам: курс '+(c.cp==null?'—':c.cp+'%')+' из 85% · ':''}${r.t?('№'+esc(r.t.no||'')+' · срок '+(r.t.due?fmtD(r.t.due):'не задан')+(r.over?' · <span style="color:var(--bad)">просрочено</span>':'')):(r.ref?'задача не найдена':'отмечается вручную')}</div></div></div>`;
+      bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">Чек-лист запуска онлайна</div><h3 style="margin:0">Старт рекламы: ${c.open.length?(c.noDate.length?'не ясно':fmtD(c.date)):'можно'}</h3></div><button class="modal-close">×</button></div>
+        <div class="modal-body"><div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Дата = самый поздний срок незакрытых стоп-факторов + 1 день. Просроченная задача считается «сегодня» и сдвигает дату каждый день, пока её не закроют. Готово ${c.doneN} из ${c.rows.length}.</div>
+        ${depts.map(dp=>`<div style="margin-top:10px"><div style="font-weight:600;margin-bottom:2px">${esc(dp)}</div>${c.rows.filter(r=>(r.dept||'Общее')===dp).map(line).join('')}</div>`).join('')}</div></div>`;
+      document.body.appendChild(bg);
+      const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.addEventListener('click',e=>{ if(e.target===bg) close(); });
+    };
+    if(lBtn) lBtn.addEventListener('click', lOpen);
+    const _dt = drawTasks; drawTasks = function(){ _dt(); lDraw(); };
+    unsubs['dh-launch'] = db.collection('launch_items').where('direction','==','academy').onSnapshot(snap=>{ lItems = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
+    unsubs['dh-launch-lrn'] = db.collection('learning').where('direction','==','academy').onSnapshot(snap=>{ lLearn = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
+  }
   if(slug==='academy'||slug==='explosives'){
     const evEl = panel.querySelector('#dhEvList');
     unsubs['dh-events'] = db.collection('events').where('direction','==',slug).orderBy('when','asc').onSnapshot(snap=>{
@@ -6743,7 +6795,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612022500';
+const APP_VERSION = '202612030830';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
