@@ -2482,7 +2482,17 @@ function renderDirHome(panel, slug){
         return `<div class="dh-task" data-sid="${esc(d.id)}"><span class="dh-pd" style="background:#9a9a94"></span><span class="dh-no">${t.no?'№'+esc(t.no):''}</span><span class="dh-tt"${done?' style="opacity:.6;text-decoration:line-through"':''}>${esc(ttlOf(d))}</span></div>`; }).join('') + (list.length>15?`<div class="dh-snone">Ещё ${list.length-15} — уточни запрос</div>`:'') : '<div class="dh-snone">Ничего не найдено</div>') + '</div>';
       res.querySelectorAll('[data-sid]').forEach(r=> r.onclick = ()=> open(r.dataset.sid));
     };
-    inp.oninput = draw;
+    let _t=null;
+    inp.oninput = ()=>{
+      draw(); clearTimeout(_t);
+      const q = inp.value.trim().replace(/^№\s*/,'');
+      if(!/^\d+$/.test(q)) return;
+      const hit = find(q).find(d=> String(d.data.no||'')===q);
+      if(!hit) return;
+      const longer = find(q).some(d=> String(d.data.no||'')!==q && String(d.data.no||'').startsWith(q));
+      if(!longer) open(hit.id);                       // единственное совпадение — открываем сразу
+      else _t = setTimeout(()=>{ if(inp.value.trim().replace(/^№\s*/,'')===q) open(hit.id); }, 800); // есть более длинные номера — ждём, не допишет ли
+    };
     inp.onkeydown = e=>{
       if(e.key==='Escape'){ inp.value=''; draw(); return; }
       if(e.key==='Enter'){ const l = find(inp.value); if(l.length) open(l[0].id); }
@@ -3026,7 +3036,17 @@ function renderTasks(panel, dirSlug){
       res.querySelectorAll('[data-sid]').forEach(r=> r.onclick = ()=> open(r.dataset.sid));
     };
     const open = id=>{ inp.value=''; draw(); openTaskModal(col, id, ()=>allDocs.find(d=>d.id===id)); };
-    inp.oninput = draw;
+    let _t=null;
+    inp.oninput = ()=>{
+      draw(); clearTimeout(_t);
+      const q = inp.value.trim().replace(/^№\s*/,'');
+      if(!/^\d+$/.test(q)) return;
+      const hit = find(q).find(d=> String(d.data.no||'')===q);
+      if(!hit) return;
+      const longer = find(q).some(d=> String(d.data.no||'')!==q && String(d.data.no||'').startsWith(q));
+      if(!longer) open(hit.id);                       // единственное совпадение — открываем сразу
+      else _t = setTimeout(()=>{ if(inp.value.trim().replace(/^№\s*/,'')===q) open(hit.id); }, 800); // есть более длинные номера — ждём, не допишет ли
+    };
     inp.onkeydown = ev=>{
       if(ev.key==='Escape'){ inp.value=''; draw(); return; }
       if(ev.key==='Enter'){ const l = find(inp.value); if(l.length) open(l[0].id); }
@@ -7029,7 +7049,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031700';
+const APP_VERSION = '202612031730';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
