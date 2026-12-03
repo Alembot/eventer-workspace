@@ -2987,8 +2987,9 @@ function renderTasks(panel, dirSlug){
       <div class="task-toolbar">
         <div class="yeartabs" id="taskFilterTabs">${TASK_FILTERS.map(([k,l])=>`<button data-f="${k}" class="${k==='active'?'active':''}">${l} <span class="filter-count" data-c="${k}"></span></button>`).join('')}</div>
         <select id="projectSelect"><option value="">${isDept(dirSlug)?'Отделы':'Проекты'}</option></select>
-        ${dirSlug==='academy' ? '' : '<button class="btn" id="addTask" style="margin-left:auto">Добавить</button>'}
+        <span class="dh-sw"><input type="search" id="taskSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию">${dirSlug==='academy' ? '' : '<button class="btn" id="addTask">Добавить</button>'}</span>
       </div>
+      <div id="taskSearchRes"></div>
       <div class="list" id="taskList"><div class="empty">Загрузка…</div></div>
     </div>`;
   if(!db){ panel.querySelector('#taskList').innerHTML = '<div class="empty">База данных недоступна в этом окне.</div>'; return; }
@@ -3000,6 +3001,37 @@ function renderTasks(panel, dirSlug){
   let allDocs = [];
   const openSet = new Set();
   const openSubSet = new Set();
+  // --- Поиск задачи: номер открывает задачу, слово ищет по названию/ответственному/проекту (включая выполненные) ---
+  (function(){
+    const inp = panel.querySelector('#taskSearch'), res = panel.querySelector('#taskSearchRes');
+    if(!inp || !res) return;
+    const e2 = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const ttlOf = d=>{ const t=d.data; return (typeof splitRecordText==='function' ? splitRecordText(t.text).title : '') || t.title || t.text || 'Без названия'; };
+    const find = q=>{
+      q = q.trim().toLowerCase().replace(/^№\s*/,''); if(!q) return [];
+      const base = allDocs.filter(d=>!d.data.parentId);
+      if(/^\d+$/.test(q)){
+        const ex = base.filter(d=> String(d.data.no||'')===q);
+        const pre = base.filter(d=> String(d.data.no||'').startsWith(q) && String(d.data.no||'')!==q).sort((x,y)=>x.data.no-y.data.no);
+        const tx = base.filter(d=> !String(d.data.no||'').startsWith(q) && ttlOf(d).toLowerCase().includes(q));
+        return ex.concat(pre, tx);
+      }
+      return base.filter(d=> (ttlOf(d)+' '+(d.data.responsible||'')+' '+(d.data.project||'')).toLowerCase().includes(q)).sort((x,y)=>(y.data.no||0)-(x.data.no||0));
+    };
+    const draw = ()=>{
+      if(!inp.value.trim()){ res.innerHTML=''; return; }
+      const list = find(inp.value);
+      res.innerHTML = '<div class="dh-sres">' + (list.length ? list.slice(0,15).map(d=>{ const t=d.data, done=t.status==='done';
+        return `<div class="dh-task" data-sid="${e2(d.id)}"><span class="dh-pd" style="background:#9a9a94"></span><span class="dh-no">${t.no?'№'+e2(t.no):''}</span><span class="dh-tt"${done?' style="opacity:.6;text-decoration:line-through"':''}>${e2(ttlOf(d))}</span></div>`; }).join('') + (list.length>15?`<div class="dh-snone">Ещё ${list.length-15} — уточни запрос</div>`:'') : '<div class="dh-snone">Ничего не найдено</div>') + '</div>';
+      res.querySelectorAll('[data-sid]').forEach(r=> r.onclick = ()=> open(r.dataset.sid));
+    };
+    const open = id=>{ inp.value=''; draw(); openTaskModal(col, id, ()=>allDocs.find(d=>d.id===id)); };
+    inp.oninput = draw;
+    inp.onkeydown = ev=>{
+      if(ev.key==='Escape'){ inp.value=''; draw(); return; }
+      if(ev.key==='Enter'){ const l = find(inp.value); if(l.length) open(l[0].id); }
+    };
+  })();
 
   function countsFor(scopedDocs){
     return {
@@ -6997,7 +7029,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031630';
+const APP_VERSION = '202612031700';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
