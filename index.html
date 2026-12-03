@@ -5552,7 +5552,7 @@ function drawSalesPlan(box, dirSlug){
     }).finally(()=>{ SALES.loading = false; if(box.isConnected) drawSalesPlan(box, dirSlug); });
   }
   const plan = SALES.plan;
-  const canEdit = false; // ручной ввод оплат убран: оплаты приходят из CRM
+  const canEdit = true; // ручной ввод — пока нет выгрузки из CRM (сайт eventer.kz не работает); решение Кайрата 03.12.2026
   const fact = salesFact();
   const tot = (a)=> a.reduce((s,x)=> s+(Number(x)||0), 0);
   const factQty = SALES_FORMATS.reduce((s,k)=> s+tot(fact[k].qty), 0);
@@ -5568,7 +5568,7 @@ function drawSalesPlan(box, dirSlug){
     </div>`).join('') : `<div class="empty">Оплат пока нет. Они появятся из CRM.</div>`;
   box.innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-      <div class="banner" style="flex:1;min-width:240px;margin:0">План — из финансовой модели (лист «План выручки»), факт — оплаты по дате оплаты. Оплаты приходят из CRM автоматически.</div>
+      <div class="banner" style="flex:1;min-width:240px;margin:0">План — из финансовой модели (лист «План выручки»), факт — оплаты по дате оплаты. Пока CRM не подключена, оплаты вносятся вручную кнопкой «Добавить оплату»; они же — факт доходов бюджета.</div>
       <div class="row" style="gap:8px;flex:none;flex-wrap:wrap">
         <a class="btn" href="${SALES_CRM_URL}" target="_blank" rel="noopener" style="text-decoration:none">Открыть CRM</a>
       </div>
@@ -6964,7 +6964,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031400';
+const APP_VERSION = '202612031415';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
