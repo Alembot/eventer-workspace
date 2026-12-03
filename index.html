@@ -372,6 +372,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .dh-tt{flex:1 1 260px;min-width:0}
 .dh-mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
 .dh-launch{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;background:var(--card,transparent);border:1px solid var(--border);border-radius:12px;padding:6px 12px;font:inherit;cursor:pointer;line-height:1.15;text-align:right}.dh-launch .dl-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)}.dh-launch .dl-d{font-size:20px;font-weight:700}.dh-launch .dl-s{font-size:11px;color:var(--fg-muted);max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dh-launch.bad .dl-d{color:var(--bad)}.dh-launch.warn .dl-d{color:var(--warn)}.dh-launch.good .dl-d{color:var(--good)}.dh-launch.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.dh-launch .dl-s:empty{display:none}.dh-launch+.dh-add{margin-left:10px;align-self:center}
+.dh-sw{margin-left:auto;display:flex;gap:8px;align-items:center;min-width:0}.dh-sw .dh-add{margin-left:0;flex:none}.dh-search{width:150px;min-width:0;border:1px solid var(--border);border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;background:var(--card,transparent);color:inherit}.dh-search:focus{outline:none;border-color:#f08a24}.dh-sres{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin:0 0 10px}.dh-sres .dh-task{cursor:pointer}.dh-sres .dh-snone{padding:12px;color:var(--muted,#888);font-size:13px}@media(max-width:700px){.dh-search{width:100%;flex:1}.dh-sw{flex:1}}
 .dh-add{margin-left:auto;background:#f08a24;color:#fff;border:none;border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.dh-add:hover{background:#e07a14}
 .dh-task,.dh-th{display:grid;grid-template-columns:10px 54px minmax(0,1fr) 170px 118px 130px;gap:8px;align-items:center}
 .dh-sortb{background:none;border:none;font:inherit;color:inherit;cursor:pointer;padding:2px 6px;border-radius:6px;text-align:center}.dh-sortb:hover{background:var(--surface-2)}
@@ -2363,7 +2364,7 @@ function renderDirHome(panel, slug){
   const me = chatMyKey();
   panel.innerHTML = `
     <div class="dh-grid">
-      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта рекламы по чек-листу запуска"><span class="dl-l">Старт рекламы</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
+      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта рекламы по чек-листу запуска"><span class="dl-l">Старт рекламы</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
       <div class="dh-side">${(slug==='academy'||slug==='explosives'||slug==='afisha') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
@@ -2457,6 +2458,36 @@ function renderDirHome(panel, slug){
     tEl.querySelectorAll('[data-dset]').forEach(x=> x.onchange = ()=>{ colT.doc(x.dataset.dset).update({due: x.value ? (()=>{ const o=(tdocs.find(d=>d.id===x.dataset.dset)||{}).data||{}; const hm=o.due?new Date(o.due).toTimeString().slice(0,5):'00:00'; return new Date(x.value+'T'+hm+':00').getTime(); })() : null}).catch(()=>{}); });
     tEl.querySelectorAll('.dh-task').forEach(r=> r.onclick = ()=>{ const id=r.dataset.id; openTaskModal(colT, id, ()=>tdocs.find(d=>d.id===id)); });
   }
+  // --- Поиск задачи: номер открывает задачу, слово ищет по названию/ответственному/проекту (включая выполненные) ---
+  (function(){
+    const inp = panel.querySelector('#dhSearch'), res = panel.querySelector('#dhSearchRes');
+    if(!inp || !res) return;
+    const ttlOf = d=>{ const t=d.data; return (typeof splitRecordText==='function' ? splitRecordText(t.text).title : '') || t.title || t.text || 'Без названия'; };
+    const find = q=>{
+      q = q.trim().toLowerCase().replace(/^№\s*/,''); if(!q) return [];
+      const base = tdocs.filter(d=>!d.data.parentId);
+      if(/^\d+$/.test(q)){
+        const ex = base.filter(d=> String(d.data.no||'')===q);
+        const pre = base.filter(d=> String(d.data.no||'').startsWith(q) && String(d.data.no||'')!==q);
+        const tx = base.filter(d=> !String(d.data.no||'').startsWith(q) && ttlOf(d).toLowerCase().includes(q));
+        return ex.concat(pre.sort((x,y)=>x.data.no-y.data.no), tx);
+      }
+      return base.filter(d=> (ttlOf(d)+' '+(d.data.responsible||'')+' '+(d.data.project||'')).toLowerCase().includes(q)).sort((x,y)=>(y.data.no||0)-(x.data.no||0));
+    };
+    const open = id=>{ inp.value=''; draw(); openTaskModal(colT, id, ()=>tdocs.find(d=>d.id===id)); };
+    const draw = ()=>{
+      const q = inp.value; if(!q.trim()){ res.innerHTML=''; return; }
+      const list = find(q);
+      res.innerHTML = '<div class="dh-sres">' + (list.length ? list.slice(0,15).map(d=>{ const t=d.data, done=t.status==='done'||t.status==='completed';
+        return `<div class="dh-task" data-sid="${esc(d.id)}"><span class="dh-pd" style="background:#9a9a94"></span><span class="dh-no">${t.no?'№'+esc(t.no):''}</span><span class="dh-tt"${done?' style="opacity:.6;text-decoration:line-through"':''}>${esc(ttlOf(d))}</span></div>`; }).join('') + (list.length>15?`<div class="dh-snone">Ещё ${list.length-15} — уточни запрос</div>`:'') : '<div class="dh-snone">Ничего не найдено</div>') + '</div>';
+      res.querySelectorAll('[data-sid]').forEach(r=> r.onclick = ()=> open(r.dataset.sid));
+    };
+    inp.oninput = draw;
+    inp.onkeydown = e=>{
+      if(e.key==='Escape'){ inp.value=''; draw(); return; }
+      if(e.key==='Enter'){ const l = find(inp.value); if(l.length) open(l[0].id); }
+    };
+  })();
   const addBtn = panel.querySelector('#dhAddTask');
   if(addBtn) addBtn.onclick = async ()=>{
     try{
@@ -4739,7 +4770,7 @@ async function budFetchPlan(year){
 }
 
 // ---- факт из учёта Alem по проекту «Академия Eventer» ----
-function budCalcFact(plan, ops, manual){
+function budCalcFact(plan, ops, manual, sales){
   manual = manual || {};
   const catToArt = {};
   plan.expenses.forEach(e=>{ const cats = budCatsFor(e.name); if(cats) cats.forEach(c=>{ if(!catToArt[c]) catToArt[c] = e.name; }); });
@@ -4755,7 +4786,7 @@ function budCalcFact(plan, ops, manual){
     if(BUD_FIN_CATS.test(cat) || !amt) return;
     opsCount++;
     if(amt>0){
-      if(BUD_INCOME_CATS.includes(cat)) incomeFact[m] += amt; else other[m] -= amt;
+      if(BUD_INCOME_CATS.includes(cat)){ if(!sales) incomeFact[m] += amt; } else other[m] -= amt;
     } else {
       const art = catToArt[cat];
       if(art) by[art][m] += -amt; else { other[m] += -amt; otherCats[cat] = (otherCats[cat]||0) - amt; }
@@ -4769,6 +4800,9 @@ function budCalcFact(plan, ops, manual){
       by[e.name] = [...Array(12).keys()].map(i=> Number(mm[i])||0);
     }
   });
+  // Доход в факте бюджета = оплаты из модуля «Продажи» (решение 30.11.2026: факт доходов = оплаты по дате оплаты).
+  // Поступления из банковского учёта по доходным статьям в этом случае не суммируем, чтобы не задвоить.
+  if(sales) sales.forEach(p=>{ const d = String(p.date||''); if(d.slice(0,4)!==String(plan.year)) return; const m = Number(d.slice(5,7))-1; if(m>=0&&m<12) incomeFact[m] += Number(p.amount)||0; });
   return { income:incomeFact, by, other, otherCats, isManual, opsCount };
 }
 function budModel(plan, fact){
@@ -4832,7 +4866,7 @@ function budTableHtml(M, canEdit){
   return `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;min-width:${260+groups.length*3*96}px">
     <thead>${head1}${head2}</thead>
     <tbody>
-      ${row('Доходы', incPlan, M.incomeFact, 'inc', { bold:true, toggle:'inc', note:'<span title="Факт по продуктам в учёте не делится">факт — общий</span>' })}
+      ${row('Доходы', incPlan, M.incomeFact, 'inc', { bold:true, toggle:'inc', note:'<span title="Факт доходов — оплаты из вкладки «Продажи»">факт — из «Продаж»</span>' })}
       ${BUD.open.inc ? M.income.map(x=> row(x.name, x.plan, null, 'inc', { indent:true })).join('') : ''}
       ${row('Расходы', expPlan, expFact, 'exp', { bold:true, toggle:'exp' })}
       ${BUD.open.exp ? M.expenses.map(e=> row(e.name, e.plan, e.fact, 'exp', Object.assign({ indent:true }, e.manual ? { note:'вручную', edit:e.name } : {}))).join('') + row('Прочие расходы учёта (нет в модели)', Array(12).fill(0), M.other, 'exp', { note: otherNote, indent:true }) : ''}
@@ -4880,7 +4914,7 @@ function budBindCommon(panel, doc, refresh){
 function renderBudgetPL(panel){
   if(!isRealAdmin()){ panel.innerHTML = '<div class="card"><div class="empty">Раздел доступен финансовому отделу.</div></div>'; return; }
   panel.innerHTML = '<div class="empty">Загружаю план из финансовой модели и факт из учёта…</div>';
-  const S = { ops:null, doc:null, plan:null, planErr:'', docs:{} };
+  const S = { ops:null, doc:null, plan:null, planErr:'', docs:{}, sales:[] };
   const keyOps = 'bud_ops', keyDoc = 'bud_doc';
   [keyOps, keyDoc].forEach(k=>{ if(unsubs[k]){ try{unsubs[k]()}catch(e){} delete unsubs[k]; } });
   let saving = false, lastSaved = '';
@@ -4896,7 +4930,7 @@ function renderBudgetPL(panel){
     const frozen = doc && doc.status && doc.status!=='draft' && doc.model && doc.model.plan;
     const plan = frozen ? doc.model.plan : S.plan;
     if(!plan) return { doc, M:null };
-    const fact = budCalcFact(plan, S.ops||[], (doc&&doc.manual)||{});
+    const fact = budCalcFact(plan, S.ops||[], (doc&&doc.manual)||{}, S.sales);
     return { doc, plan, M: budModel(plan, fact), frozen };
   }
   async function maybeSave(c){
@@ -4954,6 +4988,8 @@ function renderBudgetPL(panel){
       maybeSave(c);
     }
   }
+  if(unsubs['bud_sales']){ try{unsubs['bud_sales']()}catch(e){} }
+  unsubs['bud_sales'] = db.collection('sales_payments').where('direction','==','academy').onSnapshot(snap=>{ S.sales = snap.docs.map(d=>d.data()); draw(); }, ()=>{ S.sales = []; draw(); });
   unsubs[keyOps] = db.collection('fin_operations').onSnapshot(snap=>{ S.ops = snap.docs.map(d=>({ ...d.data(), id:d.id })); draw(); }, ()=>{ S.ops = []; draw(); });
   unsubs[keyDoc] = db.collection('fin_budget').onSnapshot(snap=>{ S.docs = {}; snap.docs.forEach(d=>{ S.docs[d.id] = { ...d.data(), id:d.id }; }); draw(); }, ()=>{ S.docs = {}; draw(); });
   loadPlan();
@@ -5547,7 +5583,7 @@ function drawSalesPlan(box, dirSlug){
     }).finally(()=>{ SALES.loading = false; if(box.isConnected) drawSalesPlan(box, dirSlug); });
   }
   const plan = SALES.plan;
-  const canEdit = false; // ручной ввод оплат убран: оплаты приходят из CRM
+  const canEdit = true; // ручной ввод — пока нет выгрузки из CRM (сайт eventer.kz не работает); решение Кайрата 03.12.2026
   const fact = salesFact();
   const tot = (a)=> a.reduce((s,x)=> s+(Number(x)||0), 0);
   const factQty = SALES_FORMATS.reduce((s,k)=> s+tot(fact[k].qty), 0);
@@ -5563,7 +5599,7 @@ function drawSalesPlan(box, dirSlug){
     </div>`).join('') : `<div class="empty">Оплат пока нет. Они появятся из CRM.</div>`;
   box.innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-      <div class="banner" style="flex:1;min-width:240px;margin:0">План — из финансовой модели (лист «План выручки»), факт — оплаты по дате оплаты. Оплаты приходят из CRM автоматически.</div>
+      <div class="banner" style="flex:1;min-width:240px;margin:0">План — из финансовой модели (лист «План выручки»), факт — оплаты по дате оплаты. Пока CRM не подключена, оплаты вносятся вручную кнопкой «Добавить оплату»; они же — факт доходов бюджета.</div>
       <div class="row" style="gap:8px;flex:none;flex-wrap:wrap">
         <a class="btn" href="${SALES_CRM_URL}" target="_blank" rel="noopener" style="text-decoration:none">Открыть CRM</a>
       </div>
@@ -6959,7 +6995,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031500';
+const APP_VERSION = '202612031600';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
