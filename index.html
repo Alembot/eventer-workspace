@@ -3002,7 +3002,11 @@ function fmtDueTime(ts){
   return `${date} · ${time}`;
 }
 function isOverdue(t){
-  return t.status!=='done' && t.status!=='postponed' && t.due && t.due < Date.now();
+  if(t.status==='done' || t.status==='postponed' || !t.due) return false;
+  // Срок без времени = весь этот день; просрочена только со следующего дня.
+  if(t.hasDueTime) return t.due < Date.now();
+  const d0 = new Date(); d0.setHours(0,0,0,0);
+  return t.due < d0.getTime();
 }
 // Checklist items can carry their own nested sub-items (e.g. a subtask that itself
 // had a checklist in the old Workspace). Shared rendering + wiring for both the
@@ -7126,7 +7130,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612031905';
+const APP_VERSION = '202612040830';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
