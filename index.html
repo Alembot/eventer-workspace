@@ -4601,8 +4601,8 @@ async function loadFinance(panel, refresh){
 // В Финансовом отделе (slug 'finance'): вкладка «Платёжный календарь» — один счёт, все платежи всех проектов + общие расходы.
 // Данные: collection 'fin_items' (kind: budget | payment | balance) и 'fin_meta' (doc = direction: limit, need, sourceStatus).
 // Финансирование (переговоры с банками и инвесторами) — только в Финансовом отделе группы.
-let finSub = 'summary';
-const FIN_SUBS = [['summary','Сводка'],['model','Финансовая модель'],['budget','Бюджет'],['calendar','Платёжный календарь']];
+let finSub = 'budget';
+const FIN_SUBS = [['budget','Бюджет'],['calendar','Платёжный календарь']];
 const FIN_GROUPS = ['Доходы','Запуск (разовые)','Операционные'];
 const FIN_LISTS = {
   budget: { add:'Добавить статью бюджета', fields:[
@@ -5134,7 +5134,7 @@ function renderBudgetRead(panel){
   let docs = [];
   const adminView = isRealAdmin();
   function draw(){
-    const visible = docs.filter(d=> adminView || d.status==='sent' || d.status==='accepted').sort((a,b)=> (b.year||0)-(a.year||0));
+    const visible = docs.filter(d=> d.status==='sent' || d.status==='accepted').sort((a,b)=> (b.year||0)-(a.year||0));
     if(!visible.length){
       panel.innerHTML = `<div class="card"><div class="empty">Бюджет ещё не направлен финансовым отделом. Как только он будет утверждён и отправлен, он появится здесь: доходы и расходы, план и факт.</div></div>`;
       return;
@@ -5201,7 +5201,7 @@ function finCompute(items, meta){
 }
 function drawFinanceHub(panel, dirSlug, meta, items){
   const c = finCompute(items, meta);
-  const SUBS = dirSlug==='academy' ? [['budget','Бюджет']] : FIN_SUBS;
+  const SUBS = FIN_SUBS;
   if(!SUBS.some(([k])=>k===finSub)) finSub = SUBS[0][0];
   const nav = SUBS.length<2 ? '' : `<div class="yeartabs" style="flex-wrap:wrap;margin-bottom:14px">${SUBS.map(([k,l])=>`<button data-fsub="${k}" class="${finSub===k?'active':''}">${l}</button>`).join('')}</div>`;
   const pf = (f,p)=> `факт ${fmtMoney(f)} из ${fmtMoney(p)}${p?` · ${Math.round(f/p*100)}%`:''}`;
