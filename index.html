@@ -37,7 +37,7 @@
 .pc-tbl thead th{background:var(--surface-2);position:sticky;top:0;z-index:3;font-weight:500;text-align:center}
 .pc-tbl th.pc-corner{left:0;z-index:5;text-align:left;min-width:200px;max-width:200px;vertical-align:bottom;padding:0 6px 6px 12px}
 .pc-tbl td.pc-name{position:sticky;left:0;z-index:2;background:var(--surface);min-width:200px;max-width:200px;padding-left:12px;overflow:hidden;text-overflow:ellipsis}
-.pc-tbl td.pc-v{text-align:right;min-width:60px}.pc-tbl td.pc-tot{min-width:76px;font-weight:600}
+.pc-tbl td.pc-v{text-align:right;min-width:92px}.pc-tbl td.pc-tot{min-width:104px;font-weight:600}
 .pc-tbl .pc-we{background:var(--surface-2)}.pc-tbl .pc-today{background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
 .pc-tbl th.pc-sub{color:var(--fg-muted);font-weight:400;font-size:11px}.pc-dow{color:var(--fg-muted);font-weight:400}
 .pc-tbl tr.pc-sec td{background:var(--surface-2);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-muted);height:26px}
@@ -4671,7 +4671,7 @@ const PC = { year:2026, yearOpen:true, open:{[new Date().getMonth()]:true}, scro
 const PC_MON = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
 const PC_DOW = ['вс','пн','вт','ср','чт','пт','сб'];
 function pcDim(m){ return new Date(PC.year,m+1,0).getDate(); }
-function pcFmt(v){ if(!v) return ''; const r = Math.round(Math.abs(v)/1000); return (v<0?'−':'')+r.toLocaleString('ru-RU'); }
+function pcFmt(v){ if(!v) return ''; const r = Math.round(Math.abs(v)); return (v<0?'−':'')+r.toLocaleString('ru-RU'); }
 function payCalHtml(items){
   const pays = items.filter(d=>d.data.kind==='payment').map(d=>d.data);
   const key = p=> (p.article||p.counterparty||'Без статьи').trim();
@@ -4687,7 +4687,7 @@ function payCalHtml(items){
   const cl = (c,x)=> 'pc-v'+(c.t!=='day'?' pc-tot':'')+(isToday(c)?' pc-today':'')+(isWe(c)?' pc-we':'')+(x?' '+x:'');
   const sum = (f,pred,c)=> ev.filter(e=>pred(e)&&hit(e,c)).reduce((s,e)=>s+e[f],0);
   const showMonths = PC.yearOpen, showDays = PC.yearOpen && Object.values(PC.open).some(Boolean);
-  let h = '<thead><tr><th class="pc-corner" rowspan="'+(2+(showMonths?1:0)+(showDays?1:0))+'">Статья, тыс. ₸</th><th colspan="'+(cols.length*2)+'"><button class="pc-tg" data-pcyear="1"><i>'+(PC.yearOpen?'−':'+')+'</i>'+PC.year+' год</button></th></tr>';
+  let h = '<thead><tr><th class="pc-corner" rowspan="'+(2+(showMonths?1:0)+(showDays?1:0))+'">Статья, ₸</th><th colspan="'+(cols.length*2)+'"><button class="pc-tg" data-pcyear="1"><i>'+(PC.yearOpen?'−':'+')+'</i>'+PC.year+' год</button></th></tr>';
   if(showMonths){ h+='<tr>'; for(let m=0;m<12;m++){ h+='<th colspan="'+(PC.open[m]?(pcDim(m)+1)*2:2)+'"><button class="pc-tg" data-pcmonth="'+m+'"><i>'+(PC.open[m]?'−':'+')+'</i>'+PC_MON[m]+'</button></th>'; } h+='</tr>'; }
   if(showDays){ h+='<tr>'; cols.forEach(c=>{ h+= c.t==='day' ? '<th colspan="2" class="'+(isToday(c)?'pc-today':'')+'">'+c.d+' <span class="pc-dow">'+PC_DOW[new Date(PC.year,c.m,c.d).getDay()]+'</span></th>' : '<th colspan="2">'+(c.sum?'Итого':'')+'</th>'; }); h+='</tr>'; }
   h+='<tr>'+cols.map(c=>'<th class="pc-sub'+(isToday(c)?' pc-today':'')+'">План</th><th class="pc-sub'+(isToday(c)?' pc-today':'')+'">Факт</th>').join('')+'</tr></thead><tbody>';
@@ -4701,7 +4701,7 @@ function payCalHtml(items){
   const pi=sum('plan',e=>e.inc,M), po=sum('plan',e=>!e.inc,M);
   const list = items.filter(d=>d.data.kind==='payment').sort((a,b)=> (a.data.date||'')<(b.data.date||'')?-1:1);
   return `<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-      <div class="pc-sum"><div><small>Поступления, ${PC_MON[mo].toLowerCase()}</small><b style="color:var(--good)">${pcFmt(pi)||'0'} тыс. ₸</b></div><div><small>Платежи, ${PC_MON[mo].toLowerCase()}</small><b>${pcFmt(po)||'0'} тыс. ₸</b></div><div><small>Разница за месяц</small><b>${pi-po>0?'+':''}${pcFmt(pi-po)||'0'} тыс. ₸</b></div></div>
+      <div class="pc-sum"><div><small>Поступления, ${PC_MON[mo].toLowerCase()}</small><b style="color:var(--good)">${pcFmt(pi)||'0'} ₸</b></div><div><small>Платежи, ${PC_MON[mo].toLowerCase()}</small><b>${pcFmt(po)||'0'} ₸</b></div><div><small>Разница за месяц</small><b>${pi-po>0?'+':''}${pcFmt(pi-po)||'0'} ₸</b></div></div>
       <button class="btn" data-fadd="payment" style="flex:none">${FIN_LISTS.payment.add}</button></div>
     <div class="pc-wrap"><table class="pc-tbl">${h}</table></div>
     <div class="banner" style="margin:12px 0">Остатков по счетам в календаре нет: только поступления и платежи. Факт вносится в платеже: статус «Оплачено» и сумма факта (если пусто — берётся плановая). «+» у месяца раскрывает дни, «+» у года — месяцы.</div>
@@ -7187,7 +7187,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612041200';
+const APP_VERSION = '202612041240';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
