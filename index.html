@@ -5134,7 +5134,7 @@ function renderBudgetRead(panel){
   let docs = [];
   const adminView = isRealAdmin();
   function draw(){
-    const visible = docs.filter(d=> d.status==='sent' || d.status==='accepted').sort((a,b)=> (b.year||0)-(a.year||0));
+    const visible = docs.filter(d=> (d.status==='sent' || d.status==='accepted') && d.year>=new Date().getFullYear() && d.year<=2027).sort((a,b)=> (b.year||0)-(a.year||0));
     if(!visible.length){
       panel.innerHTML = `<div class="card"><div class="empty">Бюджет ещё не направлен финансовым отделом. Как только он будет утверждён и отправлен, он появится здесь: доходы и расходы, план и факт.</div></div>`;
       return;
@@ -7130,7 +7130,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612040830';
+const APP_VERSION = '202612040845';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
