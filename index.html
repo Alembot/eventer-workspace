@@ -119,7 +119,9 @@ button{font:inherit;cursor:pointer}
 .mkt-select{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;color:var(--fg);padding:8px 10px;font:inherit}
 .home-ind-wrap{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
 .home-ind-wrap .yeartabs{margin-bottom:0;flex-wrap:wrap}
-.home-bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 12px}
+.home-bar{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:8px 12px}
+.home-row{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.home-bar .home-remind{display:flex;gap:8px}
 .home-title{font-size:20px;line-height:1.1;margin:0 0 8px 2px}
 .home-bar-sep{width:1px;align-self:stretch;background:var(--border);margin:2px 0}
 .home-bar .home-create{margin-left:0;padding:4px 14px;border-radius:7px;font-size:13px;white-space:nowrap}
@@ -132,14 +134,12 @@ button{font:inherit;cursor:pointer}
 @media(max-width:700px){
   .home-title{font-size:19px}
   .home-bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:10px}
-  .home-bar .yeartabs,.home-bar .home-remind{display:contents}
+  .home-bar .home-row,.home-bar .yeartabs,.home-bar .home-remind{display:contents}
   .home-bar-sep{display:none}
   .home-bar button,.home-bar .remind-btn,.home-bar .home-all{width:100%;box-sizing:border-box;margin:0;padding:8px 2px;font-size:13px;text-align:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:9px;line-height:1.2}
   .home-bar #homeDayTabs>button{grid-column:span 2;order:1}
-  .home-bar #homeIndicators>button{grid-column:span 2;order:2;font-size:11.5px;padding-left:0;padding-right:0;letter-spacing:-.1px}
-  .home-bar #homeIndicators>button:nth-child(4){grid-column:span 3}
-  .home-bar #homeAllTasks{grid-column:span 3;order:2}
-  .home-bar .remind-btn{grid-column:span 2;order:3}
+  .home-bar #homeAllTasks{grid-column:span 2;order:1}
+  .home-bar .remind-btn{grid-column:span 2;order:2}
   .home-bar .remind-btn .due{top:-6px;right:-3px}
   .home-bar .home-create{position:fixed;right:16px;bottom:calc(104px + env(safe-area-inset-bottom,0px));width:56px;height:56px;padding:0;border-radius:50%;z-index:900;box-shadow:0 6px 18px #0004;display:flex;align-items:center;justify-content:center;overflow:visible}
   .home-bar .home-create .hc-plus{font-size:32px;line-height:1;font-weight:400;margin-top:-3px}
@@ -1443,15 +1443,14 @@ function renderHome(panel){
       <div class="home-col-main">
         <h1 class="home-title">Eventer Workspace</h1>
         <div class="card home-bar">
-          <div class="yeartabs" id="homeDayTabs">
-            <button data-d="today" class="active">Сегодня</button>
-            <button data-d="tomorrow">Завтра</button>
-            <button data-d="week">На неделе</button>
+          <div class="home-row">
+            <div class="yeartabs" id="homeDayTabs">
+              <button data-d="today" class="active">Сегодня</button>
+              <button data-d="tomorrow">Завтра</button>
+            </div>
+            <button class="btn ghost home-all" id="homeAllTasks">Все задачи</button>
           </div>
-          <span class="home-bar-sep" aria-hidden="true"></span>
-          <div class="yeartabs" id="homeIndicators"></div>
-          <div class="home-remind" id="homeRemind"></div>
-          <button class="btn ghost home-all" id="homeAllTasks">Все задачи</button>
+          <div class="home-row"><div class="home-remind" id="homeRemind"></div></div>
           <button type="button" class="dh-add home-create" id="homeCreate" aria-haspopup="menu" aria-label="Создать"><span class="hc-plus">+</span><span class="hc-t"> Создать</span></button>
         </div>
         <div class="card">
@@ -1508,7 +1507,6 @@ function renderHome(panel){
 
   const col = db.collection('tasks');
   const q = col.orderBy('ts','desc').limit(500);
-  const indicatorsEl = panel.querySelector('#homeIndicators');
   const taskListEl = panel.querySelector('#homeTaskList');
   const dayTabsEl = panel.querySelector('#homeDayTabs');
   let allDocs = [];
@@ -1521,11 +1519,6 @@ function renderHome(panel){
       overdue: top.filter(d=> isOverdue(d.data)).length,
       postponed: top.filter(d=> d.data.status==='postponed').length,
     };
-    indicatorsEl.innerHTML = `
-      <button data-d="active">Активные ${counts.active}</button>
-      <button data-d="all">Всего ${counts.all}</button>
-      <button data-d="overdue">Просроченные ${counts.overdue}</button>
-      <button data-d="postponed">Отложенные ${counts.postponed}</button>`;
     markActive();
   }
   function renderDayList(){
@@ -7130,7 +7123,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612040845';
+const APP_VERSION = '202612041100';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
