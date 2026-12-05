@@ -1272,8 +1272,8 @@ function openBugReport(){
     }catch(e){ note.textContent = 'Не отправилось, попробуйте ещё раз.'; }
   };
 }
-const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives'];
-const DIRS_WITH_MARKETING = ['academy','explosives','afisha'];
+const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives','entcity'];
+const DIRS_WITH_MARKETING = ['academy','explosives','afisha','entcity'];
 // Вкладки, которые у руководителя Взрывтехнологий показаны серыми (пока недоступны); у админа активны
 const EXPL_OFF_TABS = ['marketing','sales','finance'];
 function tabOff(slug,k){ return slug==='explosives' && !isAdmin() && EXPL_OFF_TABS.includes(k); }
@@ -1294,6 +1294,7 @@ function tabsForDirBase(slug){
     ['team','HR'],
     ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
   ];
+  if(slug==='entcity') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['design','Проектирование'],['festival','Festival Park'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
   if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['product','Продукт'],['special','Спецпроекты'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='explosives'){
@@ -2376,12 +2377,13 @@ function renderProcesses(panel){
 // svc:<служба>, rm:<направление-проект>. Формат сообщения менеджера из чата Claude (пишет прямо в базу):
 //   collection 'messages', direction, chat:true, thread ('g:<slug>' или 'dm:<ключ1>|<ключ2>' — ключи по алфавиту),
 //   participants (только для личного), author, authorKey, text, ts, ask:true (если нужно согласование Кайрата).
-const DIR_HOME_SLUGS = ['afisha','academy','explosives'];
+const DIR_HOME_SLUGS = ['afisha','academy','explosives','entcity'];
 function defTab(slug){ return DIR_HOME_SLUGS.includes(slug) ? 'home' : (slug==='finance' && isRealAdmin() ? 'alem' : 'tasks'); }
 const CHAT_RMS = { afisha:[['rm:afisha-app','Менеджер фронта'],['rm:afisha-db','Менеджер бэка'],['rm:afisha-marketing','Маркетолог'],['rm:afisha-content','Продюсер контент-фабрики'],['rm:afisha-special','Продюсер спецпроектов'],['rm:afisha-journal','Главный редактор журнала'],['rm:afisha-design','Веб-дизайнер'],['rm:afisha-partners','Менеджер по партнёрам'],['rm:afisha-eventer','Менеджер Eventer']],
   academy:[['rm:academy-gm','РМ Академии'],['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
 const DIR_HEAD_NAMES = { afisha:'Главный менеджер Афиши', academy:'Главный менеджер Академии', explosives:'Даурен Ахметов' };
 CHAT_RMS.explosives = [['rm:explosives','Менеджер Взрывтехнологий']];
+CHAT_RMS.entcity = [['rm:entcity','РМ Entertainment City']];
 const CHAT_ALLOWED = {
   kairat:['general','manager','head','service'], general:['kairat','manager','head','service'],
   head:['general','manager','service','kairat'], service:['general'], manager:['general']
@@ -2437,7 +2439,7 @@ function renderDirHome(panel, slug){
   panel.innerHTML = `
     <div class="dh-grid">
       <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${(slug==='academy'||slug==='afisha')?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта рекламы по чек-листу запуска"><span class="dl-l">Старт рекламы</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      <div class="dh-side">${(slug==='academy'||slug==='explosives'||slug==='afisha') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
+      <div class="dh-side">${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
@@ -2451,7 +2453,7 @@ function renderDirHome(panel, slug){
   let launchRefs = [];
   let projFilter = '', projOpen = false, showAll = false, dueSort = 'asc';
   let secFilter = '', secPick = false;
-  const flat = slug==='explosives' || slug==='academy' || slug==='afisha';
+  const flat = slug==='explosives' || slug==='academy' || slug==='afisha' || slug==='entcity';
   const MET = {open:0, today:0, over:0, week:0};
   function drawMetrics(){ const w=panel.querySelector('#dhWeek'); if(w) w.textContent=MET.week; }
   const ymd = ms=>{ if(!ms) return ''; const x=new Date(ms); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
@@ -2639,7 +2641,7 @@ function renderDirHome(panel, slug){
     unsubs['dh-launch'] = db.collection('launch_items').where('direction','==',slug).onSnapshot(snap=>{ lItems = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
     if(slug==='academy') unsubs['dh-launch-lrn'] = db.collection('learning').where('direction','==','academy').onSnapshot(snap=>{ lLearn = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
   }
-  if(slug==='academy'||slug==='explosives'||slug==='afisha'){
+  if(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity'){
     const evEl = panel.querySelector('#dhEvList');
     unsubs['dh-events'] = db.collection('events').where('direction','==',slug).orderBy('when','asc').onSnapshot(snap=>{
       const now = Date.now();
@@ -2892,8 +2894,8 @@ function render(){
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
   else if(state.tab==='alem' && dir.slug==='finance') renderAlemFinance(panel);
-  else if(state.tab==='calendar' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha')) renderAcademyCalendar(panel, dir.slug);
-  else if(state.tab==='messages' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha')) renderAcademyMessageArchive(panel, dir.slug);
+  else if(state.tab==='calendar' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity')) renderAcademyCalendar(panel, dir.slug);
+  else if(state.tab==='messages' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity')) renderAcademyMessageArchive(panel, dir.slug);
   else if(state.tab==='messages') renderMessages(panel, dir.slug);
   else if(state.tab==='processes') renderDirProcesses(panel, dir.slug);
   else if(state.tab==='team') renderHR(panel, dir.slug);
@@ -2901,6 +2903,8 @@ function render(){
   else if(state.tab==='apps') renderApps(panel, dir.slug);
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
+  else if(dir.slug==='entcity' && state.tab==='design') renderTasks(panel, dir.slug, {projects:['Проектирование'], def:'Проектирование'});
+  else if(dir.slug==='entcity' && state.tab==='festival') renderTasks(panel, dir.slug, {projects:['Festival Park'], def:'Festival Park'});
   else if(dir.slug==='afisha' && state.tab==='special') renderTasks(panel, dir.slug, {projects:['Афиша Спецпроекты'], def:'Афиша Спецпроекты'});
   else renderRecordList(panel, state.tab, dir.slug);
 }
@@ -2912,6 +2916,7 @@ const EXPL_PEOPLE = [{name:'Даурен Ахметов',email:'ads.akhmetov@gma
 const DEPT_DIRS = ['afisha','academy'];
 const isDept = slug => DEPT_DIRS.includes(slug);
 const PROJECT_ORDER = { afisha:['Афиша Фронт','Eventer DataBase','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
+PROJECT_ORDER.entcity = ['Проектирование','Festival Park'];
 function projectNamesFor(slug, names){ const o=PROJECT_ORDER[slug]||[]; const u=[...new Set(names.filter(Boolean))]; return u.sort((a,b)=>{ const ia=o.indexOf(a), ib=o.indexOf(b); if(ia<0&&ib<0) return a.localeCompare(b,'ru'); if(ia<0) return 1; if(ib<0) return -1; return ia-ib; }); }
 const TASK_FILTERS = [['active','Активные'],['all','Все'],['overdue','Просроченные'],['postponed','Отложенные']];
 const PRIORITY_LABELS = { high:'Высокий', medium:'Средний', low:'Низкий' };
@@ -7187,7 +7192,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612051300';
+const APP_VERSION = '202612051340';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
