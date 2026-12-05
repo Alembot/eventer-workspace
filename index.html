@@ -6543,8 +6543,8 @@ function renderHR(panel, slug){
 }
 
 function renderDesignSchemes(panel){
-  const S=[['summer','Лето',1190],['winter','Зима',720],['spring','Весна (Наурыз)',720]];
-  let cur=window.__schemeCur||'summer';
+  const S=[['general','Общая 24 га',1190],['summer','Festival Park · лето',720],['winter','Зима',720],['spring','Весна (Наурыз)',720],['sound','Звук и LED',720]];
+  let cur=window.__schemeCur||'general';
   panel.innerHTML='<div class="card"><div style="font-weight:700;margin-bottom:10px">Схема генплана 24 га</div><div id="schemeTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div><div id="schemeBox" style="width:100%;overflow:hidden;position:relative"><iframe id="schemeFrame" style="border:0;position:absolute;left:0;top:0;transform-origin:0 0;background:#fff" title="Схема генплана"></iframe></div><div style="margin-top:10px;font-size:12px"><a href="https://claude.ai/artifact/ENqqvNcGoPhWh9v9UfEJKs" target="_blank" rel="noopener">Баланс площадей 24 га</a> · <a href="https://claude.ai/artifact/VQadnnG3keb5bjC5mT4C3e" target="_blank" rel="noopener">Открыть в Claude</a></div></div>';
   const tabs=panel.querySelector('#schemeTabs'), box=panel.querySelector('#schemeBox'), fr=panel.querySelector('#schemeFrame');
   function fit(){
@@ -7214,7 +7214,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612051450';
+const APP_VERSION = '202612051720';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
