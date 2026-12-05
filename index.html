@@ -674,7 +674,7 @@ const DIRECTIONS = [
   {slug:'academy', n:'01', name:'Академия'},
   {slug:'institute', n:'02', name:'Институт'},
   {slug:'afisha', n:'03', name:'Афиша'},
-  {slug:'eventchat', n:'04', name:'Eventer App'},
+  {slug:'eventchat', n:'04', name:'Eventer App', hidden:true},
   {slug:'entcity', n:'05', name:'Entertainment City'},
   {slug:'explosives', n:'06', name:'Взрывтехнологии'},
   {slug:'production', n:'07', name:'Продюсирование'},
@@ -7187,7 +7187,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612051240';
+const APP_VERSION = '202612051300';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
