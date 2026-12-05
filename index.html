@@ -2903,7 +2903,7 @@ function render(){
   else if(state.tab==='apps') renderApps(panel, dir.slug);
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
-  else if(dir.slug==='entcity' && state.tab==='design'){ renderTasks(panel, dir.slug, {projects:['Проектирование'], def:'Проектирование'}); renderDesignSchemes(panel); }
+  else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
   else if(dir.slug==='entcity' && state.tab==='festival') renderTasks(panel, dir.slug, {projects:['Festival Park'], def:'Festival Park'});
   else if(dir.slug==='afisha' && state.tab==='special') renderTasks(panel, dir.slug, {projects:['Афиша Спецпроекты'], def:'Афиша Спецпроекты'});
   else renderRecordList(panel, state.tab, dir.slug);
@@ -6543,20 +6543,25 @@ function renderHR(panel, slug){
 }
 
 function renderDesignSchemes(panel){
-  if(!db) return;
-  const box=document.createElement('div');
-  box.innerHTML='<div class="card" style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:10px">Схемы генплана 24 га</div><div class="app-grid" id="schemeGrid"><div class="empty">Загрузка…</div></div></div>';
-  panel.prepend(box);
-  const grid=box.querySelector('#schemeGrid');
-  const unsub=db.collection('apps').where('direction','==','entcity').orderBy('name','asc').onSnapshot(snap=>{
-    const items=snap.docs.map(d=>d.data()).filter(v=>v.group==='design');
-    if(!items.length){ grid.innerHTML='<div class="empty">Схем пока нет.</div>'; return; }
-    grid.innerHTML=items.map(v=>{
-      const letter=(v.name||'?').trim().charAt(0);
-      return `<a class="app-card" href="${(v.url||'#').replace(/"/g,'&quot;')}" target="_blank" rel="noopener"><div class="ic">${letter}</div><div style="min-width:0"><div class="label">${(v.name||'').replace(/</g,'&lt;')}</div><div class="url">claude.ai</div></div></a>`;
-    }).join('');
-  }, err=>{ grid.innerHTML=`<div class="empty">Нет доступа на чтение (${err.code}).</div>`; });
-  unsubs['schemes']=unsub;
+  const S=[['summer','Лето',1190],['winter','Зима',720],['spring','Весна (Наурыз)',720]];
+  let cur=window.__schemeCur||'summer';
+  panel.innerHTML='<div class="card"><div style="font-weight:700;margin-bottom:10px">Схема генплана 24 га</div><div id="schemeTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div><div id="schemeBox" style="width:100%;overflow:hidden;position:relative"><iframe id="schemeFrame" style="border:0;position:absolute;left:0;top:0;transform-origin:0 0;background:#fff" title="Схема генплана"></iframe></div><div style="margin-top:10px;font-size:12px"><a href="https://claude.ai/artifact/ENqqvNcGoPhWh9v9UfEJKs" target="_blank" rel="noopener">Баланс площадей 24 га</a> · <a href="https://claude.ai/artifact/VQadnnG3keb5bjC5mT4C3e" target="_blank" rel="noopener">Открыть в Claude</a></div></div>';
+  const tabs=panel.querySelector('#schemeTabs'), box=panel.querySelector('#schemeBox'), fr=panel.querySelector('#schemeFrame');
+  function fit(){
+    const it=S.find(x=>x[0]===cur)||S[0];
+    const k=Math.min(1, box.clientWidth/1252);
+    fr.style.width='1252px'; fr.style.height=it[2]+'px'; fr.style.transform='scale('+k+')';
+    box.style.height=Math.round(it[2]*k)+'px';
+  }
+  function show(){
+    window.__schemeCur=cur;
+    tabs.innerHTML=S.map(x=>`<button class="btn${x[0]===cur?'':' ghost'}" data-k="${x[0]}">${x[1]}</button>`).join('');
+    tabs.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ cur=b.dataset.k; show(); }));
+    fr.src='schemes/'+cur+'.html?v='+APP_VERSION;
+    fit();
+  }
+  show();
+  window.addEventListener('resize', fit);
 }
 
 function renderApps(panel, dirSlug){
@@ -7209,7 +7214,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612051410';
+const APP_VERSION = '202612051450';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
