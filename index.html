@@ -678,8 +678,8 @@ const DIRECTIONS = [
   {slug:'entcity', n:'05', name:'Entertainment City'},
   {slug:'explosives', n:'06', name:'Взрывтехнологии'},
   {slug:'production', n:'07', name:'Продюсирование'},
-  {slug:'artist', n:'08', name:'Менеджмент артиста'},
-  {slug:'events', n:'09', name:'Ивенты и концерты'},
+  {slug:'artist', n:'08', name:'Менеджмент артиста', hidden:true},
+  {slug:'events', n:'09', name:'Ивенты и концерты', hidden:true},
   // Keep the legacy slug so existing records and links stay in place.
   {slug:'smm', n:'10', name:'Креативный отдел', service:true},
   {slug:'smm_support', n:'11', name:'Отдел SMM', kind:'support', service:true},
@@ -7187,7 +7187,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612041240';
+const APP_VERSION = '202612051240';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
