@@ -6764,6 +6764,9 @@ function fpMoney(body, slug, mode){
   const actSeason = sn=>(asm&&asm.acts&&Array.isArray(asm.acts[sn]))?asm.acts[sn]:(DEFACT[sn]||[]);
   const actList = e=>{ const oa=(fin[e.id]||{}).oa||{}; return actSeason(e.season).map(a=>{ const o=oa[a.k]; return o?Object.assign({},a,{sh:+o[0]||0,ck:+o[1]||0,cg:+o[2]||0}):a; }); };
   const CG = k=>{ const v=asm&&asm.cogs&&asm.cogs[k]; return v==null?DEFC[k]:+v; };
+  const DDAYS=[{name:'Пятница',cap:50000,pct:80},{name:'Суббота',cap:50000,pct:80},{name:'Воскресенье',cap:50000,pct:80}];
+  const DZONES=[{name:'General Admission',sh:65,pr:39000},{name:'Admission+',sh:25,pr:58500},{name:'VIP',sh:8,pr:97500},{name:'Platinum',sh:2,pr:121000}];
+  const SPP={'Титульный':50000000,'Генеральный':30000000,'Официальный':20000000};
   const tshOf = (e,f)=> (f.tsh!=null&&f.tsh!=='') ? +f.tsh : (e.entry==='Платный'?100:0);
   const xown = (e,a)=>{ const f=fin[e.id]||{}; const xi=f.xi&&f.xi[a]; return !!(xi&&Object.keys(xi).length); };
   const xval = (e,a)=>{ const f=fin[e.id]||{}; if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); const t=tpl&&tpl.t&&tpl.t[e.type]; return (t&&+t[a])||0; };
@@ -6773,7 +6776,8 @@ function fpMoney(body, slug, mode){
   function inc(e){ const f=fin[e.id]||{}, v=vis(e), r={};
     const tcl=Array.isArray(f.tc)?f.tc:[];
     const sdn=c=>(c.cap!=null&&c.cap!=='')?(+c.cap||0)*((c.pct===''||c.pct==null)?100:(+c.pct||0))/100:(+c.qty||0);
-    if(tcl.some(c=>sdn(c)>0)){ r.tq=tcl.reduce((q,c)=>q+sdn(c),0); r.tk=tcl.reduce((q,c)=>q+sdn(c)*(+c.pr||0),0); } else { r.tq=v*tshOf(e,f)/100; r.tk=r.tq*(+f.tp||0); }
+    if(Array.isArray(f.td)||Array.isArray(f.tz)){ const dd=Array.isArray(f.td)?f.td:DDAYS, zz=(Array.isArray(f.tz)&&f.tz.length)?f.tz:DZONES; r.tq=dd.reduce((q,d)=>q+(+d.cap||0)*(d.pct===''||d.pct==null?100:(+d.pct||0))/100,0); const ws=zz.reduce((q,z)=>q+(+z.sh||0),0); r.tk=r.tq*(ws?zz.reduce((q,z)=>q+(+z.sh||0)*(+z.pr||0),0)/ws:0); }
+    else if(tcl.some(c=>sdn(c)>0)){ r.tq=tcl.reduce((q,c)=>q+sdn(c),0); r.tk=tcl.reduce((q,c)=>q+sdn(c)*(+c.pr||0),0); } else { r.tq=v*tshOf(e,f)/100; r.tk=r.tq*(+f.tp||0); }
     STR.forEach(([k])=>{ if(k==='act') return; const [sh,ck]=Ao(e,k); r[k]=v*sh/100*ck; });
     r.act=0; r.actcg=0; actList(e).forEach(a=>{ const q=v*a.sh/100*a.ck; r.act+=q; r.actcg+=q*a.cg/100; });
     r.sp=Array.isArray(f.sps)?f.sps.reduce((q,c)=>q+(+c.amt||0),0):(+f.sp||0);
@@ -6978,11 +6982,11 @@ function fpMoney(body, slug, mode){
   function fxt(id,kind){
     const e=evs.find(x=>x.id===id); if(!e) return; const f=fin[id]||{}, v=vis(e), isT=kind==='tk';
     const {ov,close}=mkOv(); const BI=IN+';font-size:14px;padding:5px 6px';
-    const SPT=['Генеральный / титульный','Партнёр','Активация / BTL'];
+    const SPT=['Титульный','Генеральный','Официальный'];
     let cur;
     const ZONES=[{k:'z1',name:'Platinum',cap:2200,pct:80,pr:121000},{k:'z2',name:'VIP',cap:5200,pct:80,pr:97500},{k:'z3',name:'Admission+',cap:8600,pct:80,pr:58500},{k:'z4',name:'General Admission',cap:14000,pct:80,pr:39000}];
     if(isT){ cur=Array.isArray(f.tc)&&f.tc.length?f.tc.map(c=>Object.assign({},c)):ZONES.map(z=>Object.assign({},z)); }
-    else { cur=Array.isArray(f.sps)?f.sps.map(c=>Object.assign({},c)):((+f.sp>0)?[{k:'s1',name:'Спонсорство',type:SPT[0],amt:+f.sp}]:[]); }
+    else { cur=Array.isArray(f.sps)?f.sps.map(c=>Object.assign({},c)):((+f.sp>0)?[{k:'s1',name:'Спонсорство',type:SPT[0],amt:+f.sp}]:SPT.map((t,q)=>({k:'s'+(q+1),name:'',type:t,amt:SPP[t]}))); }
     const snap=()=>{ ov.querySelectorAll('[data-r]').forEach(i=>{ const [n,fl]=i.dataset.r.split('|'); const o=cur[+n]; if(!o) return; o[fl]=(fl==='name'||fl==='type')?i.value:(i.value===''?'':(+i.value||0)); }); };
     const sd=c=>(c.cap!=null&&c.cap!=='')?(+c.cap||0)*((c.pct===''||c.pct==null)?100:(+c.pct||0))/100:(+c.qty||0);
     const sumQ=()=>cur.reduce((q,c)=>q+sd(c),0), sumR=()=>isT?cur.reduce((q,c)=>q+sd(c)*(+c.pr||0),0):cur.reduce((q,c)=>q+(+c.amt||0),0);
@@ -6996,6 +7000,7 @@ function fpMoney(body, slug, mode){
         <div style="margin-top:8px"><button class="btn" id="fadd">+ Добавить ${isT?'категорию':'спонсора'}</button></div>
         <div style="margin-top:14px;display:flex;gap:12px;flex-wrap:wrap">${isT?`<div style="flex:1;min-width:120px;padding:10px 14px;border-radius:12px;background:rgba(128,128,128,.1)"><div style="font-size:12px;color:var(--fg-muted)">Продано билетов, шт</div><div id="ft1" style="font-size:22px;font-weight:800"></div></div><div style="flex:1;min-width:120px;padding:10px 14px;border-radius:12px;background:rgba(128,128,128,.1)"><div style="font-size:12px;color:var(--fg-muted)">Мест всего / загрузка</div><div style="font-size:18px;font-weight:800"><span id="ft4"></span> · <span id="ft5"></span></div></div><div style="flex:1;min-width:120px;padding:10px 14px;border-radius:12px;background:rgba(128,128,128,.1)"><div style="font-size:12px;color:var(--fg-muted)">Средняя цена, ₸</div><div id="ft2" style="font-size:22px;font-weight:800"></div></div>`:''}<div style="flex:1;min-width:160px;padding:10px 14px;border-radius:12px;background:rgba(70,140,230,.12)"><div style="font-size:12px;color:var(--fg-muted)">${isT?'Выручка с билетов':'Спонсорство всего'}</div><div id="ft3" style="font-size:22px;font-weight:800"></div></div></div>
         ${isT?`<div style="margin-top:10px;font-size:12.5px;color:var(--fg-muted)">Как посчитана средняя цена: <span id="ft6" style="color:var(--fg)"></span></div><div style="margin-top:8px;font-size:13px">Одна загрузка для всех зон, %: <input id="fall" type="number" min="0" max="100" placeholder="80" style="${BI};width:70px"/></div>`:''}<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="fok">Сохранить</button><button class="btn" id="fcl">Очистить</button><button class="btn" id="fxx">Закрыть</button></div></div>`;
+      ov.onchange=ev=>{ const t=ev.target; if(!isT&&t&&t.dataset&&t.dataset.r&&t.dataset.r.endsWith('|type')){ const n=+t.dataset.r.split('|')[0]; snap(); if(cur[n]&&SPP[cur[n].type]&&(cur[n].amt===''||Object.values(SPP).includes(+cur[n].amt))){ cur[n].amt=SPP[cur[n].type]; r(); } } };
       ov.oninput=calc; calc();
       const fa=ov.querySelector('#fall'); if(fa) fa.oninput=()=>{ cur.forEach((c,n)=>{ const i2=ov.querySelector('[data-r="'+n+'|pct"]'); if(i2&&fa.value!=='') i2.value=fa.value; }); calc(); };
       ov.querySelector('#fxx').onclick=close;
@@ -7003,6 +7008,48 @@ function fpMoney(body, slug, mode){
       ov.querySelectorAll('[data-x]').forEach(bn=>bn.onclick=()=>{ snap(); cur.splice(+bn.dataset.x,1); r(); });
       ov.querySelector('#fok').onclick=()=>{ snap(); const L=cur.filter(c=>isT?(c.name||c.pr!==''||c.cap!==''||c.qty!==''):(c.name||c.amt!=='')); if(isT) save(id,{tc:L,tp:0,tsh:0}); else save(id,{sps:L,sp:0}); close(); };
       ov.querySelector('#fcl').onclick=()=>{ if(isT) save(id,{tc:[],tp:0,tsh:0}); else save(id,{sps:[],sp:0}); close(); };
+    }; r();
+  }
+  function fxd(id){
+    const e=evs.find(x=>x.id===id); if(!e) return; const f=fin[id]||{};
+    const {ov,close}=mkOv(); const BI=IN+';font-size:14px;padding:5px 6px';
+    let cur=Array.isArray(f.td)?f.td.map(d=>Object.assign({},d)):DDAYS.map(d=>Object.assign({},d));
+    const snap=()=>{ ov.querySelectorAll('[data-r]').forEach(i=>{ const [n,fl]=i.dataset.r.split('|'); const o=cur[+n]; if(!o) return; o[fl]=fl==='name'?i.value:(i.value===''?'':(+i.value||0)); }); };
+    const sd=d=>(+d.cap||0)*(d.pct===''||d.pct==null?100:(+d.pct||0))/100;
+    const calc=()=>{ snap(); cur.forEach((d,n)=>{ const t=ov.querySelector('[data-rs="'+n+'"]'); if(t) t.textContent=fm(sd(d)); }); const q=cur.reduce((a,d)=>a+sd(d),0), cp=cur.reduce((a,d)=>a+(+d.cap||0),0); ov.querySelector('#fd1').textContent=fm(q); ov.querySelector('#fd2').textContent=cp?Math.round(q/cp*100)+'%':'—'; };
+    const r=()=>{
+      const rows=cur.map((d,n)=>`<tr><td style="${TD}"><input data-r="${n}|name" value="${esc(d.name||'')}" style="${BI};text-align:left;width:130px"/></td><td style="${TD}"><input data-r="${n}|cap" type="number" min="0" value="${d.cap===''||d.cap==null?'':d.cap}" style="${BI};width:100px"/></td><td style="${TD}"><input data-r="${n}|pct" type="number" min="0" max="100" value="${d.pct===''||d.pct==null?'':d.pct}" style="${BI};width:70px"/></td><td style="${TD};text-align:right;font-weight:700" data-rs="${n}"></td><td style="${TD}"><button class="btn ghost" data-x="${n}" style="padding:2px 8px">×</button></td></tr>`).join('');
+      ov.innerHTML=`<div style="${BOX};width:560px"><div style="font-size:12.5px;color:var(--fg-muted)">${esc(e.name)}</div><h3 style="margin:2px 0 12px">Билеты по дням</h3>
+        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">День</th><th style="${TH}">Мест в день</th><th style="${TH}">Продано, %</th><th style="${TH}">Продано, шт</th><th style="${TH}"></th></tr>${rows}</table></div>
+        <div style="margin-top:8px"><button class="btn" id="fadd">+ Добавить день</button></div>
+        <div style="margin-top:14px;display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:140px;padding:10px 14px;border-radius:12px;background:rgba(70,140,230,.12)"><div style="font-size:12px;color:var(--fg-muted)">Продано билетов всего, шт</div><div id="fd1" style="font-size:22px;font-weight:800"></div></div><div style="flex:1;min-width:120px;padding:10px 14px;border-radius:12px;background:rgba(128,128,128,.1)"><div style="font-size:12px;color:var(--fg-muted)">Средняя загрузка</div><div id="fd2" style="font-size:22px;font-weight:800"></div></div></div>
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="fok">Сохранить</button><button class="btn" id="fxx">Закрыть</button></div></div>`;
+      ov.oninput=calc; calc();
+      ov.querySelector('#fxx').onclick=close;
+      ov.querySelector('#fadd').onclick=()=>{ snap(); cur.push({name:'',cap:50000,pct:80}); r(); };
+      ov.querySelectorAll('[data-x]').forEach(bn=>bn.onclick=()=>{ snap(); cur.splice(+bn.dataset.x,1); r(); });
+      ov.querySelector('#fok').onclick=()=>{ snap(); save(id,{td:cur.filter(d=>d.name||d.cap!==''),tc:[],tp:0,tsh:0}); close(); };
+    }; r();
+  }
+  function fxz(id){
+    const e=evs.find(x=>x.id===id); if(!e) return; const f=fin[id]||{};
+    const {ov,close}=mkOv(); const BI=IN+';font-size:14px;padding:5px 6px';
+    let cur=(Array.isArray(f.tz)&&f.tz.length)?f.tz.map(z=>Object.assign({},z)):DZONES.map(z=>Object.assign({},z));
+    const snap=()=>{ ov.querySelectorAll('[data-r]').forEach(i=>{ const [n,fl]=i.dataset.r.split('|'); const o=cur[+n]; if(!o) return; o[fl]=fl==='name'?i.value:(i.value===''?'':(+i.value||0)); }); };
+    const calc=()=>{ snap(); const ws=cur.reduce((a,z)=>a+(+z.sh||0),0), sm=cur.reduce((a,z)=>a+(+z.sh||0)*(+z.pr||0),0); ov.querySelector('#fz1').textContent=ws?fm(sm/ws)+' ₸':'—'; ov.querySelector('#fz2').textContent=ws?cur.filter(z=>+z.sh>0).map(z=>fm(z.sh)+'% × '+fm(z.pr)).join(' + ')+' = '+fm(sm/ws):''; };
+    const r=()=>{
+      const rows=cur.map((z,n)=>`<tr><td style="${TD}"><input data-r="${n}|name" value="${esc(z.name||'')}" style="${BI};text-align:left;width:150px"/></td><td style="${TD}"><input data-r="${n}|pr" type="number" min="0" value="${z.pr===''||z.pr==null?'':z.pr}" style="${BI};width:110px"/></td><td style="${TD}"><input data-r="${n}|sh" type="number" min="0" max="100" value="${z.sh===''||z.sh==null?'':z.sh}" style="${BI};width:70px"/></td><td style="${TD}"><button class="btn ghost" data-x="${n}" style="padding:2px 8px">×</button></td></tr>`).join('');
+      ov.innerHTML=`<div style="${BOX};width:520px"><div style="font-size:12.5px;color:var(--fg-muted)">${esc(e.name)}</div><h3 style="margin:2px 0 12px">Средняя цена билета</h3>
+        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">Зона</th><th style="${TH}">Цена билета, ₸</th><th style="${TH}">Доля зоны, %</th><th style="${TH}"></th></tr>${rows}</table></div>
+        <div style="margin-top:8px"><button class="btn" id="fadd">+ Добавить зону</button></div>
+        <div style="margin-top:14px;padding:10px 14px;border-radius:12px;background:rgba(70,140,230,.12)"><div style="font-size:12px;color:var(--fg-muted)">Средняя цена билета</div><div id="fz1" style="font-size:24px;font-weight:800"></div><div id="fz2" style="font-size:12px;color:var(--fg-muted);margin-top:4px"></div></div>
+        <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Доля зоны нужна, чтобы взвесить цену: в дорогих зонах людей меньше.</div>
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="fok">Сохранить</button><button class="btn" id="fxx">Закрыть</button></div></div>`;
+      ov.oninput=calc; calc();
+      ov.querySelector('#fxx').onclick=close;
+      ov.querySelector('#fadd').onclick=()=>{ snap(); cur.push({name:'',sh:0,pr:''}); r(); };
+      ov.querySelectorAll('[data-x]').forEach(bn=>bn.onclick=()=>{ snap(); cur.splice(+bn.dataset.x,1); r(); });
+      ov.querySelector('#fok').onclick=()=>{ snap(); save(id,{tz:cur.filter(z=>z.name||z.pr!==''),tc:[],tp:0,tsh:0}); close(); };
     }; r();
   }
   function draw(){
@@ -7015,7 +7062,7 @@ function fpMoney(body, slug, mode){
       </div>`;
       h+=real.map(([k,l])=>{ const list=by(k); if(!list.length) return '';
         const rows=list.map((e,n)=>{ const i=inc(e);
-          return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}${e.start?`<div style="font-size:11.5px;color:var(--fg-muted)">${esc(e.start)}</div>`:''}</td><td style="${TD};text-align:right">${fm(vis(e))}</td>${FXT(e.id,'tk',i.tq)}${FXT(e.id,'tk',0,i.tq?fm(i.tk/i.tq):'—')}${FXT(e.id,'tk',i.tk)}${FXT(e.id,'sp',i.sp)}<td style="${TD};text-align:right;font-weight:700">${fm(i.ev)}</td></tr>`; }).join('');
+          return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}${e.start?`<div style="font-size:11.5px;color:var(--fg-muted)">${esc(e.start)}</div>`:''}</td><td style="${TD};text-align:right">${fm(vis(e))}</td>${FXT(e.id,'tq',i.tq)}${FXT(e.id,'tp',0,i.tq?fm(i.tk/i.tq):'—')}${FXT(e.id,'tk',i.tk)}${FXT(e.id,'sp',i.sp)}<td style="${TD};text-align:right;font-weight:700">${fm(i.ev)}</td></tr>`; }).join('');
         const T=fn=>fm(sum(list,fn)), tq=sum(list,e=>inc(e).tq), tk=sum(list,e=>inc(e).tk);
         return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="font-size:14px">Доходы: <b style="font-size:24px">${fm(sum(list,e=>inc(e).ev))} ₸</b></span></div>
         <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th><th style="${TH}">Зрителей</th><th style="${TH}">Билетов, шт</th><th style="${TH}">Средняя цена, ₸</th><th style="${TH}">Билеты, ₸</th><th style="${TH}">Спонсорство, ₸</th><th style="${TH}">Итого, ₸</th></tr>${rows}
@@ -7090,7 +7137,7 @@ function fpMoney(body, slug, mode){
     body.querySelectorAll('[data-fc]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fc.split('|'); fxc(id,k); });
     body.querySelectorAll('[data-fg]').forEach(el=>el.onclick=()=>{ const [id,o]=el.dataset.fg.split('|'); if(o==='act') fxa(id); else fxcg(id,o||null); });
     body.querySelectorAll('[data-pl]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.pl.split('|'); fxp(id,k); });
-    body.querySelectorAll('[data-ft]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.ft.split('|'); fxt(id,k); });
+    body.querySelectorAll('[data-ft]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.ft.split('|'); if(k==='tq') fxd(id); else if(k==='tp'||k==='tk') fxz(id); else fxt(id,k); });
     body.querySelectorAll('[data-ad]').forEach(el=>el.onchange=()=>{ const [n,fl]=el.dataset.ad.split('|'); const L=adsL().map(a=>Object.assign({},a)); if(!L[+n]) return; L[+n][fl]=(fl==='name'||fl==='where')?el.value:(el.value===''?'':(+el.value||0)); saveAds(L); draw(); });
     body.querySelectorAll('[data-addel]').forEach(el=>el.onclick=()=>{ const L=adsL().filter((a,n)=>n!==+el.dataset.addel); saveAds(L); draw(); });
     const adb=body.querySelector('#adadd'); if(adb) adb.onclick=()=>{ saveAds(adsL().concat([{k:'ad'+Date.now().toString(36),name:'',where:'park',qty:'',price:'',sold:''}])); draw(); };
