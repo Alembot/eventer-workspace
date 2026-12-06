@@ -6439,12 +6439,16 @@ function renderHR(panel, slug){
     const kpi = (n,l)=>`<div class="card" style="padding:12px 16px;flex:1;min-width:110px"><div style="font-size:24px;font-weight:600">${n}</div><div style="font-size:12px;color:var(--fg-muted)">${l}</div></div>`;
     const isEc = slug==='entcity'; const isAf = slug==='afisha'; // Афиша: без меток «Человек/Цифровой» и без подсказки (Кайрат, 03.12.2026)
     const kindPill = r=>{ if(isAf||isEc) return ''; const k = HR_KIND[r.kind]||HR_KIND.undecided; return `<span class="pill ${k[1]}">${k[0]}</span>`; };
+    const funcBlock = o=>{ if(!o||(!o.func&&!(o.ai&&o.ai.length))) return '';
+      return `<div style="margin:6px 0 8px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft,transparent)">
+        ${o.func?`<div style="font-size:12px;color:var(--fg-muted);margin-bottom:3px">Функции</div><div style="font-size:13.5px;line-height:1.45">${esc(o.func)}</div>`:''}
+        ${(o.ai&&o.ai.length)?`<div style="font-size:12px;color:var(--fg-muted);margin:${o.func?'10px':'0'} 0 3px">ИИ-ассистенты</div>${o.ai.map(x=>`<div style="font-size:13.5px;line-height:1.45;padding:2px 0">• <b>${esc(String(x).split(':')[0])}</b>${String(x).includes(':')?':'+esc(String(x).slice(String(x).indexOf(':')+1)):''}</div>`).join('')}`:''}</div>`; };
     const roleRow = r=>{
       const rep = r.reportsTo && byId[r.reportsTo] ? 'подчиняется: '+esc(byId[r.reportsTo].name) : '';
       const who = r.holder ? esc(r.holder) : ((+r.filled||0)>=(+r.qty||0) || isEc ? '' : 'вакансия');
       return `<div class="hr-role" data-id="${r.id}" style="display:flex;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--border);cursor:pointer">
         <div style="flex:1;min-width:0"><div style="font-weight:500">${esc(r.name)}${(+r.qty>1)?' <span style="color:var(--fg-muted)">× '+r.qty+'</span>':''}</div>
-          <div style="font-size:12px;color:var(--fg-muted)">${[who,rep].filter(Boolean).join(' · ')}</div></div>
+          <div style="font-size:12px;color:var(--fg-muted)">${[who,rep].filter(Boolean).join(' · ')}</div>${(isEc&&r.func)?`<div style="font-size:12.5px;margin-top:3px;line-height:1.4">${esc(r.func)}</div>`:''}</div>
         ${kindPill(r)}
         ${isEc?'':`<span style="font-size:12.5px;color:var(--fg-muted);white-space:nowrap">план ${r.qty||0} · факт ${r.filled||0}</span>`}</div>`;
     };
@@ -6461,12 +6465,13 @@ function renderHR(panel, slug){
     const selD = ds.find(d=>d.id===sel);
     const selList = selD ? rs.filter(r=>r.dept===selD.id).sort((a,b)=>(a.order||0)-(b.order||0)) : [];
     const selCard = ()=>`<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><h3 style="margin:0">${esc(selD.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${selList.length} должн.</span></div>
+        ${isEc?funcBlock(selD):''}
         ${selList.map(roleRow).join('')||'<div class="empty">В отделе пока нет должностей</div>'}
         ${isAdmin()?`<div style="display:flex;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><button class="btn ghost hr-add" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">+ Должность</button><button class="btn ghost hr-rn" data-d="${selD.id}" style="padding:5px 10px;font-size:12.5px">Переименовать отдел</button></div>`:''}</div>`;
     const selP = (sel && String(sel).startsWith('dep:')) ? byId[sel.slice(4)] : null;
     const selPCard = ()=>{ const dn=Object.fromEntries(ds.map(d=>[d.id,d])); const ord=r=>(dn[r.dept]&&dn[r.dept].order)||0;
       const list=[selP, ...rs.filter(r=>r.staffOf===selP.id).sort((a,b)=>(a.order||0)-(b.order||0)), ...rs.filter(r=>r.dept&&r.reportsTo===selP.id).sort((a,b)=>ord(a)-ord(b)).map(r=>({...r,name:r.name+' — '+(dn[r.dept]?dn[r.dept].name:'')}))];
-      return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><h3 style="margin:0">${esc(selP.dname||selP.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${list.length} должн.</span></div>${list.map(roleRow).join('')}</div>`; };
+      return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><h3 style="margin:0">${esc(selP.dname||selP.name)}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${list.length} должн.</span></div>${funcBlock(selP)}${list.map(roleRow).join('')}</div>`; };
     const ecTile = d=>{ const on=sel===d.id; return `<div class="hr-dept card" data-d="${d.id}" style="cursor:pointer;padding:14px 10px;text-align:center;font-weight:600;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">${esc(d.name)}</div>`; };
     const ecBlock = ()=>{ const deps=rs.filter(r=>r.deputy).sort((a,b)=>(a.order||0)-(b.order||0)); const orphan=ds.filter(d=>!deps.find(p=>p.id===d.deputy));
       const col=(p,l,extra)=>`<div>${p?`<div class="hr-dep card" data-p="${p.id}" style="cursor:pointer;text-align:center;padding:10px 8px;margin-bottom:8px;min-height:62px;display:flex;flex-direction:column;justify-content:center;${sel==='dep:'+p.id?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">${(()=>{ const pr=String(p.dname||p.name||'').split(' — '); return `<div style="font-weight:600;font-size:13.5px">${esc(pr[0])}</div>${pr[1]?`<div style="font-weight:600;font-size:13.5px">${esc(pr.slice(1).join(' — '))}</div>`:''}`; })()}${p.holder?`<div style="font-size:12px;color:var(--fg-muted);margin-top:3px">${esc(p.holder)}</div>`:''}</div>`:''}<div style="display:grid;gap:8px">${l.map(ecTile).join('')}${extra.map(r=>`<div class="hr-role card" data-id="${r.id}" style="cursor:pointer;text-align:center;padding:10px 8px;font-size:12.5px;color:var(--fg-muted);border-style:dashed">${esc(r.name)}</div>`).join('')}</div></div>`;
