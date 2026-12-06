@@ -1294,7 +1294,7 @@ function tabsForDirBase(slug){
     ['team','HR'],
     ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
   ];
-  if(slug==='entcity') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['design','Проектирование'],['festival','Календарь событий'],['marketing','Маркетинг'],['sales','Коммерция'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
+  if(slug==='entcity') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['design','Проектирование'],['dashboard','Дашборд'],['festival','Календарь событий'],['marketing','Маркетинг'],['sales','Коммерция'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
   if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['product','Продукт'],['special','Спецпроекты'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='explosives'){
@@ -2905,6 +2905,7 @@ function render(){
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
+  else if(dir.slug==='entcity' && state.tab==='dashboard') fpMoney(panel, dir.slug, 'dash');
   else if(dir.slug==='entcity' && state.tab==='festival') renderFestivalPark(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='special') renderTasks(panel, dir.slug, {projects:['Афиша Спецпроекты'], def:'Афиша Спецпроекты'});
   else renderRecordList(panel, state.tab, dir.slug);
@@ -6665,12 +6666,12 @@ function renderHR(panel, slug){
 function renderFestivalPark(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   let sub = window.__fpSub || 'cal'; if(sub==='tasks') sub='cal';
-  panel.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost" data-s="cal" style="padding:6px 14px">Календарь сезонов</button><button class="btn ghost" data-s="inc" style="padding:6px 14px">Доходы</button><button class="btn ghost" data-s="exp" style="padding:6px 14px">Расходы</button><button class="btn ghost" data-s="pl" style="padding:6px 14px">P&amp;L</button><button class="btn ghost" data-s="dash" style="padding:6px 14px">Дашборд</button></div><div id="fpBody"></div>`;
+  panel.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost" data-s="cal" style="padding:6px 14px">Календарь сезонов</button><button class="btn ghost" data-s="inc" style="padding:6px 14px">Доходы</button><button class="btn ghost" data-s="exp" style="padding:6px 14px">Расходы</button><button class="btn ghost" data-s="pl" style="padding:6px 14px">P&amp;L</button></div><div id="fpBody"></div>`;
   const body = panel.querySelector('#fpBody');
   const show = ()=>{
     panel.querySelectorAll('[data-s]').forEach(b=>b.style.borderColor = b.dataset.s===sub ? 'var(--accent)' : '');
     clearUnsubs();
-    if(sub==='inc'||sub==='exp'||sub==='pl'||sub==='dash') fpMoney(body, slug, sub); else fpCalendar(body, slug);
+    if(sub==='inc'||sub==='exp'||sub==='pl') fpMoney(body, slug, sub); else fpCalendar(body, slug);
   };
   panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; window.__fpSub=sub; show(); });
   show();
