@@ -6720,8 +6720,8 @@ function fpMoney(body, slug, mode){
   const STR = [['act','Платные активности и прокат'],['fb','F&B (бары, кафе, киоски)'],['tr','Торговля и базар'],['mc','Мерч']];
   const ART = [['art','Расходы на артистов'],['tech','Техническое обеспечение'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Временный персонал']];
   const ITEMS = { art:[['fee','Гонорар артиста'],['fly','Перелёты'],['hotel','Проживание в отеле'],['trans','Транспорт и трансферы'],['rider','Райдер и питание'],['oth','Прочее по артисту']],
-    tech:[['stage','Сцена и конструкции'],['sound','Звук'],['light','Свет'],['video','Видео и LED-экраны'],['rent','Аренда доп. оборудования'],['crew','Подрядчики и монтаж']],
-    decor:[['decor','Декор и фотозоны'],['nav','Оформление территории и навигация'],['print','Печать и баннеры'],['mont','Монтаж и демонтаж']],
+    tech:[['stage','Сцена и конструкции'],['rig','Риггинг: особые конструкции и подвесы'],['sound','Звук: добор оборудования по райдеру'],['light','Свет: добор оборудования по райдеру'],['video','Видео и LED: добор оборудования'],['bl','Back line: добор по райдеру'],['crew','Дополнительные монтажники и техники'],['power','Электропитание и генераторы'],['stream','Трансляция и запись'],['rent','Прочая аренда оборудования']],
+    decor:[['sdecor','Декор сцены'],['evdes','Оформление мероприятия'],['photo','Фото-зоны'],['brand','Бренд-зоны'],['small','Мелкие декорации'],['nav','Навигация и указатели'],['print','Печать и баннеры'],['mont','Монтаж и демонтаж декора'],['decor','Декор и фотозоны (общая)']],
     mkt:[['online','Онлайн-реклама'],['out','Наружная реклама'],['smm','SMM и блогеры'],['pr','PR и СМИ'],['poly','Полиграфия'],['foto','Фото и видеосъёмка']],
     staff:[['sell','Продавцы и кассиры'],['bar','Бармены и повара'],['anim','Аниматоры и волонтёры'],['meal','Питание персонала']] };
   const TPLT = ['Summer Weekend','Winter Weekend','Наурыз Weekend'];
@@ -6730,7 +6730,7 @@ function fpMoney(body, slug, mode){
   const admin = isAdmin();
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
   if(!admin){ body.innerHTML='<div class="card"><div class="empty">Раздел доступен только владельцу</div></div>'; return; }
-  let evs=[], fin={}, asm=null, tpl=null;
+  let evs=[], fin={}, asm=null, tpl=null, dirDoc=null;
   const days = e=>{ if(e.start){ if(!e.end) return 1; const d=Math.round((new Date(e.end)-new Date(e.start))/86400000)+1; return d>0?d:1; } return +e.dplan||0; };
   const nd = e=>Math.min(3, days(e)||1);
   const vis = e=>[1,2,3].slice(0,nd(e)).reduce((a,k)=>a+(+e['d'+k]||0),0);
@@ -6805,35 +6805,64 @@ function fpMoney(body, slug, mode){
   }
 
   const FXE=(id,k,val,mode)=>`<td data-fe="${id}|${k}" title="Нажми: расшифровка" style="${TD};text-align:right;cursor:pointer;color:#2f6fd0;text-decoration:underline dotted;${mode==='tpl'?'opacity:.6;font-style:italic':''}${mode==='own'?';font-weight:700':''}">${fm(val)}${mode==='own'?' ✎':''}</td>`;
+  const dirList = g => { const d=dirDoc&&dirDoc.d&&dirDoc.d[g]; return Array.isArray(d)?d:ITEMS[g]; };
+  const itemLabel = (g,key)=>{ const a=dirList(g).find(x=>x[0]===key)||ITEMS[g].find(x=>x[0]===key); return a?a[1]:key; };
+  async function saveDir(g,list){ const d=Object.assign({direction:'finance',dir:slug,kind:'dir'}, dirDoc||{}); d.d=Object.assign({}, d.d||{}); d.d[g]=list; d.ts=Date.now(); dirDoc=d;
+    try{ await db.collection('fin_fp').doc('fpdir_'+slug).set(d); }catch(e){ alert('Не сохранилось'); } }
+  const BOX='background:var(--bg,#fff);color:var(--fg,#111);border-radius:16px;padding:22px 24px;max-width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+  function mkOv(){ const ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto'; document.body.appendChild(ov); const close=()=>ov.remove(); ov.addEventListener('mousedown',ev=>{ ov._d=ev.target===ov; }); ov.addEventListener('click',ev=>{ if(ev.target===ov&&ov._d) close(); }); return {ov,close}; }
+  function openDir(){
+    const {ov,close}=mkOv();
+    const usedN=(g,key)=>Object.values(fin).filter(f=>f.xi&&f.xi[g]&&f.xi[g][key]!=null).length;
+    const r=()=>{
+      ov.innerHTML=`<div style="${BOX};width:560px"><h3 style="margin:0 0 4px">Справочник статей расходов</h3><div style="font-size:12.5px;color:var(--fg-muted)">В события статьи добавляются только из этого списка.</div>
+      ${ART.map(([g,gl])=>`<div style="margin-top:16px"><b>${gl}</b>
+        ${dirList(g).map(([k,l])=>`<div style="display:flex;gap:6px;margin-top:6px"><input data-dn="${g}|${k}" value="${esc(l)}" style="${IN};flex:1;text-align:left"/><button class="btn" data-dx="${g}|${k}" title="Убрать из справочника">×</button></div>`).join('')}
+        <div style="display:flex;gap:6px;margin-top:8px"><input data-da="${g}" placeholder="Новая статья" style="${IN};flex:1;text-align:left"/><button class="btn" data-dadd="${g}">Добавить</button></div></div>`).join('')}
+      <div style="margin-top:18px"><button class="btn" id="fdx">Закрыть</button></div></div>`;
+      ov.querySelector('#fdx').onclick=close;
+      ov.querySelectorAll('[data-dn]').forEach(i=>i.onchange=()=>{ const [g,k]=i.dataset.dn.split('|'); const v=i.value.trim(); if(!v){ r(); return; } saveDir(g,dirList(g).map(x=>x[0]===k?[k,v]:x)); });
+      ov.querySelectorAll('[data-dx]').forEach(bn=>bn.onclick=()=>{ const [g,k]=bn.dataset.dx.split('|'); const n=usedN(g,k); if(n){ alert('Статья используется в событиях: '+n+'. Сначала убери её там.'); return; } saveDir(g,dirList(g).filter(x=>x[0]!==k)); r(); });
+      ov.querySelectorAll('[data-dadd]').forEach(bn=>bn.onclick=()=>{ const g=bn.dataset.dadd; const i=ov.querySelector('[data-da="'+g+'"]'); const v=i.value.trim(); if(!v) return; saveDir(g,dirList(g).concat([['c'+Date.now().toString(36),v]])); r(); });
+    }; r();
+  }
   function fxe(id,k){
     const e=evs.find(x=>x.id===id); if(!e) return; const f=fin[id]||{}, cont=k==='cont';
     const label=cont?'Непредвиденные расходы':ART.find(x=>x[0]===k)[1];
     const BI=IN+';width:150px;font-size:15px;padding:6px 8px';
-    const ov=document.createElement('div');
-    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
-    let body2='', base=0;
-    if(cont){ const x=exp(e); base=ART.reduce((q,[a])=>q+x[a],0);
-      body2=`<div style="display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;font-size:15px">
-        <div>Бюджет расходов события <span style="font-size:12px;color:var(--fg-muted)">(сумма статей)</span></div><div style="text-align:right;font-weight:700">${fm(base)} ₸</div>
-        <div>Закладываем, %</div><input id="fep" type="number" min="0" step="any" value="${cpOf(e)}" style="${BI}"/></div>`;
-    } else { const cur=(f.xi&&f.xi[k])||{}, tt=tpl&&tpl.t&&tpl.t[e.type]&&+tpl.t[e.type][k];
-      body2=`<div style="display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;font-size:15px">${ITEMS[k].map(([ik,il])=>`<div>${il}, ₸</div><input data-ik="${ik}" type="number" min="0" value="${cur[ik]!=null&&cur[ik]!==''?cur[ik]:''}" style="${BI}"/>`).join('')}</div>`
-        +(tt&&!xown(e,k)?`<div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">Сейчас подставлен типовой бюджет: ${fm(tt)} ₸. Как только заполнишь пункты, он заменится.</div>`:''); }
-    ov.innerHTML=`<div style="background:var(--bg,#fff);color:var(--fg,#111);border-radius:16px;padding:22px 24px;width:460px;max-width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35)">
-      <div style="font-size:12.5px;color:var(--fg-muted)">${esc(e.name)}</div><h3 style="margin:2px 0 14px">${label}</h3>${body2}
-      <div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:rgba(230,120,70,.14)"><div id="fef" style="font-size:12.5px;color:var(--fg-muted)"></div><div id="fes" style="font-size:30px;font-weight:800"></div></div>
-      <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="feok">Сохранить</button><button class="btn" id="fers">${cont?'Как по умолчанию':'Очистить'}</button><button class="btn" id="fex">Закрыть</button></div></div>`;
-    document.body.appendChild(ov);
+    const {ov,close}=mkOv();
+    let base=0; if(cont){ const x=exp(e); base=ART.reduce((q,[a])=>q+x[a],0); }
+    const cur={}; if(!cont){ Object.entries((f.xi&&f.xi[k])||{}).forEach(([q,v])=>cur[q]=v); }
+    const snap=()=>{ ov.querySelectorAll('[data-ik]').forEach(i=>{ cur[i.dataset.ik]=i.value===''?'':(+i.value||0); }); };
+    const tt=tpl&&tpl.t&&tpl.t[e.type]&&+tpl.t[e.type][k];
+    const total=()=>Object.values(cur).reduce((q,v)=>q+(+v||0),0);
     const calc=()=>{ if(cont){ const p=+ov.querySelector('#fep').value||0; ov.querySelector('#fef').textContent=`${fm(base)} × ${p}%`; ov.querySelector('#fes').textContent=fm(base*p/100)+' ₸'; }
-      else { const t=[...ov.querySelectorAll('[data-ik]')].reduce((q,i)=>q+(+i.value||0),0); ov.querySelector('#fef').textContent='Итого по статье'; ov.querySelector('#fes').textContent=fm(t)+' ₸'; } };
-    ov.addEventListener('input',calc); calc();
-    const close=()=>ov.remove();
-    ov.onclick=ev=>{ if(ev.target===ov) close(); };
-    ov.querySelector('#fex').onclick=close;
-    ov.querySelector('#feok').onclick=()=>{ if(cont) save(id,{cp:+ov.querySelector('#fep').value||0});
-      else { const o={}; ov.querySelectorAll('[data-ik]').forEach(i=>{ if(i.value!=='') o[i.dataset.ik]=+i.value||0; }); const xi=Object.assign({},f.xi||{}); if(Object.keys(o).length) xi[k]=o; else delete xi[k]; save(id,{xi}); } close(); };
-    ov.querySelector('#fers').onclick=()=>{ if(cont) save(id,{cp:''}); else { const xi=Object.assign({},f.xi||{}); delete xi[k]; save(id,{xi}); } close(); };
-    const first=ov.querySelector('input'); if(first) first.focus();
+      else { snap(); ov.querySelector('#fef').textContent='Итого по статье'; ov.querySelector('#fes').textContent=fm(total())+' ₸'; } };
+    const r=()=>{
+      let inner='';
+      if(cont){ inner=`<div style="display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;font-size:15px">
+        <div>Бюджет расходов события <span style="font-size:12px;color:var(--fg-muted)">(сумма статей)</span></div><div style="text-align:right;font-weight:700">${fm(base)} ₸</div>
+        <div>Закладываем, %</div><input id="fep" type="number" min="0" step="any" value="${cpOf(e)}" style="${BI}"/></div>`; }
+      else { const keys=Object.keys(cur); const order=dirList(k).map(x=>x[0]); keys.sort((a,b)=>{ const ia=order.indexOf(a), ib=order.indexOf(b); return (ia<0?999:ia)-(ib<0?999:ib); });
+        const free=dirList(k).filter(x=>!(x[0] in cur));
+        inner=(keys.length?`<div style="display:grid;grid-template-columns:1fr auto auto;gap:10px 8px;align-items:center;font-size:15px">${keys.map(q=>`<div>${esc(itemLabel(k,q))}, ₸</div><input data-ik="${q}" type="number" min="0" value="${cur[q]!==''&&cur[q]!=null?cur[q]:''}" style="${BI}"/><button class="btn" data-rm="${q}" title="Убрать статью">×</button>`).join('')}</div>`:'<div style="font-size:14px;color:var(--fg-muted)">Статей пока нет. Добавь из справочника.</div>')
+          +(free.length?`<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><select id="fesel" style="${IN};text-align:left;flex:1;min-width:200px">${free.map(([q,l])=>`<option value="${q}">${esc(l)}</option>`).join('')}</select><button class="btn" id="feadd">+ Добавить статью</button></div>`:'<div style="font-size:12.5px;color:var(--fg-muted);margin-top:12px">Все статьи справочника добавлены.</div>')
+          +(tt&&!Object.values(cur).some(v=>v!==''&&v!=null)?`<div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">Сейчас подставлен типовой бюджет: ${fm(tt)} ₸. Как только заполнишь статьи, он заменится.</div>`:''); }
+      ov.innerHTML=`<div style="${BOX};width:520px"><div style="font-size:12.5px;color:var(--fg-muted)">${esc(e.name)}</div><h3 style="margin:2px 0 14px">${label}</h3>${inner}
+      <div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:rgba(230,120,70,.14)"><div id="fef" style="font-size:12.5px;color:var(--fg-muted)"></div><div id="fes" style="font-size:30px;font-weight:800"></div></div>
+      <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="feok">Сохранить</button><button class="btn" id="fers">${cont?'Как по умолчанию':'Очистить'}</button>${cont?'':'<button class="btn" id="fedir">Справочник</button>'}<button class="btn" id="fex">Закрыть</button></div></div>`;
+      ov.oninput=calc; calc();
+      ov.querySelector('#fex').onclick=close;
+      ov.querySelector('#feok').onclick=()=>{ if(cont) save(id,{cp:+ov.querySelector('#fep').value||0});
+        else { snap(); const o={}; Object.entries(cur).forEach(([q,v])=>{ if(v!==''&&v!=null) o[q]=+v||0; }); const xi=Object.assign({},f.xi||{}); if(Object.keys(o).length) xi[k]=o; else delete xi[k]; save(id,{xi}); } close(); };
+      ov.querySelector('#fers').onclick=()=>{ if(cont) save(id,{cp:''}); else { const xi=Object.assign({},f.xi||{}); delete xi[k]; save(id,{xi}); } close(); };
+      if(!cont){
+        ov.querySelectorAll('[data-rm]').forEach(bn=>bn.onclick=()=>{ snap(); delete cur[bn.dataset.rm]; r(); });
+        const ad=ov.querySelector('#feadd'); if(ad) ad.onclick=()=>{ snap(); const q=ov.querySelector('#fesel').value; cur[q]=''; r(); const ni=ov.querySelector('[data-ik="'+q+'"]'); if(ni) ni.focus(); };
+        ov.querySelector('#fedir').onclick=()=>{ close(); openDir(); };
+      }
+      const first=ov.querySelector('input'); if(first&&cont) first.focus();
+    }; r();
   }
   function draw(){
     const allEv = SEAS.flatMap(x=>by(x[0]));
@@ -6858,6 +6887,7 @@ function fpMoney(body, slug, mode){
         <tr><td ${TL} colspan="3">Итого</td><td ${TT}>${T(vis)}</td><td ${TT}></td><td ${TT}></td><td ${TT}>${T(e=>inc(e).tk)}</td>${STR.map(([s])=>`<td ${TT}>${T(e=>inc(e)[s])}</td>`).join('')}<td ${TT}>${T(e=>inc(e).sp)}</td><td ${TT}>${T(e=>inc(e).ad)}</td><td ${TT}>${T(e=>inc(e).total)}</td></tr></table></div></div>`; }).join('');
     } else if(mode==='exp'){
       h+=`<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap">${tile('Расходы на события за год, ₸',fm(totE),true,'rgba(230,120,70,.14)')}${real.map(x=>tile(x[1].split(' · ')[0]+', ₸',fm(sum(by(x[0]),e=>exp(e).total)))).join('')}</div>
+      <div style="margin-top:12px"><button class="btn" id="fpdirb">Справочник статей</button></div>
       <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Типовой бюджет выходных (подставляется во все события этого типа)</summary>
       <div style="overflow-x:auto;margin-top:8px"><table style="border-collapse:collapse;font-size:13px"><tr><th style="${TH}">Статья</th>${TPLT.map(t=>`<th style="${TH}">${t}</th>`).join('')}</tr>
       ${ART.map(([a,l])=>`<tr><td style="${TD}">${l}</td>${TPLT.map(t=>`<td style="${TD}"><input type="number" min="0" data-tp="${t}|${a}" value="${tpl&&tpl.t&&tpl.t[t]&&tpl.t[t][a]!=null?tpl.t[t][a]:''}" style="${IN};width:110px"/></td>`).join('')}</tr>`).join('')}</table></div>
@@ -6891,13 +6921,14 @@ function fpMoney(body, slug, mode){
     body.querySelectorAll('[data-as],[data-cg]').forEach(el=>el.onchange=saveAsm);
     body.querySelectorAll('[data-tp]').forEach(el=>el.onchange=saveTpl);
     body.querySelectorAll('[data-row]').forEach(el=>el.onclick=()=>{ open[el.dataset.row]=!open[el.dataset.row]; draw(); });
+    const bd=body.querySelector('#fpdirb'); if(bd) bd.onclick=openDir;
     body.querySelectorAll('[data-cp]').forEach(el=>el.onchange=()=>saveCp(+el.value||0));
     body.querySelectorAll('[data-fe]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fe.split('|'); fxe(id,k); });
     body.querySelectorAll('[data-fx]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fx.split('|'); fx(id,k); });
   }
   body.innerHTML='<div class="empty">Загрузка…</div>';
   unsubs['fp-events']=db.collection('fp_events').where('direction','==',slug).onSnapshot(s=>{ evs=s.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{});
-  unsubs['fp-fin']=db.collection('fin_fp').where('direction','==','finance').onSnapshot(s=>{ fin={}; asm=null; tpl=null; s.docs.forEach(d=>{ const x=d.data(); if(x.dir!==slug) return; if(x.kind==='asm') asm=x; else if(x.kind==='tpl') tpl=x; else if(x.ev) fin[x.ev]=x; }); draw(); },()=>{});
+  unsubs['fp-fin']=db.collection('fin_fp').where('direction','==','finance').onSnapshot(s=>{ fin={}; asm=null; tpl=null; dirDoc=null; s.docs.forEach(d=>{ const x=d.data(); if(x.dir!==slug) return; if(x.kind==='dir') dirDoc=x; else if(x.kind==='asm') asm=x; else if(x.kind==='tpl') tpl=x; else if(x.ev) fin[x.ev]=x; }); draw(); },()=>{});
 }
 
 function renderDesignSchemes(panel){
