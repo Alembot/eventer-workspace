@@ -6718,7 +6718,12 @@ function fpMoney(body, slug, mode){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const SEAS = [['spring','Весна 2028 · Nauryz Park'],['summer','Лето 2028'],['winter','Зима 2028–29'],['off','Межсезонье (подготовка)']];
   const STR = [['act','Платные активности и прокат'],['fb','F&B (бары, кафе, киоски)'],['tr','Торговля и базар'],['mc','Мерч']];
-  const ART = [['stage','Сцена, звук, свет, видео'],['art','Артисты и гонорары'],['decor','Декор и производство'],['sec','Безопасность и медицина'],['clean','Уборка и сервис'],['mkt','Маркетинг'],['staff','Персонал точек'],['other','Прочее']];
+  const ART = [['art','Расходы на артистов'],['tech','Техническое обеспечение'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Временный персонал']];
+  const ITEMS = { art:[['fee','Гонорар артиста'],['fly','Перелёты'],['hotel','Проживание в отеле'],['trans','Транспорт и трансферы'],['rider','Райдер и питание'],['oth','Прочее по артисту']],
+    tech:[['stage','Сцена и конструкции'],['sound','Звук'],['light','Свет'],['video','Видео и LED-экраны'],['rent','Аренда доп. оборудования'],['crew','Подрядчики и монтаж']],
+    decor:[['decor','Декор и фотозоны'],['nav','Оформление территории и навигация'],['print','Печать и баннеры'],['mont','Монтаж и демонтаж']],
+    mkt:[['online','Онлайн-реклама'],['out','Наружная реклама'],['smm','SMM и блогеры'],['pr','PR и СМИ'],['poly','Полиграфия'],['foto','Фото и видеосъёмка']],
+    staff:[['sell','Продавцы и кассиры'],['bar','Бармены и повара'],['anim','Аниматоры и волонтёры'],['meal','Питание персонала']] };
   const TPLT = ['Summer Weekend','Winter Weekend','Наурыз Weekend'];
   const DEF = { spring:{act:[15,2000],fb:[40,5000],tr:[10,5000],mc:[4,8000]}, summer:{act:[10,3000],fb:[50,7500],tr:[10,5000],mc:[6,12000]}, winter:{act:[50,1500],fb:[60,5000],tr:[20,12500],mc:[4,8000]}, off:{act:[0,0],fb:[0,0],tr:[0,0],mc:[0,0]} };
   const DEFC = {fb:35,tr:55,mc:55};
@@ -6734,19 +6739,25 @@ function fpMoney(body, slug, mode){
   const isOv = (e,k)=>{ const o=(fin[e.id]||{}).o; return !!(o&&Array.isArray(o[k])); };
   const CG = k=>{ const v=asm&&asm.cogs&&asm.cogs[k]; return v==null?DEFC[k]:+v; };
   const tshOf = (e,f)=> (f.tsh!=null&&f.tsh!=='') ? +f.tsh : (e.entry==='Платный'?100:0);
-  const xval = (e,a)=>{ const f=fin[e.id]||{}; if(f.x&&f.x[a]!=null&&f.x[a]!=='') return +f.x[a]||0; const t=tpl&&tpl.t&&tpl.t[e.type]; return (t&&+t[a])||0; };
+  const xown = (e,a)=>{ const f=fin[e.id]||{}; const xi=f.xi&&f.xi[a]; return !!(xi&&Object.keys(xi).length); };
+  const xval = (e,a)=>{ const f=fin[e.id]||{}; if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); const t=tpl&&tpl.t&&tpl.t[e.type]; return (t&&+t[a])||0; };
+  const cpOf = e=>{ const f=fin[e.id]||{}; if(f.cp!=null&&f.cp!=='') return +f.cp; return asm&&asm.cp!=null?+asm.cp:5; };
   function inc(e){ const f=fin[e.id]||{}, v=vis(e), r={};
     r.tk = v*tshOf(e,f)/100*(+f.tp||0);
     STR.forEach(([k])=>{ const [sh,ck]=Ao(e,k); r[k]=v*sh/100*ck; });
     r.sp=+f.sp||0; r.ad=+f.ad||0;
     r.total=r.tk+r.act+r.fb+r.tr+r.mc+r.sp+r.ad; return r; }
   function exp(e){ const r={}; let s=0; ART.forEach(([a])=>{ r[a]=xval(e,a); s+=r[a]; });
-    const i=inc(e); r.cogs = i.fb*CG('fb')/100 + i.tr*CG('tr')/100 + i.mc*CG('mc')/100; r.total=s+r.cogs; return r; }
+    r.cp=cpOf(e); r.cont=s*r.cp/100;
+    const i=inc(e); r.cogs = i.fb*CG('fb')/100 + i.tr*CG('tr')/100 + i.mc*CG('mc')/100; r.total=s+r.cont+r.cogs; return r; }
   async function save(id, patch){ const cur=Object.assign({}, fin[id]||{}, patch); fin[id]=cur;
     try{ await db.collection('fin_fp').doc('fpf_'+id).set(Object.assign({}, cur, {direction:'finance',dir:slug,kind:'ev',ev:id,ts:Date.now()})); }catch(e){ alert('Не сохранилось'); } }
   async function saveAsm(){ const d={direction:'finance',dir:slug,kind:'asm',ts:Date.now(),a:{},cogs:{}};
     body.querySelectorAll('[data-as]').forEach(i=>{ const [s,k,j]=i.dataset.as.split('|'); d.a[s]=d.a[s]||{}; d.a[s][k]=d.a[s][k]||A(s,k).slice(); d.a[s][k][+j]=+i.value||0; });
     body.querySelectorAll('[data-cg]').forEach(i=>d.cogs[i.dataset.cg]=+i.value||0);
+    if(asm&&asm.cp!=null) d.cp=asm.cp;
+    asm=d; try{ await db.collection('fin_fp').doc('fpasm_'+slug).set(d); }catch(e){ alert('Не сохранилось'); } }
+  async function saveCp(v){ const d=Object.assign({direction:'finance',dir:slug,kind:'asm',a:{},cogs:{}}, asm||{}, {cp:v,ts:Date.now()});
     asm=d; try{ await db.collection('fin_fp').doc('fpasm_'+slug).set(d); }catch(e){ alert('Не сохранилось'); } }
   async function saveTpl(){ const d={direction:'finance',dir:slug,kind:'tpl',ts:Date.now(),t:{}};
     body.querySelectorAll('[data-tp]').forEach(i=>{ const [t,a]=i.dataset.tp.split('|'); d.t[t]=d.t[t]||{}; if(i.value!=='') d.t[t][a]=+i.value||0; });
@@ -6792,6 +6803,38 @@ function fpMoney(body, slug, mode){
     const rs=ov.querySelector('#fxrs'); if(rs) rs.onclick=()=>{ const o=Object.assign({},f.o||{}); delete o[k]; save(id,{o}); close(); };
     ia.focus();
   }
+
+  const FXE=(id,k,val,mode)=>`<td data-fe="${id}|${k}" title="Нажми: расшифровка" style="${TD};text-align:right;cursor:pointer;color:#2f6fd0;text-decoration:underline dotted;${mode==='tpl'?'opacity:.6;font-style:italic':''}${mode==='own'?';font-weight:700':''}">${fm(val)}${mode==='own'?' ✎':''}</td>`;
+  function fxe(id,k){
+    const e=evs.find(x=>x.id===id); if(!e) return; const f=fin[id]||{}, cont=k==='cont';
+    const label=cont?'Непредвиденные расходы':ART.find(x=>x[0]===k)[1];
+    const BI=IN+';width:150px;font-size:15px;padding:6px 8px';
+    const ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+    let body2='', base=0;
+    if(cont){ const x=exp(e); base=ART.reduce((q,[a])=>q+x[a],0);
+      body2=`<div style="display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;font-size:15px">
+        <div>Бюджет расходов события <span style="font-size:12px;color:var(--fg-muted)">(сумма статей)</span></div><div style="text-align:right;font-weight:700">${fm(base)} ₸</div>
+        <div>Закладываем, %</div><input id="fep" type="number" min="0" step="any" value="${cpOf(e)}" style="${BI}"/></div>`;
+    } else { const cur=(f.xi&&f.xi[k])||{}, tt=tpl&&tpl.t&&tpl.t[e.type]&&+tpl.t[e.type][k];
+      body2=`<div style="display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;font-size:15px">${ITEMS[k].map(([ik,il])=>`<div>${il}, ₸</div><input data-ik="${ik}" type="number" min="0" value="${cur[ik]!=null&&cur[ik]!==''?cur[ik]:''}" style="${BI}"/>`).join('')}</div>`
+        +(tt&&!xown(e,k)?`<div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">Сейчас подставлен типовой бюджет: ${fm(tt)} ₸. Как только заполнишь пункты, он заменится.</div>`:''); }
+    ov.innerHTML=`<div style="background:var(--bg,#fff);color:var(--fg,#111);border-radius:16px;padding:22px 24px;width:460px;max-width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35)">
+      <div style="font-size:12.5px;color:var(--fg-muted)">${esc(e.name)}</div><h3 style="margin:2px 0 14px">${label}</h3>${body2}
+      <div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:rgba(230,120,70,.14)"><div id="fef" style="font-size:12.5px;color:var(--fg-muted)"></div><div id="fes" style="font-size:30px;font-weight:800"></div></div>
+      <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="feok">Сохранить</button><button class="btn" id="fers">${cont?'Как по умолчанию':'Очистить'}</button><button class="btn" id="fex">Закрыть</button></div></div>`;
+    document.body.appendChild(ov);
+    const calc=()=>{ if(cont){ const p=+ov.querySelector('#fep').value||0; ov.querySelector('#fef').textContent=`${fm(base)} × ${p}%`; ov.querySelector('#fes').textContent=fm(base*p/100)+' ₸'; }
+      else { const t=[...ov.querySelectorAll('[data-ik]')].reduce((q,i)=>q+(+i.value||0),0); ov.querySelector('#fef').textContent='Итого по статье'; ov.querySelector('#fes').textContent=fm(t)+' ₸'; } };
+    ov.addEventListener('input',calc); calc();
+    const close=()=>ov.remove();
+    ov.onclick=ev=>{ if(ev.target===ov) close(); };
+    ov.querySelector('#fex').onclick=close;
+    ov.querySelector('#feok').onclick=()=>{ if(cont) save(id,{cp:+ov.querySelector('#fep').value||0});
+      else { const o={}; ov.querySelectorAll('[data-ik]').forEach(i=>{ if(i.value!=='') o[i.dataset.ik]=+i.value||0; }); const xi=Object.assign({},f.xi||{}); if(Object.keys(o).length) xi[k]=o; else delete xi[k]; save(id,{xi}); } close(); };
+    ov.querySelector('#fers').onclick=()=>{ if(cont) save(id,{cp:''}); else { const xi=Object.assign({},f.xi||{}); delete xi[k]; save(id,{xi}); } close(); };
+    const first=ov.querySelector('input'); if(first) first.focus();
+  }
   function draw(){
     const allEv = SEAS.flatMap(x=>by(x[0]));
     const totI=sum(allEv,e=>inc(e).total), totE=sum(allEv,e=>exp(e).total), totP=totI-totE;
@@ -6818,22 +6861,23 @@ function fpMoney(body, slug, mode){
       <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Типовой бюджет выходных (подставляется во все события этого типа)</summary>
       <div style="overflow-x:auto;margin-top:8px"><table style="border-collapse:collapse;font-size:13px"><tr><th style="${TH}">Статья</th>${TPLT.map(t=>`<th style="${TH}">${t}</th>`).join('')}</tr>
       ${ART.map(([a,l])=>`<tr><td style="${TD}">${l}</td>${TPLT.map(t=>`<td style="${TD}"><input type="number" min="0" data-tp="${t}|${a}" value="${tpl&&tpl.t&&tpl.t[t]&&tpl.t[t][a]!=null?tpl.t[t][a]:''}" style="${IN};width:110px"/></td>`).join('')}</tr>`).join('')}</table></div>
-      <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">Если у конкретного события статья пустая, берётся типовое значение (в ячейке серая подсказка).</div></details></div>`;
+      <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">Если у события статья не заполнена по пунктам, берётся типовое значение (в таблице оно бледное).</div>
+      <div style="margin-top:10px;font-size:14px">Непредвиденные расходы по умолчанию: <input type="number" min="0" step="any" data-cp value="${asm&&asm.cp!=null?asm.cp:5}" style="${IN};width:60px"/> % от суммы статей</div></details></div>`;
       h+=SEAS.map(([k,l])=>{ const list=by(k); if(!list.length) return '';
         const rows=list.map((e,n)=>{ const f=fin[e.id]||{}, x=exp(e), tt=tpl&&tpl.t&&tpl.t[e.type]||{};
           return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}${e.start?`<div style="font-size:11.5px;color:var(--fg-muted)">${esc(e.start)}</div>`:''}</td>
-          ${ART.map(([a])=>`<td style="${TD}"><input type="number" min="0" data-id="${e.id}" data-f="x.${a}" value="${f.x&&f.x[a]!=null&&f.x[a]!==''?f.x[a]:''}" placeholder="${tt[a]||''}" style="${IN};width:100px"/></td>`).join('')}
+          ${ART.map(([a])=>FXE(e.id,a,x[a],xown(e,a)?'own':(x[a]?'tpl':''))).join('')}${FXE(e.id,'cont',x.cont,(f.cp!=null&&f.cp!=='')?'own':'')}
           <td style="${TD};text-align:right">${fm(x.cogs)}</td><td style="${TD};text-align:right;font-weight:700">${fm(x.total)}</td></tr>`; }).join('');
         const T=fn=>fm(sum(list,fn));
         return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="font-size:14px">Расходы: <b style="font-size:24px">${fm(sum(list,e=>exp(e).total))} ₸</b></span></div>
-        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th>${ART.map(([,l2])=>`<th style="${TH}">${l2}</th>`).join('')}<th style="${TH}">Себестоимость продаж</th><th style="${TH}">Итого, ₸</th></tr>${rows}
-        <tr><td ${TL} colspan="3">Итого</td>${ART.map(([a])=>`<td ${TT}>${T(e=>exp(e)[a])}</td>`).join('')}<td ${TT}>${T(e=>exp(e).cogs)}</td><td ${TT}>${T(e=>exp(e).total)}</td></tr></table></div></div>`; }).join('');
+        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th>${ART.map(([,l2])=>`<th style="${TH}">${l2}</th>`).join('')}<th style="${TH}">Непредвиденные расходы</th><th style="${TH}">Себестоимость продаж</th><th style="${TH}">Итого, ₸</th></tr>${rows}
+        <tr><td ${TL} colspan="3">Итого</td>${ART.map(([a])=>`<td ${TT}>${T(e=>exp(e)[a])}</td>`).join('')}<td ${TT}>${T(e=>exp(e).cont)}</td><td ${TT}>${T(e=>exp(e).cogs)}</td><td ${TT}>${T(e=>exp(e).total)}</td></tr></table></div></div>`; }).join('');
     } else {
       h+=`<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:stretch">${tile('Прибыль событий за год, ₸',fm(totP),true,totP>=0?'rgba(70,170,110,.16)':'rgba(230,80,70,.16)')}${tile('Доходы, ₸',fm(totI))}${tile('Расходы, ₸',fm(totE))}${tile('Рентабельность',totI?Math.round(totP/totI*100)+'%':'—')}</div>
       <div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">Без ФОТ и постоянных расходов парка: они считаются в «Финансах». Нажми на строку, чтобы увидеть статьи.</div></div>`;
       h+=SEAS.map(([k,l])=>{ const list=by(k); if(!list.length) return '';
         const rows=list.map((e,n)=>{ const i=inc(e), x=exp(e), p=i.total-x.total; const o=!!open[e.id];
-          let det=''; if(o){ det=`<tr><td style="${TD}" colspan="8"><div style="display:flex;gap:40px;flex-wrap:wrap;font-size:12.5px"><div><b>Доходы</b><br>Билеты: ${fm(i.tk)}<br>${STR.map(([s,l2])=>`${l2}: ${fm(i[s])}`).join('<br>')}<br>Спонсорство: ${fm(i.sp)}<br>Реклама: ${fm(i.ad)}</div><div><b>Расходы</b><br>${ART.map(([a,l2])=>`${l2}: ${fm(x[a])}`).join('<br>')}<br>Себестоимость продаж: ${fm(x.cogs)}</div></div></td></tr>`; }
+          let det=''; if(o){ det=`<tr><td style="${TD}" colspan="8"><div style="display:flex;gap:40px;flex-wrap:wrap;font-size:12.5px"><div><b>Доходы</b><br>Билеты: ${fm(i.tk)}<br>${STR.map(([s,l2])=>`${l2}: ${fm(i[s])}`).join('<br>')}<br>Спонсорство: ${fm(i.sp)}<br>Реклама: ${fm(i.ad)}</div><div><b>Расходы</b><br>${ART.map(([a,l2])=>`${l2}: ${fm(x[a])}`).join('<br>')}<br>Непредвиденные расходы (${x.cp}%): ${fm(x.cont)}<br>Себестоимость продаж: ${fm(x.cogs)}</div></div></td></tr>`; }
           return `<tr data-row="${e.id}" style="cursor:pointer"><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${o?'▾':'▸'} ${esc(e.name)}</td><td style="${TD};text-align:right">${fm(vis(e))}</td><td style="${TD};text-align:right">${fm(i.total)}</td><td style="${TD};text-align:right">${fm(x.total)}</td><td style="${TD};text-align:right;font-weight:700;color:${p<0?'#d9534f':'inherit'}">${fm(p)}</td><td style="${TD};text-align:right">${i.total?Math.round(p/i.total*100)+'%':'—'}</td></tr>${det}`; }).join('');
         const si=sum(list,e=>inc(e).total), se=sum(list,e=>exp(e).total);
         return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="font-size:14px">Прибыль: <b style="font-size:24px">${fm(si-se)} ₸</b></span></div>
@@ -6847,6 +6891,8 @@ function fpMoney(body, slug, mode){
     body.querySelectorAll('[data-as],[data-cg]').forEach(el=>el.onchange=saveAsm);
     body.querySelectorAll('[data-tp]').forEach(el=>el.onchange=saveTpl);
     body.querySelectorAll('[data-row]').forEach(el=>el.onclick=()=>{ open[el.dataset.row]=!open[el.dataset.row]; draw(); });
+    body.querySelectorAll('[data-cp]').forEach(el=>el.onchange=()=>saveCp(+el.value||0));
+    body.querySelectorAll('[data-fe]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fe.split('|'); fxe(id,k); });
     body.querySelectorAll('[data-fx]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fx.split('|'); fx(id,k); });
   }
   body.innerHTML='<div class="empty">Загрузка…</div>';
