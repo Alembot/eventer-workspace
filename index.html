@@ -6422,6 +6422,19 @@ function renderHR(panel, slug){
   if(!db){ panel.innerHTML = '<div class="card"><div class="empty">База данных недоступна.</div></div>'; return; }
   panel.innerHTML = '<div class="card"><div class="empty">Загрузка…</div></div>';
   let depts=[], roles=[], experts=[];
+  let pays={}, rates=null;
+  const RATES_DEF={mzp:85000,mrp:4325,opv:10,vosms:2,ipn:10,ded:30,sn:6,so:5,opvr:3.5,oosms:3,max:150};
+  const RATE_LBL=[['mzp','МЗП, ₸'],['mrp','МРП, ₸'],['opv','ОПВ, % (с работника)'],['vosms','ВОСМС, % (с работника)'],['ipn','ИПН, %'],['ded','Вычет для ИПН, МРП в месяц'],['sn','Соцналог, %'],['so','СО, %'],['opvr','ОПВР, %'],['oosms','ООСМС, %'],['max','Максимум переменной части, % от плана']];
+  const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
+  const mln = n=>(n/1e6).toFixed(1).replace('.',',')+' млн';
+  const calcPay = (val,mode)=>{ const r={...RATES_DEF,...(rates||{})}, mzp=r.mzp, mrp=r.mrp;
+    const opvOf=g=>Math.min(g*r.opv/100, r.opv/100*50*mzp), vosOf=g=>Math.min(g*r.vosms/100, r.vosms/100*20*mzp);
+    const ipnOf=g=>Math.max(0,g-opvOf(g)-vosOf(g)-r.ded*mrp)*r.ipn/100, netOf=g=>g-opvOf(g)-vosOf(g)-ipnOf(g);
+    const v=+val||0; let G=v;
+    if(mode!=='gross'){ let lo=v, hi=v*3+1; for(let i=0;i<60;i++){ const m=(lo+hi)/2; if(netOf(m)<v) lo=m; else hi=m; } G=hi; }
+    G=Math.round(G); const opv=opvOf(G), vosms=vosOf(G), ipn=ipnOf(G);
+    const sn=G*r.sn/100, so=r.so/100*Math.min(Math.max(G-opv,mzp),7*mzp), opvr=r.opvr/100*Math.min(G,50*mzp), oosms=r.oosms/100*Math.min(G,40*mzp);
+    const emp=sn+so+opvr+oosms; return {G,opv,vosms,ipn,net:G-opv-vosms-ipn,sn,so,opvr,oosms,emp,cost:G+emp,max:r.max}; };
   const open = new Set();
   let sel = null;
   function draw(){
@@ -6449,12 +6462,18 @@ function renderHR(panel, slug){
     const deptQty = d=>rs.filter(r=>r.dept===d.id).reduce((a,r)=>a+q(r),0);
     const depTotal = p=>rs.filter(r=>r.id===p.id||r.staffOf===p.id).reduce((a,r)=>a+q(r),0)+ds.filter(d=>d.deputy===p.id).reduce((a,d)=>a+deptQty(d),0);
     const totalQty = rs.reduce((a,r)=>a+q(r),0);
+    const hasPay = isAdmin() && Object.keys(pays).length>0;
+    const roleCost = r=>{ const pp=pays[r.id]; return pp?calcPay(pp.net,pp.mode).cost*q(r):0; };
+    const fotDept = d=>rs.filter(r=>r.dept===d.id).reduce((a,r)=>a+roleCost(r),0);
+    const fotDep = pr=>rs.filter(r=>r.id===pr.id||r.staffOf===pr.id).reduce((a,r)=>a+roleCost(r),0)+ds.filter(d=>d.deputy===pr.id).reduce((a,d)=>a+fotDept(d),0);
+    const fotTotal = rs.reduce((a,r)=>a+roleCost(r),0);
+    const fotLine = n=>hasPay?`<div style="font-size:11.5px;color:var(--fg-muted);margin-top:3px;font-weight:400">ФОТ ${mln(n)}/мес</div>`:'';
     const TD='padding:6px 12px;border:1px solid var(--border);white-space:nowrap;text-align:left';
     const repShort = r=>{ const t=r.reportsTo&&byId[r.reportsTo]; return t?(t.deputy?'Руководитель департамента':t.name):''; };
     const staffTable = list=>{ const tot=list.reduce((a,r)=>a+q(r),0);
       return `<div style="font-weight:700;margin:12px 0 6px">Штатное расписание — ${tot}</div>
-      <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13.5px"><tr style="background:var(--surface-2,rgba(128,128,128,.08))"><th style="${TD};font-weight:600">Должность</th><th style="${TD};font-weight:600">Кол-во</th><th style="${TD};font-weight:600">Подчиняется</th><th style="${TD};font-weight:600">Сотрудник</th></tr>
-      ${list.map(r=>`<tr class="hr-role" data-id="${r.id}" style="cursor:pointer"><td style="${TD}">${esc(r.name)}</td><td style="${TD};text-align:center">${r.qty??1}</td><td style="${TD}">${esc(repShort(r))}</td><td style="${TD};color:var(--fg-muted)">${esc(r.holder||'—')}</td></tr>`).join('')}</table></div>`; };
+      <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13.5px"><tr style="background:var(--surface-2,rgba(128,128,128,.08))"><th style="${TD};font-weight:600">Должность</th><th style="${TD};font-weight:600">Категория</th><th style="${TD};font-weight:600">Кол-во</th><th style="${TD};font-weight:600">Подчиняется</th><th style="${TD};font-weight:600">Сотрудник</th></tr>
+      ${list.map(r=>`<tr class="hr-role" data-id="${r.id}" style="cursor:pointer"><td style="${TD}">${esc(r.name)}</td><td style="${TD}">${esc(r.grade||'—')}</td><td style="${TD};text-align:center">${r.qty??1}</td><td style="${TD}">${esc(repShort(r))}</td><td style="${TD};color:var(--fg-muted)">${esc(r.holder||'—')}</td></tr>`).join('')}</table></div>`; };
     const roleRow = r=>{
       const rep = r.reportsTo && byId[r.reportsTo] ? 'подчиняется: '+esc(byId[r.reportsTo].name) : '';
       const who = r.holder ? esc(r.holder) : ((+r.filled||0)>=(+r.qty||0) || isEc ? '' : 'вакансия');
@@ -6484,16 +6503,16 @@ function renderHR(panel, slug){
       const staff=[{...selP,name:'Руководитель департамента'}, ...rs.filter(r=>r.staffOf===selP.id).sort((a,b)=>(a.order||0)-(b.order||0))];
       const under=rs.filter(r=>r.dept&&r.reportsTo===selP.id).sort((a,b)=>ord(a)-ord(b));
       return `<div class="card" style="margin-bottom:12px;max-width:760px"><h3 style="margin:0 0 4px">${esc(selP.dname||selP.name)}</h3>${funcBlock({func:selP.func},'Функции департамента')}${staffTable(staff)}${under.length?`<div style="font-weight:700;margin:16px 0 6px">Подчинение</div><div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13.5px"><tr style="background:var(--surface-2,rgba(128,128,128,.08))"><th style="${TD};font-weight:600">Должность</th><th style="${TD};font-weight:600">Отдел</th><th style="${TD};font-weight:600">Подчиняется</th></tr>${under.map(r=>`<tr class="hr-role" data-id="${r.id}" style="cursor:pointer"><td style="${TD}">${esc(r.name)}</td><td style="${TD}">${esc(dn[r.dept]?dn[r.dept].name:'')}</td><td style="${TD}">Руководитель департамента</td></tr>`).join('')}</table></div>`:''}${isAdmin()?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;border-top:1px solid var(--border);padding-top:8px"><button class="btn ghost hr-addp" data-p="${selP.id}" style="padding:5px 10px;font-size:12.5px">+ Должность</button><button class="btn ghost hr-fe" data-c="hr_roles" data-id="${selP.id}" style="padding:5px 10px;font-size:12.5px">Изменить функции</button><button class="btn ghost hr-rnp" data-p="${selP.id}" style="padding:5px 10px;font-size:12.5px">Переименовать департамент</button></div>`:''}</div>`; };
-    const ecTile = d=>{ const on=sel===d.id; return `<div class="hr-dept card" data-d="${d.id}" style="cursor:pointer;padding:14px 30px;text-align:center;font-weight:600;position:relative;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">${esc(d.name)}${cntSpan(deptQty(d))}</div>`; };
+    const ecTile = d=>{ const on=sel===d.id; return `<div class="hr-dept card" data-d="${d.id}" style="cursor:pointer;padding:14px 30px;text-align:center;font-weight:600;position:relative;${on?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">${esc(d.name)}${fotLine(fotDept(d))}${cntSpan(deptQty(d))}</div>`; };
     const ecBlock = ()=>{ const deps=rs.filter(r=>r.deputy).sort((a,b)=>(a.order||0)-(b.order||0)); const orphan=ds.filter(d=>!deps.find(p=>p.id===d.deputy));
-      const col=(p,l,extra)=>`<div>${p?`<div class="hr-dep card" data-p="${p.id}" style="cursor:pointer;text-align:center;padding:10px 30px;margin-bottom:8px;min-height:62px;position:relative;display:flex;flex-direction:column;justify-content:center;${sel==='dep:'+p.id?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">${(()=>{ const pr=String(p.dname||p.name||'').split(' — '); return `<div style="font-weight:600;font-size:13.5px">${esc(pr[0])}</div>${pr[1]?`<div style="font-weight:600;font-size:13.5px">${esc(pr.slice(1).join(' — '))}</div>`:''}`; })()}${p.holder?`<div style="font-size:12px;color:var(--fg-muted);margin-top:3px">${esc(p.holder)}</div>`:''}${cntSpan(depTotal(p))}</div>`:''}<div style="display:grid;gap:8px">${l.map(ecTile).join('')}${extra.map(r=>`<div class="hr-role card" data-id="${r.id}" style="cursor:pointer;text-align:center;padding:10px 8px;font-size:12.5px;color:var(--fg-muted);border-style:dashed">${esc(r.name)}</div>`).join('')}</div></div>`;
+      const col=(p,l,extra)=>`<div>${p?`<div class="hr-dep card" data-p="${p.id}" style="cursor:pointer;text-align:center;padding:10px 30px;margin-bottom:8px;min-height:62px;position:relative;display:flex;flex-direction:column;justify-content:center;${sel==='dep:'+p.id?'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)':''}">${(()=>{ const pr=String(p.dname||p.name||'').split(' — '); return `<div style="font-weight:600;font-size:13.5px">${esc(pr[0])}</div>${pr[1]?`<div style="font-weight:600;font-size:13.5px">${esc(pr.slice(1).join(' — '))}</div>`:''}`; })()}${p.holder?`<div style="font-size:12px;color:var(--fg-muted);margin-top:3px">${esc(p.holder)}</div>`:''}${fotLine(fotDep(p))}${cntSpan(depTotal(p))}</div>`:''}<div style="display:grid;gap:8px">${l.map(ecTile).join('')}${extra.map(r=>`<div class="hr-role card" data-id="${r.id}" style="cursor:pointer;text-align:center;padding:10px 8px;font-size:12.5px;color:var(--fg-muted);border-style:dashed">${esc(r.name)}</div>`).join('')}</div></div>`;
       const cols=deps.map(p=>col(p,ds.filter(d=>d.deputy===p.id),rs.filter(r=>!r.dept&&!r.deputy&&!r.staffOf&&r.reportsTo===p.id).sort((a,b)=>(a.order||0)-(b.order||0)))); if(orphan.length) cols.push(col(null,orphan,[]));
       return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:start">${cols.join('')}</div>${selD?`<div style="margin-top:12px">${selCard()}</div>`:(selP?`<div style="margin-top:12px">${selPCard()}</div>`:'')}`; };
     panel.innerHTML = `
       ${isEc?'':`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         ${kpi(places,'мест по плану')}${kpi(cnt('human'),'для людей')}${kpi(cnt('digital'),'цифровых')}${kpi(cnt('undecided'),'не решено')}${kpi(filled,'занято')}
       </div>`}
-      ${ceo?`<div style="${isEc?'display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px':'display:flex;justify-content:center'};margin-bottom:6px">${isEc?'<span></span>':''}<div class="hr-role card" data-id="${ceo.id}" style="cursor:pointer;text-align:center;min-width:240px;padding:14px 22px"><div style="font-weight:600;font-size:15px">${esc(ceo.name)}</div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">${esc(ceo.holder||(isEc?'':'вакансия'))}</div><div style="margin-top:6px">${kindPill(ceo)}</div></div>${isEc?`<div class="card" style="justify-self:start;padding:8px 14px;text-align:center"><div style="font-size:12px;color:var(--fg-muted)">Всего сотрудников</div><div style="font-weight:700;font-size:20px">${totalQty}</div></div>`:''}</div>${topOthers.length?`<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">${topOthers.map(r=>`<div class="hr-role card" data-id="${r.id}" style="cursor:pointer;text-align:center;padding:8px 14px;font-size:13px"><div style="font-weight:500">${esc(r.name)}</div><div style="margin-top:4px">${kindPill(r)}</div></div>`).join('')}</div>`:''}<div style="width:1px;height:16px;background:var(--border);margin:0 auto"></div>`:''}
+      ${ceo?`<div style="${isEc?'display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px':'display:flex;justify-content:center'};margin-bottom:6px">${isEc?'<span></span>':''}<div class="hr-role card" data-id="${ceo.id}" style="cursor:pointer;text-align:center;min-width:240px;padding:14px 22px"><div style="font-weight:600;font-size:15px">${esc(ceo.name)}</div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">${esc(ceo.holder||(isEc?'':'вакансия'))}</div><div style="margin-top:6px">${kindPill(ceo)}</div></div>${isEc?`<div class="card" style="justify-self:start;padding:8px 14px;text-align:center"><div style="font-size:12px;color:var(--fg-muted)">Всего сотрудников</div><div style="font-weight:700;font-size:20px">${totalQty}</div>${hasPay?`<div style="font-size:12px;color:var(--fg-muted);margin-top:4px">ФОТ ${mln(fotTotal)}/мес</div><button class="btn ghost hr-rates" style="padding:2px 8px;font-size:11.5px;margin-top:4px">Ставки налогов</button>`:''}</div>`:''}</div>${topOthers.length?`<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">${topOthers.map(r=>`<div class="hr-role card" data-id="${r.id}" style="cursor:pointer;text-align:center;padding:8px 14px;font-size:13px"><div style="font-weight:500">${esc(r.name)}</div><div style="margin-top:4px">${kindPill(r)}</div></div>`).join('')}</div>`:''}<div style="width:1px;height:16px;background:var(--border);margin:0 auto"></div>`:''}
       <div style="border-top:1px solid var(--border);margin:0 8% 0"></div>
       ${isEc?`<div style="padding-top:10px">${ecBlock()}</div>`:`<div style="display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding-top:10px;margin-bottom:12px">${ds.map(deptCard).join('')}</div>`}
       ${isEc?((selD||selP)?'':`<div class="empty" style="margin-bottom:12px">Нажми на отдел, чтобы раскрыть должности</div>`):(selD?selCard():(isAf?'':`<div class="empty" style="margin-bottom:12px">Нажми на отдел, чтобы раскрыть должности</div>`))}
@@ -6505,6 +6524,7 @@ function renderHR(panel, slug){
     panel.querySelectorAll('.hr-dep').forEach(el=>el.addEventListener('click',()=>{ const k='dep:'+el.dataset.p; sel = (sel===k) ? null : k; draw(); }));
     panel.querySelectorAll('.hr-role').forEach(el=>el.addEventListener('click',()=>openRole(byId[el.dataset.id], byId, allDs)));
     panel.querySelectorAll('.hr-add').forEach(el=>el.addEventListener('click',()=>editRole({dept:el.dataset.d,kind:'human',qty:1,filled:0}, byId, allDs)));
+    panel.querySelectorAll('.hr-rates').forEach(el=>el.addEventListener('click',e=>{ e.stopPropagation(); editRates(); }));
     panel.querySelectorAll('.hr-addp').forEach(el=>el.addEventListener('click',()=>editRole({staffOf:el.dataset.p,reportsTo:el.dataset.p,kind:'human',qty:1,filled:0}, byId, allDs)));
     panel.querySelectorAll('.hr-rnp').forEach(el=>el.addEventListener('click',async ()=>{ const p=byId[el.dataset.p]; const n=prompt('Название департамента', p.dname||p.name); if(n&&n.trim()) await db.collection('hr_roles').doc(p.id).update({dname:n.trim()}).catch(()=>alert('Не сохранилось')); }));
     panel.querySelectorAll('.hr-fe').forEach(el=>el.addEventListener('click',()=>{ const o=el.dataset.c==='hr_roles'?byId[el.dataset.id]:allDs.find(x=>x.id===el.dataset.id); editFunc(el.dataset.c,o); }));
@@ -6513,6 +6533,56 @@ function renderHR(panel, slug){
     const ea = panel.querySelector('#hrExAdd'); if(ea) ea.addEventListener('click',async ()=>{ const inp=panel.querySelector('#hrExName'); const n=inp.value.trim(); if(!n) return; await db.collection('hr_experts').add({direction:slug, ts:Date.now(), name:n, order:experts.length+1, status:(panel.querySelector('#hrExNeg')&&panel.querySelector('#hrExNeg').checked)?'negotiating':'agreed'}).catch(()=>alert('Не сохранилось')); });
     panel.querySelectorAll('.hr-exok').forEach(el=>el.addEventListener('click',async e=>{ e.stopPropagation(); await db.collection('hr_experts').doc(el.dataset.id).update({status:'agreed'}).catch(()=>alert('Не сохранилось')); }));
     panel.querySelectorAll('.hr-exdel').forEach(el=>el.addEventListener('click',async e=>{ e.stopPropagation(); await db.collection('hr_experts').doc(el.dataset.id).delete().catch(()=>alert('Не удалилось')); }));
+  }
+  function fotPane(host, r){
+    const p0=pays[r.id]||{net:0,mode:'net',var:[]};
+    const st={mode:p0.mode||'net', net:+p0.net||0, v:(p0.var||[]).map(x=>({...x}))};
+    const qn=+(r.qty??1)||0, FREQ={'месяц':12,'квартал':4,'сезон':2,'год':1};
+    const T='padding:5px 10px;border:1px solid var(--border);white-space:nowrap';
+    const rowsF=[['net','На руки'],['opv','ОПВ (удерживается)'],['vosms','ВОСМС (удерживается)'],['ipn','ИПН (удерживается)'],['G','Оклад до налогов'],['sn','Соцналог (работодатель)'],['so','СО (работодатель)'],['opvr','ОПВР (работодатель)'],['oosms','ООСМС (работодатель)'],['emp','Налоги работодателя, всего'],['cost','Стоимость сотрудника в месяц'],['costq','× количество, в месяц']];
+    const rowsT=[['fy','Постоянная часть в год, на одного, с налогами'],['vp','Переменная при плане, на одного, с налогами'],['vm','Переменная максимум, на одного, с налогами'],['tp','Итого в год на одного, при плане'],['tm','Итого в год на одного, максимум'],['tpq','Итого в год по должности, при плане'],['tmq','Итого в год по должности, максимум']];
+    const cells=()=>host.querySelectorAll('[data-k]');
+    const setK=(k,v)=>{ const el=host.querySelector('[data-k="'+k+'"]'); if(el) el.textContent=fm(v)+' ₸'; };
+    function upd(){
+      const c=calcPay(st.net,st.mode); const annual=c.net*12, rho=c.net?c.cost/c.net:0; let planNet=0;
+      st.v.forEach((x,i)=>{ const amt=x.m==='sum'?(+x.v||0)*(FREQ[x.f]||1):(+x.v||0)/100*annual; planNet+=amt;
+        const a=host.querySelector('[data-vp="'+i+'"]'), b=host.querySelector('[data-vm="'+i+'"]'); if(a) a.textContent=fm(amt); if(b) b.textContent=fm(amt*c.max/100); });
+      ['net','opv','vosms','ipn','sn','so','opvr','oosms','emp','cost'].forEach(k=>setK(k,c[k])); setK('G',c.G); setK('costq',c.cost*qn);
+      const fy=c.cost*12, vp=planNet*rho, vm=vp*c.max/100;
+      setK('fy',fy); setK('vp',vp); setK('vm',vm); setK('tp',fy+vp); setK('tm',fy+vm); setK('tpq',(fy+vp)*qn); setK('tmq',(fy+vm)*qn);
+    }
+    function build(){
+      host.innerHTML=`<div class="modal-label">Категория</div><div style="margin-bottom:10px">${esc(r.grade||'—')}</div>
+      <div style="display:flex;gap:10px;margin-bottom:12px"><div style="flex:1"><div class="modal-label">Ввод суммы</div><select id="fMode" style="width:100%"><option value="net" ${st.mode==='net'?'selected':''}>На руки</option><option value="gross" ${st.mode==='gross'?'selected':''}>До налогов</option></select></div>
+      <div style="flex:1"><div class="modal-label">В месяц на одного, ₸</div><input type="number" min="0" id="fNet" value="${st.net}" style="width:100%;box-sizing:border-box"/></div><div style="flex:1"><div class="modal-label">Количество</div><div style="padding:8px 0">${qn}</div></div></div>
+      <div style="font-weight:700;margin:6px 0">Постоянная часть</div>
+      <table style="border-collapse:collapse;font-size:13.5px;margin-bottom:14px">${rowsF.map(([k,l])=>`<tr><td style="${T}${['cost','costq'].includes(k)?';font-weight:700':''}">${l}</td><td data-k="${k}" style="${T};text-align:right${['cost','costq'].includes(k)?';font-weight:700':''}"></td></tr>`).join('')}</table>
+      <div style="font-weight:700;margin:6px 0">Переменная часть (премии и бонусы)</div>
+      <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr style="background:rgba(128,128,128,.08)"><th style="${T}">Вид</th><th style="${T}">Способ</th><th style="${T}">Значение</th><th style="${T}">Как часто</th><th style="${T}">План, год на руки</th><th style="${T}">Максимум, год на руки</th><th style="${T}"></th></tr>
+      ${st.v.map((x,i)=>`<tr><td style="${T}"><input type="text" data-i="${i}" data-f="n" value="${esc(x.n||'')}" style="width:260px"/></td><td style="${T}"><select data-i="${i}" data-f="m"><option value="pct" ${x.m!=='sum'?'selected':''}>% годового оклада</option><option value="sum" ${x.m==='sum'?'selected':''}>₸ за выплату</option></select></td><td style="${T}"><input type="number" data-i="${i}" data-f="v" value="${+x.v||0}" style="width:90px"/></td><td style="${T}"><select data-i="${i}" data-f="f">${Object.keys(FREQ).map(f=>`<option ${x.f===f?'selected':''}>${f}</option>`).join('')}</select></td><td style="${T};text-align:right" data-vp="${i}"></td><td style="${T};text-align:right" data-vm="${i}"></td><td style="${T}"><button class="btn ghost" data-del="${i}" style="padding:2px 8px">×</button></td></tr>`).join('')}</table></div>
+      <div style="margin:6px 0 4px"><button class="btn ghost" id="fAdd" style="padding:4px 10px;font-size:12.5px">+ Строка</button></div>
+      <div style="font-size:12px;color:var(--fg-muted);margin-bottom:12px">«% годового оклада» — доля годового оклада на руки, всего за год. «₸ за выплату» умножается на число выплат в год (месяц 12, квартал 4, сезон 2, год 1). Налоги на премии считаются ориентировочно, по той же доле, что и на оклад.</div>
+      <div style="font-weight:700;margin:6px 0">Итого</div>
+      <table style="border-collapse:collapse;font-size:13.5px;margin-bottom:14px">${rowsT.map(([k,l])=>`<tr><td style="${T}">${l}</td><td data-k="${k}" style="${T};text-align:right;font-weight:600"></td></tr>`).join('')}</table>
+      <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="fSave">Сохранить ФОТ</button><span id="fMsg" style="font-size:12.5px;color:var(--fg-muted)"></span></div>`;
+      host.querySelector('#fMode').onchange=e=>{ st.mode=e.target.value; upd(); };
+      host.querySelector('#fNet').oninput=e=>{ st.net=+e.target.value||0; upd(); };
+      host.querySelectorAll('[data-i]').forEach(el=>{ const h=()=>{ const x=st.v[+el.dataset.i]; x[el.dataset.f]=el.dataset.f==='v'?(+el.value||0):el.value; upd(); }; el.oninput=h; el.onchange=h; });
+      host.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{ st.v.splice(+el.dataset.del,1); build(); });
+      host.querySelector('#fAdd').onclick=()=>{ st.v.push({n:'Новая премия',m:'pct',v:0,f:'квартал'}); build(); };
+      host.querySelector('#fSave').onclick=async ()=>{ const msg=host.querySelector('#fMsg'); try{ await db.collection('fin_hr_pay').doc(r.id).set({dir:slug,roleId:r.id,direction:'finance',ts:Date.now(),mode:st.mode,net:st.net,var:st.v}); msg.textContent='Сохранено'; }catch(e){ msg.textContent='Не сохранилось'; } };
+      upd();
+    }
+    build();
+  }
+  function editRates(){
+    const cur={...RATES_DEF,...(rates||{})};
+    const bg=document.createElement('div'); bg.className='modal-backdrop';
+    bg.innerHTML=`<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">Налоги и взносы</div><h3 style="margin:0">Ставки для расчёта ФОТ</h3></div><button class="modal-close">×</button></div>
+      <div class="modal-body">${RATE_LBL.map(([k,l])=>`<div class="modal-label">${l}</div><input type="number" step="any" data-r="${k}" value="${cur[k]}" style="width:100%;margin-bottom:8px"/>`).join('')}<div style="font-size:12px;color:var(--fg-muted)">Ставки взяты из открытых источников на 2026 год. ИПН считается по 10%, повышенная ставка при годовом доходе выше 8 500 МРП не учитывается. Проверь с бухгалтером.</div></div>
+      <div style="display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--border)"><span style="margin-right:auto"></span><button class="btn ghost" id="rC">Отмена</button><button class="btn" id="rS">Сохранить</button></div></div>`;
+    document.body.appendChild(bg); const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.querySelector('#rC').onclick=close;
+    bg.querySelector('#rS').onclick=async ()=>{ const d={dir:slug,direction:'finance',kind:'rates',ts:Date.now()}; bg.querySelectorAll('[data-r]').forEach(i=>d[i.dataset.r]=+i.value||0); try{ await db.collection('fin_hr_pay').doc(slug+'_rates').set(d); close(); }catch(e){ alert('Не сохранилось'); } };
   }
   function editFunc(coll, o){
     const bg=document.createElement('div'); bg.className='modal-backdrop';
@@ -6531,6 +6601,7 @@ function renderHR(panel, slug){
     bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${isNew?'Новая должность':'Изменить должность'}</div></div><button class="modal-close">×</button></div>
       <div class="modal-body">
         <div class="modal-label">Название</div><input type="text" id="hrN" value="${esc(r.name||'')}" style="width:100%;margin-bottom:10px"/>
+        ${slug==='entcity'?`<div class="modal-label">Категория</div><select id="hrG" style="width:100%;margin-bottom:10px">${['Руководитель','Синьор','Мидл','Джуниор','Стажёр'].map(g=>opt(g,g,g===r.grade)).join('')}</select>`:''}
         <div class="modal-label">Отдел</div><select id="hrD" style="width:100%;margin-bottom:10px">${opt('','— над отделами (CEO)',!r.dept)}${ds.filter(d=>!/^руководств/i.test(d.name||'')).map(d=>opt(d.id,d.name,d.id===r.dept)).join('')}</select>
         <div class="modal-label">Кто работает на месте</div><select id="hrK" style="width:100%;margin-bottom:10px">${opt('human','Человек',r.kind==='human')}${opt('digital','Цифровой сотрудник',r.kind==='digital')}${opt('undecided','Не решено',r.kind==='undecided')}</select>
         <div style="display:flex;gap:10px;margin-bottom:10px"><div style="flex:1"><div class="modal-label">Мест по плану</div><input type="number" min="0" id="hrQ" value="${r.qty??1}" style="width:100%"/></div><div style="flex:1"><div class="modal-label">Занято</div><input type="number" min="0" id="hrF" value="${r.filled??0}" style="width:100%"/></div></div>
@@ -6544,7 +6615,7 @@ function renderHR(panel, slug){
     const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.querySelector('#hrCancel').onclick=close;
     bg.querySelector('#hrSave').onclick=async ()=>{
       const name = bg.querySelector('#hrN').value.trim(); if(!name){ alert('Нужно название'); return; }
-      const data = { name, dept:bg.querySelector('#hrD').value||null, kind:bg.querySelector('#hrK').value, qty:+bg.querySelector('#hrQ').value||0, filled:+bg.querySelector('#hrF').value||0, holder:bg.querySelector('#hrH').value.trim(), reportsTo:bg.querySelector('#hrR').value||null, result:bg.querySelector('#hrRes').value.trim(), note:bg.querySelector('#hrNote').value.trim() };
+      const data = { name, ...(bg.querySelector('#hrG')?{grade:bg.querySelector('#hrG').value}:{}), dept:bg.querySelector('#hrD').value||null, kind:bg.querySelector('#hrK').value, qty:+bg.querySelector('#hrQ').value||0, filled:+bg.querySelector('#hrF').value||0, holder:bg.querySelector('#hrH').value.trim(), reportsTo:bg.querySelector('#hrR').value||null, result:bg.querySelector('#hrRes').value.trim(), note:bg.querySelector('#hrNote').value.trim() };
       try{
         if(isNew) await db.collection('hr_roles').add({ direction:slug, ts:Date.now(), order:99, ...(r.staffOf?{staffOf:r.staffOf}:{}), ...data });
         else await db.collection('hr_roles').doc(r.id).update(data);
@@ -6567,16 +6638,17 @@ function renderHR(panel, slug){
     const bg = document.createElement('div'); bg.className='modal-backdrop';
     bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${esc(dept?dept.name:'Над отделами')}</div><h3 style="margin:0">${esc(r.name)}</h3></div><button class="modal-close">×</button></div>
       <div class="modal-body">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><span class="pill ${k[1]}">${k[0]}</span><span class="pill">план ${r.qty||0} · факт ${r.filled||0}</span>${r.holder?`<span class="pill good">${esc(r.holder)}</span>`:''}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><span class="pill ${k[1]}">${k[0]}</span>${r.grade?`<span class="pill">${esc(r.grade)}</span>`:''}<span class="pill">план ${r.qty||0} · факт ${r.filled||0}</span>${r.holder?`<span class="pill good">${esc(r.holder)}</span>`:''}</div>
         <div class="modal-label">Подчиняется</div><div style="margin-bottom:12px">${r.reportsTo&&byId[r.reportsTo]?esc(byId[r.reportsTo].name):'—'}</div>
         ${subs.length?`<div class="modal-label">Подчинённые</div><div style="margin-bottom:12px">${subs.map(x=>esc(x.name)).join(', ')}</div>`:''}
-        ${ec?`<div style="display:flex;gap:6px;margin:4px 0 12px"><button class="btn ghost" data-t="f" style="padding:5px 12px;font-size:13px;border-color:var(--accent)">Функционал</button><button class="btn ghost" data-t="p" style="padding:5px 12px;font-size:13px">Личный листок</button></div>
+        ${ec?`<div style="display:flex;gap:6px;margin:4px 0 12px"><button class="btn ghost" data-t="f" style="padding:5px 12px;font-size:13px;border-color:var(--accent)">Функционал</button><button class="btn ghost" data-t="p" style="padding:5px 12px;font-size:13px">Личный листок</button>${isAdmin()?`<button class="btn ghost" data-t="z" style="padding:5px 12px;font-size:13px">ФОТ</button>`:''}</div>
         <div data-pane="f"><div class="modal-label">Функционал</div><div style="margin-bottom:12px;line-height:1.5">${esc([r.func,r.result].filter(Boolean).join('\n\n')||'—').replace(/\n/g,'<br>')}</div></div>
-        <div data-pane="p" hidden><div class="modal-label">Сотрудник</div><div style="margin-bottom:12px">${esc(r.holder||'Не назначен')}</div>${['Резюме','Документы','Заявления','Трудовые договоры'].map(t=>`<div class="modal-label">${t}</div><div style="margin-bottom:12px;color:var(--fg-muted)">Пока пусто</div>`).join('')}</div>`:`<div class="modal-label">Функции и результат</div><div style="margin-bottom:12px;line-height:1.5">${esc(r.result||'—')}</div>`}
+        ${isAdmin()?`<div data-pane="z" hidden></div>`:''}<div data-pane="p" hidden><div class="modal-label">Сотрудник</div><div style="margin-bottom:12px">${esc(r.holder||'Не назначен')}</div>${['Резюме','Документы','Заявления','Трудовые договоры'].map(t=>`<div class="modal-label">${t}</div><div style="margin-bottom:12px;color:var(--fg-muted)">Пока пусто</div>`).join('')}</div>`:`<div class="modal-label">Функции и результат</div><div style="margin-bottom:12px;line-height:1.5">${esc(r.result||'—')}</div>`}
         ${r.note?`<div class="modal-label">Примечание</div><div style="margin-bottom:12px;line-height:1.5;color:var(--fg-muted)">${esc(r.note)}</div>`:''}
       </div>${isAdmin()?'<div style="display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--border)"><button class="btn" id="hrEdit">Изменить</button></div>':''}</div>`;
     document.body.appendChild(bg);
     const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.addEventListener('click',e=>{ if(e.target===bg) close(); });
+    const zp=bg.querySelector('[data-pane="z"]'); if(zp) fotPane(zp,r);
     bg.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ bg.querySelectorAll('[data-t]').forEach(x=>x.style.borderColor=(x===b?'var(--accent)':'')); bg.querySelectorAll('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==b.dataset.t); });
     const eb = bg.querySelector('#hrEdit'); if(eb) eb.onclick=()=>{ close(); editRole(r, byId, ds); };
   }
@@ -6584,6 +6656,7 @@ function renderHR(panel, slug){
   unsubs['hr-depts']=mk('hr_depts', a=>depts=a);
   unsubs['hr-roles']=mk('hr_roles', a=>roles=a);
   unsubs['hr-experts']=mk('hr_experts', a=>experts=a);
+  if(isAdmin()) unsubs['hr-pay']=db.collection('fin_hr_pay').where('direction','==','finance').onSnapshot(snap=>{ pays={}; let rt=null; snap.docs.forEach(d=>{ const x=d.data(); if(x.dir!==slug) return; if(x.kind==='rates') rt=x; else pays[d.id]=x; }); rates=rt; draw(); }, ()=>{});
 }
 
 function renderDesignSchemes(panel){
