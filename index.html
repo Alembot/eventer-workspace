@@ -2904,7 +2904,7 @@ function render(){
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
-  else if(dir.slug==='entcity' && state.tab==='festival') renderTasks(panel, dir.slug, {projects:['Festival Park'], def:'Festival Park'});
+  else if(dir.slug==='entcity' && state.tab==='festival') renderFestivalPark(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='special') renderTasks(panel, dir.slug, {projects:['Афиша Спецпроекты'], def:'Афиша Спецпроекты'});
   else renderRecordList(panel, state.tab, dir.slug);
 }
@@ -6659,6 +6659,48 @@ function renderHR(panel, slug){
   unsubs['hr-roles']=mk('hr_roles', a=>roles=a);
   unsubs['hr-experts']=mk('hr_experts', a=>experts=a);
   if(isAdmin()) unsubs['hr-pay']=db.collection('fin_hr_pay').where('direction','==','finance').onSnapshot(snap=>{ pays={}; let rt=null; snap.docs.forEach(d=>{ const x=d.data(); if(x.dir!==slug) return; if(x.kind==='rates') rt=x; else pays[d.id]=x; }); rates=rt; draw(); }, ()=>{});
+}
+
+function renderFestivalPark(panel, slug){
+  const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let sub = window.__fpSub || 'cal';
+  panel.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost" data-s="cal" style="padding:6px 14px">Календарь сезонов</button><button class="btn ghost" data-s="tasks" style="padding:6px 14px">Задачи</button></div><div id="fpBody"></div>`;
+  const body = panel.querySelector('#fpBody');
+  const show = ()=>{
+    panel.querySelectorAll('[data-s]').forEach(b=>b.style.borderColor = b.dataset.s===sub ? 'var(--accent)' : '');
+    clearUnsubs();
+    if(sub==='tasks') renderTasks(body, slug, {projects:['Festival Park'], def:'Festival Park'}); else fpCalendar(body, slug);
+  };
+  panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; window.__fpSub=sub; show(); });
+  show();
+}
+function fpCalendar(body, slug){
+  const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const SEAS = [['summer','Лето'],['winter','Зима'],['spring','Весна'],['off','Межсезонье (подготовка)']];
+  const TYPES = ['Фестиваль','Гибкий слот для бренда','Подготовка'];
+  const admin = isAdmin();
+  let evs = [];
+  const days = e=>{ if(!e.start) return 0; if(!e.end) return 1; const d=Math.round((new Date(e.end)-new Date(e.start))/86400000)+1; return d>0?d:1; };
+  const IN = 'padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;font:inherit;box-sizing:border-box';
+  const TD = 'padding:5px 8px;border:1px solid var(--border);white-space:nowrap';
+  function draw(){
+    const by = k=>evs.filter(e=>e.season===k).sort((a,b)=>(a.start||'9999').localeCompare(b.start||'9999')||(a.order||0)-(b.order||0));
+    const real = SEAS.filter(x=>x[0]!=='off');
+    const totEv = real.reduce((a,x)=>a+by(x[0]).length,0), totDays = real.reduce((a,x)=>a+by(x[0]).reduce((s,e)=>s+days(e),0),0);
+    body.innerHTML = `<div class="card" style="max-width:1000px;margin-bottom:12px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>Календарь сезонов Festival Park</b>
+      ${real.map(x=>`<span class="pill">${x[1]}: ${by(x[0]).length} · ${by(x[0]).reduce((s,e)=>s+days(e),0)} дн.</span>`).join('')}<span class="pill good">Всего: ${totEv} событий · ${totDays} дн.</span></div>
+      <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">Это основа для расчёта доходов: сколько событий и дней в каждом сезоне. Даты и названия вводишь ты. День считается от начала до конца включительно, если конца нет, это один день.</div></div>
+      ${SEAS.map(([k,l])=>{ const list=by(k); return `<div class="card" style="max-width:1000px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="font-size:13px;color:var(--fg-muted)">${list.length} · ${list.reduce((s,e)=>s+days(e),0)} дн.</span></div>
+        ${list.length?`<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13.5px"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">Название</th><th style="${TD}">Тип</th><th style="${TD}">Начало</th><th style="${TD}">Конец</th><th style="${TD}">Дней</th><th style="${TD}">Примечание</th>${admin?`<th style="${TD}"></th>`:''}</tr>
+        ${list.map(e=>admin?`<tr><td style="${TD}"><input data-id="${e.id}" data-f="name" value="${esc(e.name)}" style="${IN};width:200px"/></td><td style="${TD}"><select data-id="${e.id}" data-f="type" style="${IN}">${TYPES.map(t=>`<option ${e.type===t?'selected':''}>${t}</option>`).join('')}</select></td><td style="${TD}"><input type="date" data-id="${e.id}" data-f="start" value="${esc(e.start||'')}" style="${IN}"/></td><td style="${TD}"><input type="date" data-id="${e.id}" data-f="end" value="${esc(e.end||'')}" style="${IN}"/></td><td style="${TD};text-align:center">${days(e)||'—'}</td><td style="${TD}"><input data-id="${e.id}" data-f="note" value="${esc(e.note||'')}" style="${IN};width:200px"/></td><td style="${TD}"><button class="btn ghost" data-del="${e.id}" style="padding:2px 8px">×</button></td></tr>`
+          :`<tr><td style="${TD}">${esc(e.name)}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.start||'—')}</td><td style="${TD}">${esc(e.end||'—')}</td><td style="${TD};text-align:center">${days(e)||'—'}</td><td style="${TD}">${esc(e.note||'')}</td></tr>`).join('')}</table></div>`:'<div class="empty">Пока пусто</div>'}
+        ${admin?`<div style="margin-top:8px"><button class="btn ghost" data-add="${k}" style="padding:4px 10px;font-size:12.5px">+ Событие</button></div>`:''}</div>`; }).join('')}`;
+    body.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>db.collection('fp_events').doc(el.dataset.id).update({[el.dataset.f]:el.value}).catch(()=>alert('Не сохранилось')));
+    body.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{ if(confirm('Удалить событие?')) db.collection('fp_events').doc(el.dataset.del).delete().catch(()=>{}); });
+    body.querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>db.collection('fp_events').add({direction:slug,season:el.dataset.add,name:el.dataset.add==='off'?'Подготовка':'Новое событие',type:el.dataset.add==='off'?'Подготовка':'Фестиваль',start:'',end:'',note:'',order:Date.now(),ts:Date.now()}).catch(()=>alert('Не сохранилось')));
+  }
+  body.innerHTML = '<div class="empty">Загрузка…</div>';
+  unsubs['fp-events'] = db.collection('fp_events').where('direction','==',slug).onSnapshot(snap=>{ evs = snap.docs.map(d=>({id:d.id,...d.data()})); draw(); }, ()=>{ evs=[]; draw(); });
 }
 
 function renderDesignSchemes(panel){
