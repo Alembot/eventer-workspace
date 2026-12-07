@@ -6393,13 +6393,15 @@ function renderAfishaDash(panel, slug){
     const bs=(k,v,l,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:21px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11px;color:var(--fg-muted);line-height:1.2">${l}</div></div>`;
     const pImg=C&&C.places?Math.round((C.pl_img||0)/C.places*100):0;
     const baseCard = `<div data-k="events" style="${CARD};cursor:pointer;overflow:hidden">
-      ${H3('В базе событий',C?fm(C.events)+' всего':'')}
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:7px">${bs('events',C?fm(C.ev_week):W,'эта<br>неделя')}${bs('events',C?fm(C.ev_month):W,'этот<br>месяц')}${bs('events',C?fm(C.ev_3m):W,'до 3<br>месяцев')}${bs('events',C?fm(C.ev_later):W,'позже<br>3 месяцев')}</div>
+      ${H3('В базе событий','')}
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:7px">${bs('events',C?fm(C.ev_week):W,'эта<br>неделя')}${bs('events',C?fm(C.ev_month):W,'этот<br>месяц')}${bs('events',C?fm(C.ev_3m):W,'до 3<br>месяцев')}${bs('events',C?fm(C.ev_later):W,'позже<br>3 месяцев')}<div style="border-left:1px solid var(--border);padding-left:8px">${bs('events',C?fm(C.events):W,'всего<br>событий')}</div></div>
       <div style="display:flex;gap:14px;align-items:center;padding-top:6px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,90,70),pP+'%','с<br>постером')}${mini('quality',pR,lvl(pR,90,70),pR+'%','с<br>ценой')}</div>
     </div>`;
-    const placesCard = `<div data-k="places" style="${CARD};cursor:pointer;overflow:hidden">
-      ${H3('В базе мест','')}
-      <div style="display:flex;gap:16px;align-items:center">${bs('places',C?fm(C.places):W,'мест<br>всего')}${mini('places',pImg,lvl(pImg,90,70),pImg+'%','с<br>фото')}${bs('places',C?fm(C.owner):W,'подтвердил<br>владелец',C&&C.owner<20)}</div>
+    const placesCard = `<div data-k="places" style="${CARD};cursor:pointer;overflow:hidden;padding:9px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <h3 style="margin:0;font-size:14px;white-space:nowrap">В базе мест</h3>
+      <div style="line-height:1.05"><b style="font-size:18px">${C?fm(C.places):W}</b><div style="font-size:10.5px;color:var(--fg-muted)">всего</div></div>
+      <div style="display:flex;align-items:center;gap:4px">${ring(pImg,lvl(pImg,90,70),32,'',5)}<div style="line-height:1.05"><b style="font-size:15px">${pImg}%</b><div style="font-size:10.5px;color:var(--fg-muted)">с фото</div></div></div>
+      <div style="line-height:1.05"><b style="font-size:18px;${C&&C.owner<20?'color:var(--bad)':''}">${C?fm(C.owner):W}</b><div style="font-size:10.5px;color:var(--fg-muted)">подтв.<br>владельцем</div></div>
     </div>`;
     if(C) M.events = { t:'В базе: события и места', c:tbl(['',''],[['Событий на этой неделе',fm(C.ev_week)],['Событий в этом месяце',fm(C.ev_month)],['Событий до 3 месяцев',fm(C.ev_3m)],['Событий позже 3 месяцев',fm(C.ev_later)],['Всего действующих событий',fm(C.events)],['Мест',fm(C.places)],['Мест подтвердил владелец',fm(C.owner)]])+'<div style="height:10px"></div>'+tbl(['Категория','События','Места'], cats.map(c=>[lrnEsc(c.name), c.events?fm(c.events):red(0), c.places?fm(c.places):red(0)]))+scSrc };
     // Reels и переходы
@@ -8250,7 +8252,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070942';
+const APP_VERSION = '202612070944';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
