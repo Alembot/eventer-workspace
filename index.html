@@ -6391,21 +6391,24 @@ function renderAfishaDash(panel, slug){
     </div>`;
     // база: события по периодам и места
     const bs=(k,v,l,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:21px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11px;color:var(--fg-muted);line-height:1.2">${l}</div></div>`;
+    const pImg=C&&C.places?Math.round((C.pl_img||0)/C.places*100):0;
     const baseCard = `<div data-k="events" style="${CARD};cursor:pointer;overflow:hidden">
-      ${H3('В базе','')}
-      <div style="font-size:11px;font-weight:600;color:var(--fg-muted);margin-bottom:2px">События с ближайшей датой</div>
-      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:8px">${bs('events',C?fm(C.ev_week):W,'эта<br>неделя')}${bs('events',C?fm(C.ev_month):W,'этот<br>месяц')}${bs('events',C?fm(C.ev_3m):W,'до 3<br>месяцев')}${bs('events',C?fm(C.ev_later):W,'позже<br>3 месяцев')}${bs('events',C?fm(C.events):W,'всего<br>событий')}</div>
-      <div style="display:flex;gap:14px;align-items:center;padding-top:7px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,90,70),pP+'%','событий<br>с постером')}${mini('quality',pR,lvl(pR,90,70),pR+'%','событий<br>с ценой')}</div>
-      <div data-k="places" style="cursor:pointer;display:flex;gap:16px;align-items:baseline;padding-top:6px;margin-top:6px;border-top:1px solid var(--border)"><span><b style="font-size:19px">${C?fm(C.places):W}</b> <span style="font-size:11.5px;color:var(--fg-muted)">мест</span></span><span><b style="font-size:19px;${C&&C.owner<20?'color:var(--bad)':''}">${C?fm(C.owner):W}</b> <span style="font-size:11.5px;color:var(--fg-muted)">подтвердил владелец (цель 20)</span></span></div>
+      ${H3('В базе событий',C?fm(C.events)+' всего':'')}
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:7px">${bs('events',C?fm(C.ev_week):W,'эта<br>неделя')}${bs('events',C?fm(C.ev_month):W,'этот<br>месяц')}${bs('events',C?fm(C.ev_3m):W,'до 3<br>месяцев')}${bs('events',C?fm(C.ev_later):W,'позже<br>3 месяцев')}</div>
+      <div style="display:flex;gap:14px;align-items:center;padding-top:6px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,90,70),pP+'%','с<br>постером')}${mini('quality',pR,lvl(pR,90,70),pR+'%','с<br>ценой')}</div>
     </div>`;
-    if(C) M.events = { t:'События и места в базе', c:tbl(['',''],[['Событий на этой неделе',fm(C.ev_week)],['Событий в этом месяце',fm(C.ev_month)],['Событий до 3 месяцев',fm(C.ev_3m)],['Событий позже 3 месяцев',fm(C.ev_later)],['Всего действующих событий',fm(C.events)],['Мест',fm(C.places)],['Мест подтвердил владелец',fm(C.owner)]])+'<div style="height:10px"></div>'+tbl(['Категория','События','Места'], cats.map(c=>[lrnEsc(c.name), c.events?fm(c.events):red(0), c.places?fm(c.places):red(0)]))+scSrc };
+    const placesCard = `<div data-k="places" style="${CARD};cursor:pointer;overflow:hidden">
+      ${H3('В базе мест','')}
+      <div style="display:flex;gap:16px;align-items:center">${bs('places',C?fm(C.places):W,'мест<br>всего')}${mini('places',pImg,lvl(pImg,90,70),pImg+'%','с<br>фото')}${bs('places',C?fm(C.owner):W,'подтвердил<br>владелец',C&&C.owner<20)}</div>
+    </div>`;
+    if(C) M.events = { t:'В базе: события и места', c:tbl(['',''],[['Событий на этой неделе',fm(C.ev_week)],['Событий в этом месяце',fm(C.ev_month)],['Событий до 3 месяцев',fm(C.ev_3m)],['Событий позже 3 месяцев',fm(C.ev_later)],['Всего действующих событий',fm(C.events)],['Мест',fm(C.places)],['Мест подтвердил владелец',fm(C.owner)]])+'<div style="height:10px"></div>'+tbl(['Категория','События','Места'], cats.map(c=>[lrnEsc(c.name), c.events?fm(c.events):red(0), c.places?fm(c.places):red(0)]))+scSrc };
     // Reels и переходы
     const K = C&&C.clicks || null;
     const since = K&&K.since ? 'с '+fmtD(new Date(K.since).getTime()) : 'учёт включён 07.12';
     const conv=(c,v)=>v?(c/v*100).toFixed(1).replace('.',',')+'%':'—';
     const reelList = (K&&K.reels||[]).slice(0,6);
     const reelsCard = `<div data-k="reels" style="${CARD};cursor:pointer">
-      ${H3('Хит-парад Reels','30 дней · '+since)}
+      ${H3('Хит-парад Reels','30 дней')}
       <div style="display:flex;gap:14px;margin-bottom:6px">${stat('reels',K?fm(K.reel_views):W,'показов','')}${stat('reels',K?fm(K.reel_clicks):W,'переходов','')}${stat('reels',K?conv(K.reel_clicks,K.reel_views):W,'конверсия','')}</div>
       ${reelList.length?`<table style="border-collapse:collapse;width:100%">${reelList.map((r,i)=>`<tr><td style="${TDc};width:16px;color:var(--fg-muted)">${i+1}</td><td style="${TDc};max-width:150px;overflow:hidden;text-overflow:ellipsis">${lrnEsc(r.title)}</td><td style="${TDc};text-align:right">${fm(r.views)}</td><td style="${TDc};text-align:right">${fm(r.clicks)}</td><td style="${TDc};text-align:right;font-weight:600">${conv(r.clicks,r.views)}</td></tr>`).join('')}</table>`:`<div style="font-size:12px;color:var(--fg-muted)">Данных пока нет — учёт ещё не в приложении.</div>`}
     </div>`;
@@ -6449,7 +6452,7 @@ function renderAfishaDash(panel, slug){
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr) minmax(230px,.85fr);gap:10px;align-items:start">
         ${vitrina}
-        <div style="display:grid;gap:10px;align-content:start">${baseCard}${reelsCard}${outCard}</div>
+        <div style="display:grid;gap:10px;align-content:start">${baseCard}${placesCard}${reelsCard}${outCard}</div>
         ${right}
       </div>
     </div>`;
@@ -8247,7 +8250,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070939';
+const APP_VERSION = '202612070942';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
