@@ -7269,6 +7269,17 @@ function renderFestivalPark(panel, slug){
   panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; window.__fpSub=sub; show(); });
   show();
 }
+const FP_LGF=[['team','Команда, чел'],['fb','Бизнес-класс, чел'],['fbp','Бизнес, ₸ за билет туда-обратно'],['fe','Эконом, чел'],['fep','Эконом, ₸ за билет туда-обратно'],['rooms','Номеров'],['nights','Ночей'],['hr','Номер, ₸ за ночь'],['pdn','Суточные, дней'],['pd','Суточные, ₸ на чел в день'],['trans','Трансферы и транспорт, ₸'],['rtech','Технический райдер, ₸'],['rfood','Бытовой райдер и питание, ₸'],['oth','Визы, страховка, охрана, прочее, ₸']];
+const FP_LGT_DEF={ H_int:{team:20,fb:4,fbp:2500000,fe:16,fep:600000,rooms:15,nights:3,hr:120000,pdn:3,pd:25000,trans:3000000,rtech:5000000,rfood:2000000,oth:1500000},
+  S_int:{team:10,fb:1,fbp:2500000,fe:9,fep:600000,rooms:8,nights:2,hr:90000,pdn:2,pd:25000,trans:1500000,rtech:2000000,rfood:800000,oth:600000},
+  W_int:{team:4,fb:0,fbp:2500000,fe:4,fep:600000,rooms:3,nights:2,hr:60000,pdn:2,pd:20000,trans:500000,rtech:500000,rfood:300000,oth:300000},
+  H_loc:{team:12,fb:0,fbp:0,fe:0,fep:0,rooms:0,nights:0,hr:0,pdn:1,pd:10000,trans:800000,rtech:3000000,rfood:800000,oth:300000},
+  S_loc:{team:6,fb:0,fbp:0,fe:0,fep:0,rooms:0,nights:0,hr:0,pdn:1,pd:10000,trans:400000,rtech:1000000,rfood:400000,oth:150000},
+  W_loc:{team:3,fb:0,fbp:0,fe:0,fep:0,rooms:0,nights:0,hr:0,pdn:1,pd:10000,trans:150000,rtech:200000,rfood:150000,oth:50000} };
+function fpLgTpl(asm,tier,o){ const k=(tier||'H')+'_'+(o||'loc'); return Object.assign({}, FP_LGT_DEF[k]||{}, (asm&&asm.lgt&&asm.lgt[k])||{}); }
+function fpLgEff(r,asm){ const t=fpLgTpl(asm,r.tier,r.o), x=r.lg||{}; const o={}; FP_LGF.forEach(([k])=>{ o[k]=(x[k]!==''&&x[k]!=null)?+x[k]:(+t[k]||0); }); return o; }
+function fpLgParts(g){ return {fly:g.fb*g.fbp+g.fe*g.fep, hotel:g.rooms*g.nights*g.hr, pd:g.team*g.pdn*g.pd, trans:g.trans, rider:g.rtech+g.rfood, oth:g.oth}; }
+function fpLgCost(r,asm){ const p=fpLgParts(fpLgEff(r,asm)); return Object.values(p).reduce((a,v)=>a+(+v||0),0); }
 const FP_ITEMS = { art:[['fee','Гонорар артиста'],['fly','Перелёты'],['hotel','Проживание в отеле'],['trans','Транспорт и трансферы'],['rider','Райдер и питание'],['oth','Прочее по артисту']],
     tech:[['stage','Сцена и конструкции'],['rig','Риггинг: особые конструкции и подвесы'],['sound','Звук: добор оборудования по райдеру'],['light','Свет: добор оборудования по райдеру'],['video','Видео и LED: добор оборудования'],['bl','Back line: добор по райдеру'],['crew','Дополнительные монтажники и техники'],['power','Электропитание и генераторы'],['stream','Трансляция и запись'],['rent','Прочая аренда оборудования']],
     decor:[['sdecor','Декор сцены'],['evdes','Оформление мероприятия'],['photo','Фото-зоны'],['brand','Бренд-зоны'],['small','Мелкие декорации'],['nav','Навигация и указатели'],['print','Печать и баннеры'],['mont','Монтаж и демонтаж декора'],['decor','Декор и фотозоны (общая)']],
@@ -7306,12 +7317,15 @@ function fpAsm(body, slug, mode){
       row('Еда и напитки, %',`<input type="number" step="any" data-cg="fb" value="${A.cogs&&A.cogs.fb!=null?A.cogs.fb:35}" style="${IN};width:80px"/>`)+row('Торговля и мерч, %',`<input type="number" step="any" data-cg="tr" value="${A.cogs&&A.cogs.tr!=null?A.cogs.tr:55}" style="${IN};width:80px"/>`))+
     sec('Лайнап: ставка за одного артиста, ₸','Подставляется в карточку события, если гонорар в строке лайнапа не указан. Пустое поле — ставка не задана.',
       `<table style="border-collapse:collapse;font-size:13px"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">Уровень</th><th style="${TD}">Локальный</th><th style="${TD}">Международный</th></tr>${TIERS.map(([k,l])=>`<tr><td style="${TD}">${l}</td>${['loc','int'].map(o=>`<td style="${TD}"><input type="number" min="0" data-lr="${k}|${o}" value="${lr[k]&&lr[k][o]!=null?lr[k][o]:''}" style="${IN};width:150px"/></td>`).join('')}</tr>`).join('')}</table>`)+
+    sec('Логистика артистов: шаблоны на одного артиста','Подставляются в лайнап по уровню и происхождению артиста. В карточке любую цифру можно поменять под реальный райдер. Стартовые значения — рыночные ориентиры, проверить по первым предложениям агентов.',
+      `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}"></th>${['int','loc'].map(o=>TIERS.map(([k,l])=>`<th style="${TD}">${l}<br><span style="font-weight:400;color:var(--fg-muted)">${o==='int'?'международный':'локальный'}</span></th>`).join('')).join('')}</tr>${FP_LGF.map(([f,l])=>`<tr><td style="${TD}">${l}</td>${['int','loc'].map(o=>TIERS.map(([k])=>{ const t=fpLgTpl(A,k,o); return `<td style="${TD}"><input type="number" min="0" data-lgt="${k}_${o}|${f}" value="${t[f]}" style="${IN};width:${f.length<4||f==='team'||f==='rooms'||f==='nights'?70:110}px"/></td>`; }).join('')).join('')}</tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого на артиста, ₸</td>${['int','loc'].map(o=>TIERS.map(([k])=>`<td style="${TD};text-align:right;font-weight:700">${Math.round(fpLgCost({tier:k,o},A)).toLocaleString('ru-RU')}</td>`).join('')).join('')}</tr></table></div>`)+
     sec('Лайнап: состав на один день','Сколько артистов каждого уровня в день. Кнопка «Заполнить по составу» в карточке события ставит этот состав на все дни.',
       `<div style="display:flex;gap:16px;flex-wrap:wrap">${TIERS.map(([k,l])=>`<label style="display:flex;gap:8px;align-items:center">${l}<input type="number" min="0" data-lus="${k}" value="${(A.lus&&A.lus[k]!=null)?A.lus[k]:({H:1,S:2,W:5})[k]}" style="${IN};width:70px"/></label>`).join('')}</div>`)+
     sec('Маркетинг, персонал, спонсорские пакеты','',`<div style="color:var(--fg-muted);font-size:13px">Появятся следующим шагом: сначала переносим сюда то, что уже считается в таблицах.</div>`);
     body.querySelectorAll('[data-k]').forEach(i=>i.onchange=()=>saveAsm({[i.dataset.k]:+i.value||0}));
     body.querySelectorAll('[data-a]').forEach(i=>i.onchange=()=>{ const [k,g,j]=i.dataset.a.split('|'); const aa=JSON.parse(JSON.stringify(a().a||{})); aa[k]=aa[k]||{}; aa[k][g]=(aa[k][g]||ac(k,g)).slice(); aa[k][g][+j]=+i.value||0; saveAsm({a:aa}); });
     body.querySelectorAll('[data-cg]').forEach(i=>i.onchange=()=>saveAsm({cogs:Object.assign({},a().cogs||{},{[i.dataset.cg]:+i.value||0})}));
+    body.querySelectorAll('[data-lgt]').forEach(i=>i.onchange=()=>{ const [k,f]=i.dataset.lgt.split('|'); const x=JSON.parse(JSON.stringify(a().lgt||{})); x[k]=x[k]||{}; x[k][f]=+i.value||0; saveAsm({lgt:x}); });
     body.querySelectorAll('[data-lus]').forEach(i=>i.onchange=()=>saveAsm({lus:Object.assign({},a().lus||{},{[i.dataset.lus]:+i.value||0})}));
     body.querySelectorAll('[data-lr]').forEach(i=>i.onchange=()=>{ const [k,o]=i.dataset.lr.split('|'); const x=JSON.parse(JSON.stringify(a().lr||{})); x[k]=x[k]||{}; if(i.value==='') delete x[k][o]; else x[k][o]=+i.value||0; saveAsm({lr:x}); });
   }
@@ -7340,6 +7354,8 @@ function fpCards(body, slug){
   const days = e=>{ if(e.start){ if(!e.end) return 1; const d=Math.round((new Date(e.end)-new Date(e.start))/86400000)+1; return d>0?d:1; } return +e.dplan||0; };
   let asmD=null, fins={}; const rate=r=>{ const x=asmD&&asmD.lr&&asmD.lr[r.tier]&&asmD.lr[r.tier][r.o]; return +x||0; }; const feeOf=r=>(+r.fee>0)?+r.fee:rate(r);
   const luSum = c=>((c&&c.lu)||[]).reduce((a,r)=>a+(+r.n||0)*feeOf(r),0);
+  const luLog = c=>((c&&c.lu)||[]).reduce((a,r)=>a+(+r.n||0)*fpLgCost(r,asmD),0);
+  const lgOpen=new Set();
   const luCnt = c=>((c&&c.lu)||[]).reduce((a,r)=>a+(+r.n||0),0);
   async function save(id, patch){ const c=Object.assign({}, cards[id]||{}, patch); cards[id]=c;
     try{ await db.collection('fin_fp').doc('fpcard_'+id).set(Object.assign({}, c, {direction:'finance',dir:slug,kind:'card',ev:id,ts:Date.now()})); }catch(e){ alert('Не сохранилось'); } }
@@ -7347,8 +7363,8 @@ function fpCards(body, slug){
     const by = k=>evs.filter(e=>e.season===k).sort((a,b)=>(a.start||'9999').localeCompare(b.start||'9999')||(a.order||0)-(b.order||0));
     const nAp = evs.filter(e=>(cards[e.id]||{}).st==='appr').length;
     body.innerHTML = `<div class="card" style="margin-bottom:12px"><div style="font-size:14px">Событий: <b style="font-size:20px">${evs.length}</b> · утверждено: <b style="font-size:20px">${nAp}</b></div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">В таблицы Доходы, Расходы и P&amp;L попадают только утверждённые карточки.</div></div>`+
-    SEAS.map(([k,l])=>{ const L=by(k); if(!L.length) return ''; return `<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px">${l}</h3><table style="border-collapse:collapse;font-size:13px;width:100%"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">№</th><th style="${TD};text-align:left">Название</th><th style="${TD}">Тип</th><th style="${TD}">Дней</th><th style="${TD}">Артистов</th><th style="${TD}">Гонорары, ₸</th><th style="${TD}">Статус</th></tr>`+
-      L.map((e,n)=>{ const c=cards[e.id]||{}; const ap=c.st==='appr'; return `<tr data-open="${e.id}" style="cursor:pointer"><td style="${TD};text-align:center">${n+1}</td><td style="${TD};color:#2f6fd0">${esc(e.name||'без названия')}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD};text-align:center">${days(e)||'—'}</td><td style="${TD};text-align:center">${luCnt(c)||'—'}</td><td style="${TD};text-align:right">${luSum(c)?fm(luSum(c)):'—'}</td><td style="${TD};text-align:center;font-weight:600;color:${ap?'#2a9d55':'var(--fg-muted)'}">${ap?'утверждено':'черновик'}</td></tr>`; }).join('')+`</table></div>`; }).join('');
+    SEAS.map(([k,l])=>{ const L=by(k); if(!L.length) return ''; return `<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px">${l}</h3><table style="border-collapse:collapse;font-size:13px;width:100%"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">№</th><th style="${TD};text-align:left">Название</th><th style="${TD}">Тип</th><th style="${TD}">Дней</th><th style="${TD}">Артистов</th><th style="${TD}">Артисты, ₸</th><th style="${TD}">Статус</th></tr>`+
+      L.map((e,n)=>{ const c=cards[e.id]||{}; const ap=c.st==='appr'; return `<tr data-open="${e.id}" style="cursor:pointer"><td style="${TD};text-align:center">${n+1}</td><td style="${TD};color:#2f6fd0">${esc(e.name||'без названия')}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD};text-align:center">${days(e)||'—'}</td><td style="${TD};text-align:center">${luCnt(c)||'—'}</td><td style="${TD};text-align:right">${luSum(c)+luLog(c)?fm(luSum(c)+luLog(c)):'—'}</td><td style="${TD};text-align:center;font-weight:600;color:${ap?'#2a9d55':'var(--fg-muted)'}">${ap?'утверждено':'черновик'}</td></tr>`; }).join('')+`</table></div>`; }).join('');
     body.querySelectorAll('[data-open]').forEach(r=>r.onclick=()=>{ cur=r.dataset.open; card(); });
   }
   function card(){
@@ -7366,19 +7382,33 @@ function fpCards(body, slug){
       box.innerHTML=`<div style="display:grid;gap:10px;max-width:760px">${F.map(([k,l,t])=>`<label style="display:grid;gap:4px;font-size:13px">${l}${t==='area'?`<textarea data-c="${k}" rows="3" style="${IN}">${esc(con[k]||'')}</textarea>`:`<input data-c="${k}" ${t==='num'?'type="number" min="0"':''} value="${esc(con[k]||'')}" style="${IN};${t==='num'?'width:140px':''}"/>`}</label>`).join('')}</div>`;
       box.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{ const o=Object.assign({},con); o[i.dataset.c]=i.value; save(cur,{c:o}); });
     } else if(sec==='lu'){
-      const LG=FP_ITEMS.art.filter(([k])=>k!=='fee'); const lgx=Object.assign({},((fins[cur]||{}).xi||{}).art||{}); const lgT=LG.reduce((q,[k])=>q+(+lgx[k]||0),0);
-      const rows=lu.map((r,i)=>`<tr><td style="${TD}"><select data-r="${i}" data-f="day" style="${IN}">${Array.from({length:nd},(_,d)=>`<option value="${d+1}" ${+r.day===d+1?'selected':''}>День ${d+1}</option>`).join('')}</select></td><td style="${TD}"><select data-r="${i}" data-f="tier" style="${IN}">${TIERS.map(([k,l])=>`<option value="${k}" ${r.tier===k?'selected':''}>${l}</option>`).join('')}</select></td><td style="${TD}"><select data-r="${i}" data-f="o" style="${IN}">${ORIG.map(([k,l])=>`<option value="${k}" ${r.o===k?'selected':''}>${l}</option>`).join('')}</select></td><td style="${TD}"><input type="number" min="0" data-r="${i}" data-f="n" value="${r.n||''}" style="${IN};width:70px;text-align:right"/></td><td style="${TD}"><input type="number" min="0" data-r="${i}" data-f="fee" value="${r.fee||''}" placeholder="${rate(r)?fm(rate(r))+' (ставка)':'₸ за артиста'}" style="${IN};width:150px;text-align:right"/></td><td style="${TD};text-align:right">${fm((+r.n||0)*feeOf(r))}</td><td style="${TD}"><button class="btn ghost" data-del="${i}" style="padding:2px 8px">×</button></td></tr>`).join('');
-      const byDay=Array.from({length:nd},(_,d)=>{ const L=lu.filter(r=>+r.day===d+1); return `<span style="font-size:13px">День ${d+1}: <b>${L.reduce((a,r)=>a+(+r.n||0),0)}</b> арт. · <b>${fm(L.reduce((a,r)=>a+(+r.n||0)*feeOf(r),0))} ₸</b></span>`; }).join('<span style="margin:0 8px;color:var(--fg-muted)">|</span>');
-      box.innerHTML=`<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">День</th><th style="${TD}">Уровень</th><th style="${TD}">Артисты</th><th style="${TD}">Кол-во</th><th style="${TD}">Гонорар за артиста, ₸</th><th style="${TD}">Итого, ₸</th><th style="${TD}"></th></tr>${rows||`<tr><td colspan="7" style="${TD};color:var(--fg-muted)">Пока пусто</td></tr>`}</table></div>
+      const lgc=r=>fpLgCost(r,asmD), tot=r=>(+r.n||0)*(feeOf(r)+lgc(r));
+      const rows=lu.map((r,i)=>{ const g=fpLgEff(r,asmD), t=fpLgTpl(asmD,r.tier,r.o), P=fpLgParts(g), own=r.lg&&Object.keys(r.lg).length;
+        const main=`<tr><td style="${TD}"><select data-r="${i}" data-f="day" style="${IN}">${Array.from({length:nd},(_,d)=>`<option value="${d+1}" ${+r.day===d+1?'selected':''}>День ${d+1}</option>`).join('')}</select></td><td style="${TD}"><select data-r="${i}" data-f="tier" style="${IN}">${TIERS.map(([k,l])=>`<option value="${k}" ${r.tier===k?'selected':''}>${l}</option>`).join('')}</select></td><td style="${TD}"><select data-r="${i}" data-f="o" style="${IN}">${ORIG.map(([k,l])=>`<option value="${k}" ${r.o===k?'selected':''}>${l}</option>`).join('')}</select></td><td style="${TD}"><input data-r="${i}" data-f="name" value="${esc(r.name||'')}" placeholder="Имя артиста" style="${IN};width:140px"/></td><td style="${TD}"><input type="number" min="0" data-r="${i}" data-f="n" value="${r.n||''}" style="${IN};width:56px;text-align:right"/></td><td style="${TD}"><input type="number" min="0" data-r="${i}" data-f="fee" value="${r.fee||''}" placeholder="${rate(r)?fm(rate(r))+' (ставка)':'₸'}" style="${IN};width:140px;text-align:right"/></td><td style="${TD};text-align:right"><a href="#" data-lgo="${i}" style="color:#2f6fd0">${fm(lgc(r))}</a>${own?' ✎':''}</td><td style="${TD};text-align:right;font-weight:700">${fm(tot(r))}</td><td style="${TD}"><button class="btn ghost" data-del="${i}" style="padding:2px 8px">×</button></td></tr>`;
+        if(!lgOpen.has(i)) return main;
+        const fld=(k,w)=>`<input type="number" min="0" data-lgr="${i}|${k}" value="${r.lg&&r.lg[k]!=null&&r.lg[k]!==''?r.lg[k]:''}" placeholder="${fm(t[k])}" style="${IN};width:${w||90}px;text-align:right"/>`;
+        const ln=(l,inner,v)=>`<tr><td style="padding:3px 8px;color:var(--fg-muted)">${l}</td><td style="padding:3px 8px">${inner}</td><td style="padding:3px 8px;text-align:right;font-weight:600">${fm(v)}</td></tr>`;
+        return main+`<tr><td colspan="9" style="${TD};background:rgba(128,128,128,.05)"><div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:4px">Логистика на одного артиста. Пустое поле — значение из шаблона «Допущений» (серым). Команда: ${fld('team',60)} чел.</div><table style="border-collapse:collapse;font-size:13px">
+          ${ln('Перелёты',`бизнес ${fld('fb',50)} чел × ${fld('fbp',110)} ₸ + эконом ${fld('fe',50)} чел × ${fld('fep',110)} ₸`,P.fly)}
+          ${ln('Отель',`${fld('rooms',50)} номеров × ${fld('nights',50)} ночей × ${fld('hr',100)} ₸`,P.hotel)}
+          ${ln('Суточные',`${g.team} чел × ${fld('pdn',50)} дней × ${fld('pd',90)} ₸`,P.pd)}
+          ${ln('Трансферы и транспорт',fld('trans',120),P.trans)}
+          ${ln('Райдер',`технический ${fld('rtech',110)} + бытовой и питание ${fld('rfood',110)}`,P.rider)}
+          ${ln('Визы, страховка, охрана, прочее',fld('oth',120),P.oth)}
+          <tr><td style="padding:3px 8px;font-weight:700">Итого на артиста</td><td style="padding:3px 8px">${own?`<button class="btn ghost" data-lgreset="${i}" style="padding:2px 8px;font-size:12px">Вернуть шаблон</button>`:''}</td><td style="padding:3px 8px;text-align:right;font-weight:800">${fm(lgc(r))}</td></tr></table></td></tr>`; }).join('');
+      const dayF=d=>lu.filter(r=>+r.day===d+1);
+      const byDay=Array.from({length:nd},(_,d)=>{ const L=dayF(d); return `<span style="font-size:13px">День ${d+1}: <b>${L.reduce((a,r)=>a+(+r.n||0),0)}</b> арт. · <b>${fm(L.reduce((a,r)=>a+tot(r),0))} ₸</b></span>`; }).join('<span style="margin:0 8px;color:var(--fg-muted)">|</span>');
+      box.innerHTML=`<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">День</th><th style="${TD}">Уровень</th><th style="${TD}">Откуда</th><th style="${TD}">Артист</th><th style="${TD}">Кол-во</th><th style="${TD}">Гонорар за артиста, ₸</th><th style="${TD}">Логистика за артиста, ₸</th><th style="${TD}">Итого, ₸</th><th style="${TD}"></th></tr>${rows||`<tr><td colspan="9" style="${TD};color:var(--fg-muted)">Пока пусто</td></tr>`}</table></div>
+        <div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">Нажми на сумму логистики, чтобы раскрыть расчёт артиста: команда, перелёты, отель, суточные, трансферы, райдер.</div>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="cdAdd" style="padding:4px 10px">+ Строка</button><button class="btn ghost" id="cdTpl" style="padding:4px 10px">Заполнить по составу</button></div>
-        <div style="margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(70,140,230,.12)"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${byDay}</div><div style="margin-top:6px;font-size:13px">Всего артистов: <b>${luCnt(c)}</b> · гонорары: <b style="font-size:20px">${fm(luSum(c))} ₸</b></div></div>
-        <h4 style="margin:16px 0 6px">Логистика артистов</h4><table style="border-collapse:collapse;font-size:13px">${LG.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td><td style="${TD}"><input type="number" min="0" data-lg="${k}" value="${lgx[k]===''||lgx[k]==null?'':lgx[k]}" placeholder="₸" style="${IN};width:150px;text-align:right"/></td></tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого логистика</td><td style="${TD};text-align:right;font-weight:700">${fm(lgT)}</td></tr></table>
-        <div style="margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(230,120,70,.12);font-size:13px">Расходы на артистов: гонорары ${fm(luSum(c))} + логистика ${fm(lgT)} = <b style="font-size:20px">${fm(luSum(c)+lgT)} ₸</b></div>`;
+        <div style="margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(70,140,230,.12)"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${byDay}</div><div style="margin-top:6px;font-size:13px">Артистов: <b>${luCnt(c)}</b> · гонорары ${fm(luSum(c))} + логистика ${fm(luLog(c))} = <b style="font-size:20px">${fm(luSum(c)+luLog(c))} ₸</b></div></div>`;
       const wr=()=>save(cur,{lu});
       box.querySelector('#cdAdd').onclick=()=>{ lu.push({day:1,tier:'H',o:'loc',n:1,fee:0}); wr(); card(); };
-      box.querySelectorAll('[data-lg]').forEach(i=>i.onchange=()=>{ const f0=fins[cur]||{}; const xi=Object.assign({},f0.xi||{}); const ar=Object.assign({},xi.art||{}); if(i.value==='') delete ar[i.dataset.lg]; else ar[i.dataset.lg]=+i.value||0; delete ar.fee; if(Object.keys(ar).length) xi.art=ar; else delete xi.art; const d=Object.assign({},f0,{xi,direction:'finance',dir:slug,kind:'ev',ev:cur,ts:Date.now()}); fins[cur]=d; db.collection('fin_fp').doc('fpf_'+cur).set(d).then(card).catch(()=>alert('Не сохранилось')); });
-      box.querySelector('#cdTpl').onclick=()=>{ if(lu.length&&!confirm('Заменить текущий лайнап составом из «Допущений»?')) return; const st=Object.assign({H:1,S:2,W:5},(asmD&&asmD.lus)||{}); lu.length=0; for(let d=1;d<=nd;d++) TIERS.forEach(([k])=>{ if(+st[k]>0) lu.push({day:d,tier:k,o:k==='H'?'int':'loc',n:+st[k],fee:0}); }); wr(); card(); };
-      box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ lu.splice(+b.dataset.del,1); wr(); card(); });
+      box.querySelector('#cdTpl').onclick=()=>{ if(lu.length&&!confirm('Заменить текущий лайнап составом из «Допущений»?')) return; const st=Object.assign({H:1,S:2,W:5},(asmD&&asmD.lus)||{}); lu.length=0; lgOpen.clear(); for(let d=1;d<=nd;d++) TIERS.forEach(([k])=>{ if(+st[k]>0) lu.push({day:d,tier:k,o:k==='H'?'int':'loc',n:+st[k],fee:0}); }); wr(); card(); };
+      box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ lu.splice(+b.dataset.del,1); lgOpen.clear(); wr(); card(); });
+      box.querySelectorAll('[data-lgo]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); const k=+a.dataset.lgo; lgOpen.has(k)?lgOpen.delete(k):lgOpen.add(k); card(); });
+      box.querySelectorAll('[data-lgreset]').forEach(b=>b.onclick=()=>{ delete lu[+b.dataset.lgreset].lg; wr(); card(); });
+      box.querySelectorAll('[data-lgr]').forEach(i=>i.onchange=()=>{ const [n,k]=i.dataset.lgr.split('|'); const r=lu[+n]; r.lg=Object.assign({},r.lg||{}); if(i.value==='') delete r.lg[k]; else r.lg[k]=+i.value||0; if(!Object.keys(r.lg).length) delete r.lg; wr(); card(); });
       box.querySelectorAll('[data-r]').forEach(i=>i.onchange=()=>{ const r=lu[+i.dataset.r], f=i.dataset.f; r[f]=(f==='n'||f==='fee'||f==='day')?(+i.value||0):i.value; wr(); card(); });
     } else if(sec==='inc'){
       const f=fins[cur]||{};
@@ -7497,7 +7527,7 @@ function fpMoney(body, slug, mode, only){
   if(!admin){ body.innerHTML='<div class="card"><div class="empty">Раздел доступен только владельцу</div></div>'; return; }
   let evs=[], fin={}, asm=null, tpl=null, dirDoc=null, adsDoc=null, hrR=[], hrD=[], cards={};
   const luRate = r=>{ const x=asm&&asm.lr&&asm.lr[r.tier]&&asm.lr[r.tier][r.o]; return +x||0; };
-  const luFees = e=>{ const c=cards[e.id]; if(!c||!(only||c.st==='appr')) return null; const L=Array.isArray(c.lu)?c.lu:[]; if(!L.length) return null; return L.reduce((a,r)=>a+(+r.n||0)*((+r.fee>0)?+r.fee:luRate(r)),0); };
+  const luFees = e=>{ const c=cards[e.id]; if(!c||!(only||c.st==='appr')) return null; const L=Array.isArray(c.lu)?c.lu:[]; if(!L.length) return null; return L.reduce((a,r)=>a+(+r.n||0)*(((+r.fee>0)?+r.fee:luRate(r))+fpLgCost(r,asm)),0); };
   const days = e=>{ if(e.start){ if(!e.end) return 1; const d=Math.round((new Date(e.end)-new Date(e.start))/86400000)+1; return d>0?d:1; } return +e.dplan||0; };
   const nd = e=>Math.min(3, days(e)||1);
   const vis = e=>[1,2,3].slice(0,nd(e)).reduce((a,k)=>a+(+e['d'+k]||0),0);
@@ -7513,7 +7543,7 @@ function fpMoney(body, slug, mode, only){
   const SPP={'Титульный':50000000,'Генеральный':30000000,'Официальный':20000000};
   const tshOf = (e,f)=> (f.tsh!=null&&f.tsh!=='') ? +f.tsh : (e.entry==='Платный'?100:0);
   const xown = (e,a)=>{ const f=fin[e.id]||{}; const xi=f.xi&&f.xi[a]; return !!(xi&&Object.keys(xi).length); };
-  const xval = (e,a)=>{ const f=fin[e.id]||{}; if(a==='art'){ const lf=luFees(e); if(lf!=null){ const xi=(f.xi&&f.xi.art)||{}; return lf+Object.entries(xi).filter(([q])=>q!=='fee').reduce((q,[,v])=>q+(+v||0),0); } } if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); const t=tpl&&tpl.t&&tpl.t[e.type]; return (t&&+t[a])||0; };
+  const xval = (e,a)=>{ const f=fin[e.id]||{}; if(a==='art'){ const lf=luFees(e); if(lf!=null) return lf; } if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); const t=tpl&&tpl.t&&tpl.t[e.type]; return (t&&+t[a])||0; };
   const cgOf = (e,k)=>{ const f=fin[e.id]||{}; const v=f.cg&&f.cg[k]; return (v!=null&&v!=='')?+v:CG(k); };
   const isCg = e=>{ const f=fin[e.id]||{}; return !!(f.cg&&Object.keys(f.cg).length); };
   const cpOf = e=>{ const f=fin[e.id]||{}; if(f.cp!=null&&f.cp!=='') return +f.cp; return asm&&asm.cp!=null?+asm.cp:5; };
@@ -7941,7 +7971,7 @@ function fpMoney(body, slug, mode, only){
     body.querySelectorAll('[data-aadd]').forEach(el=>el.onclick=()=>{ const sn=el.dataset.aadd; const i=body.querySelector('[data-anew="'+sn+'"]'); const nm=i&&i.value.trim(); if(!nm) return; saveActs(sn,actSeason(sn).concat([{k:'a'+Date.now().toString(36),name:nm,sh:0,ck:0,cg:0}])); draw(); });
     const bd=body.querySelector('#fpdirb'); if(bd) bd.onclick=openDir;
     body.querySelectorAll('[data-cp]').forEach(el=>el.onchange=()=>saveCp(+el.value||0));
-    body.querySelectorAll('[data-fe]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fe.split('|'); fxe(id,k); });
+    body.querySelectorAll('[data-fe]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fe.split('|'); if(k==='art'){ const ev0=evs.find(x=>x.id===id); if(ev0&&luFees(ev0)!=null){ alert('Расходы на артистов считаются из лайнапа карточки события: гонорары и логистика каждого артиста.'); return; } } fxe(id,k); });
     body.querySelectorAll('[data-fx]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fx.split('|'); fx(id,k); });
   }
   body.innerHTML='<div class="empty">Загрузка…</div>';
@@ -8623,7 +8653,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612071710';
+const APP_VERSION = '202612071815';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
