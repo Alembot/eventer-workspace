@@ -2433,6 +2433,8 @@ function chatMarkSeen(slug, threadId, ts){
   localStorage.setItem('eventerChatSeen2_'+slug, JSON.stringify(seen));
   refreshUnreadBadges();
 }
+// Новогодние каникулы СНГ (Кайрат, 07.12.2026): с 30 декабря по 10 января рекламу не стартуем — переносим на 11 января.
+function launchSkipHolidays(ms){ if(ms==null) return ms; const d=new Date(ms), m=d.getMonth(), day=d.getDate(); if(m===11 && day>=30) return new Date(d.getFullYear()+1,0,11).getTime(); if(m===0 && day<=10) return new Date(d.getFullYear(),0,11).getTime(); return ms; }
 function renderDirHome(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const me = chatMyKey();
@@ -2607,8 +2609,8 @@ function renderDirHome(panel, slug){
       const open = rows.filter(r=>r.stop && !r.done);
       const noDate = open.filter(r=>!r.due);
       const last = open.filter(r=>r.due).sort((a,b)=>b.due-a.due)[0];
-      const date = open.length ? (last ? last.due + DAY : null) : today;
-      return { rows, open, noDate, last, date, cp, doneN: rows.filter(r=>r.done).length };
+      const raw = open.length ? (last ? last.due + DAY : null) : today, date = launchSkipHolidays(raw), hol = date!==raw;
+      return { rows, open, noDate, last, date, raw, hol, cp, doneN: rows.filter(r=>r.done).length };
     };
     const lDraw = ()=>{
       if(!lBtn) return; const c = lCalc();
@@ -2631,7 +2633,7 @@ function renderDirHome(panel, slug){
         <div style="flex:1;min-width:0"><div>${esc(r.text)}${r.stop?' <span class="pill" style="color:var(--bad);font-size:11px">стоп-фактор</span>':''}</div>
         <div style="font-size:12px;color:var(--fg-muted)">${r.auto==='course'?'считается сам: курс '+(c.cp==null?'—':c.cp+'%')+' из 85% · ':''}${r.t?('№'+esc(r.t.no||'')+' · срок '+(r.t.due?fmtD(r.t.due):'не задан')+(r.over?' · <span style="color:var(--bad)">просрочено</span>':'')):(r.ref?'задача не найдена':'отмечается вручную')}</div></div></div>`;
       bg.innerHTML = `<div class="modal-card"><div class="modal-head"><div style="flex:1"><div class="modal-label">${slug==='afisha'?'Чек-лист запуска рекламы':'Чек-лист запуска онлайна'}</div><h3 style="margin:0">Старт рекламы: ${c.open.length?(c.noDate.length?'не ясно':fmtD(c.date)):'можно'}</h3></div><button class="modal-close">×</button></div>
-        <div class="modal-body"><div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Дата = самый поздний срок незакрытых стоп-факторов + 1 день. Просроченная задача считается «сегодня» и сдвигает дату каждый день, пока её не закроют. Готово ${c.doneN} из ${c.rows.length}.</div>
+        <div class="modal-body"><div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Дата = самый поздний срок незакрытых стоп-факторов + 1 день; если она выпадает на новогодние каникулы (30 декабря — 10 января), старт переносится на 11 января. Просроченная задача считается «сегодня» и сдвигает дату каждый день, пока её не закроют. Готово ${c.doneN} из ${c.rows.length}.</div>
         ${depts.map(dp=>`<div style="margin-top:10px"><div style="font-weight:600;margin-bottom:2px">${esc(dp)}</div>${c.rows.filter(r=>(r.dept||'Общее')===dp).map(line).join('')}</div>`).join('')}</div></div>`;
       document.body.appendChild(bg);
       const close=()=>bg.remove(); bg.querySelector('.modal-close').onclick=close; bg.addEventListener('click',e=>{ if(e.target===bg) close(); });
@@ -6216,7 +6218,7 @@ function renderAcademyDash(panel, slug){
     if(!S.launch.length) return { txt:'—', cp };
     if(!open.length) return { txt:'можно', cp };
     if(open.some(o=>!o.due)) return { txt:'не ясно', cp, n:open.length };
-    return { txt: fmtD(Math.max(...open.map(o=>o.due))+DAY), cp, n:open.length };
+    const raw=Math.max(...open.map(o=>o.due))+DAY, d=launchSkipHolidays(raw); return { txt: fmtD(d), cp, n:open.length, hol: d!==raw };
   };
   const draw = ()=>{
     if(document.getElementById('panel')!==panel) return;
@@ -6259,7 +6261,7 @@ function renderAcademyDash(panel, slug){
     })();
     panel.innerHTML = `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 640px;min-width:0;max-width:1100px">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px">
-        ${bg('home','Старт рекламы',L.txt,L.n?`стоп-факторов открыто: ${L.n}`:'')}
+        ${bg('home','Старт рекламы',L.txt,L.n?`стоп-факторов открыто: ${L.n}${L.hol?' · перенос с каникул':''}`:'')}
         ${bg('learning','Готовность курса',`<span style="${cpCol}">${L.cp==null?'—':L.cp+'%'}</span>`,'цель 85%')}
         ${pf('sales','Студенты 2027',P?fm(planCnt):'…',fm(factCnt),'чел.')}
         ${pf('sales','Выручка 2027',P?fm(planRev):'…',fm(factRev),'₸')}
@@ -8366,7 +8368,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612071050';
+const APP_VERSION = '202612071040';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
