@@ -6384,12 +6384,12 @@ function renderAfishaDash(panel, slug){
     // правая колонка — компактно
     const side=(k,title,body)=>`<div data-k="${k}" style="${CARD};cursor:pointer">${lab(title)}${body}</div>`;
     const staffP = aT?Math.round(fT/aT*100):0;
-    const mx3=Math.max(...G.users);
-    const goalsBars = `<div style="display:flex;align-items:flex-end;gap:10px;height:62px;margin-top:6px">${G.users.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;justify-content:flex-end;height:100%"><span style="font-size:11.5px;font-weight:700">${short(v)}</span><span style="width:100%;border-radius:4px 4px 0 0;background:var(--accent);opacity:${.45+i*.25};height:${Math.max(6,Math.round(v/mx3*38))}px;display:block"></span><span style="font-size:10.5px;color:var(--fg-muted)">${i+1} год</span></div>`).join('')}</div>`;
+    const bars3=(arr,title)=>{ const mx=Math.max(...arr); return `<div style="flex:1;min-width:0"><div style="font-size:11.5px;font-weight:600;margin-bottom:2px">${title}</div><div style="display:flex;align-items:flex-end;gap:6px;height:56px">${arr.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;justify-content:flex-end;height:100%"><span style="font-size:11px;font-weight:700;white-space:nowrap">${short(v)}</span><span style="width:100%;border-radius:3px 3px 0 0;background:var(--accent);opacity:${.45+i*.25};height:${Math.max(5,Math.round(v/mx*30))}px;display:block"></span><span style="font-size:10px;color:var(--fg-muted)">${i+1} год</span></div>`).join('')}</div></div>`; };
+    const goalsBars = `<div style="display:flex;gap:14px;margin-top:6px">${bars3(G.users,'Пользователи')}${bars3(G.biz,'Бизнес и специалисты')}</div>`;
     const right = `<div style="display:grid;gap:10px">
       ${side('money','Деньги, год 1',`<div style="display:flex;gap:12px;align-items:center;margin-top:6px">${ring(50,'#2E5E9E',64,'',14).replace('rgba(128,128,128,.18)','#1F8A6E')}<div><div style="font-size:24px;font-weight:700;line-height:1.1">${G.costM} М ₸</div><div style="font-size:11.5px;color:var(--fg-muted)"><span style="color:#2E5E9E">●</span> команда ${G.costM/2} М · <span style="color:#1F8A6E">●</span> маркетинг ${G.costM/2} М</div><div style="font-size:11.5px;color:var(--fg-muted)">результат: <b style="color:var(--bad)">${String(G.ebitdaUsd[0]).replace('.',',')} М $</b></div></div></div>`)}
       ${side('staff','Сотрудники',`<div style="display:flex;gap:12px;align-items:center;margin-top:6px">${ring(staffP,'var(--accent)',64,fT+'/'+aT)}<div style="font-size:12px;color:var(--fg-muted)">занято мест<br>живых <b style="color:var(--fg)">${hT}</b> · цифровых <b style="color:var(--fg)">${gT}</b></div></div>`)}
-      ${side('goals','Пользователи: цель на 3 года',goalsBars)}
+      ${side('goals','Цели на 3 года',goalsBars)}
     </div>`;
     const rp = pct==null?0:pct;
     panel.innerHTML = `<div style="max-width:1280px">
@@ -6405,8 +6405,10 @@ function renderAfishaDash(panel, slug){
   };
   const sub=(key,col,fn)=>{ unsubs['fdash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
   sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x);
-  fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_showcase_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
-    .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ S.sc=j; draw(); }).catch(()=>{ S.scErr='Витрина не загрузилась'; draw(); });
+  const scLoad=n=>fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_showcase_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
+    .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ if(!j) throw 0; S.sc=j; S.scErr=''; draw(); })
+    .catch(()=>{ if(n<2){ S.scErr='Витрина загружается…'; draw(); setTimeout(()=>scLoad(n+1),2500); } else { S.scErr='Витрина не загрузилась — обнови страницу'; draw(); } });
+  scLoad(0);
 }
 // ---- Потоки Академии (Кайрат, 07.12.2026): лента года — онлайн-потоки (~13 недель), очные группы (4 мес. центр + 2 мес. практика), Bootcamp; план из «Плана выручки», факт из «Продаж» ----
 function renderAcademyFlows(panel, slug){
@@ -8134,7 +8136,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070846';
+const APP_VERSION = '202612070906';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
