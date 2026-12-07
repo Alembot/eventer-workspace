@@ -1298,7 +1298,7 @@ function tabsForDirBase(slug){
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
   if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['product','Продукт'],['special','Спецпроекты'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='explosives'){
-    const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы']];
+    const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы']];
     if(isAdmin()) t.push(['apps','Приложения'],['decisions','Решения'],['context','Контекст']);
     return t;
   }
@@ -2910,6 +2910,7 @@ function render(){
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
   else if(dir.slug==='academy' && state.tab==='dashboard') renderAcademyDash(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='dashboard') renderAfishaDash(panel, dir.slug);
+  else if(dir.slug==='explosives' && state.tab==='dashboard') renderExplosivesDash(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='flows') renderAcademyFlows(panel, dir.slug);
   else if(dir.slug==='entcity' && state.tab==='dashboard') fpMoney(panel, dir.slug, 'dash');
   else if(dir.slug==='entcity' && state.tab==='festival') renderFestivalPark(panel, dir.slug);
@@ -6611,6 +6612,137 @@ function renderAfishaDash(panel, slug){
     .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ if(!j) throw 0; S.sc=j; S.scErr=''; draw(); })
     .catch(()=>{ if(n<2){ S.scErr='Витрина загружается…'; draw(); setTimeout(()=>scLoad(n+1),2500); } else { S.scErr='Витрина не загрузилась — обнови страницу'; draw(); } });
   scLoad(0);
+}
+// ---- Дашборд Взрывтехнологий (Кайрат, 07.12.2026): метрики подготовки к старту строительства — участки Хромтау, Коктас, МСС и итого по трём;
+// заказчики западного региона. Цифры вводятся в «Допущениях» (кто, когда, основание), поставщики оборудования — в «Справочниках».
+// Хранение: collection 'dash_assumptions', doc 'explosives_dash_assumptions' { direction, v:{sites:{hromtau|koktas|mss:{design,build,equip,tech,start,eq_def,eq_all}}, market:{build_q,ore_q,rock_m3,vv_t}, inv_got}, meta, dir:{suppliers:[]}, ts }
+const EXPL_SITES = [
+  ['hromtau','Хромтау','Участок 1','30 га от акимата · заказчики: Донской ГОК, РМК'],
+  ['koktas','Коктас','Участок 2','Центр БВР на инфраструктуре карьера Коктас'],
+  ['mss','МСС','Участок 3','Завод эмульсионных ВВ, мощность 40 000 т в год']
+];
+const EXPL_LINES = [['design','Проектирование'],['build','Строительные работы'],['equip','Оборудование'],['tech','Техника']];
+const EXPL_MARKET = [['build_q','строительные карьеры',''],['ore_q','горнорудные карьеры',''],['rock_m3','горная масса','млн м³ в год'],['vv_t','потребность в ВВ','тыс. т в год']];
+function renderExplosivesDash(panel, slug){
+  panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
+  const DOC = slug+'_dash_assumptions';
+  const S = { doc:null };
+  let view = 'dash';
+  const num = v=> v===null||v===undefined||v==='' ? null : +v;
+  const fm = v=> v==null ? '—' : (+v).toLocaleString('ru-RU',{maximumFractionDigits:1});
+  const fmtWhen = ts=> ts ? new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : '';
+  const fmtDate = s=> s ? new Date(s+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}).replace(' г.','') : '—';
+  const whoAmI = ()=>{ try{ return isAdmin() ? 'Кайрат' : ((currentProfile&&(currentProfile.name||currentProfile.email))||'менеджер'); }catch(e){ return ''; } };
+  const V = ()=> (S.doc&&S.doc.v) || {};
+  const site = k=> (V().sites||{})[k] || {};
+  const sumOrNull = arr=>{ const xs=arr.filter(x=>x!=null); return xs.length ? xs.reduce((q,x)=>q+x,0) : null; };
+  const CARD='background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;min-width:0';
+  const MONO='font-family:var(--mono);font-variant-numeric:tabular-nums';
+  const topBar = ()=>{ const ts=S.doc&&S.doc.ts; return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:0 0 14px">
+      <div style="display:flex;gap:8px">${[['dash','Дашборд'],['asm','Допущения'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-view="${k}" style="padding:6px 14px;${view===k?'border-color:var(--accent);font-weight:700;color:var(--accent)':''}">${l}</button>`).join('')}</div>
+      <div style="font-size:13px;color:var(--fg-muted);white-space:nowrap">Подготовка к старту строительства · суммы в млн ₸ · обновлено ${ts?fmtWhen(ts):'—'}</div></div>`; };
+  const bindTop = ()=> panel.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{ view=b.dataset.view; draw(); });
+  const siteCard = (name, tag, sub, lines, inv, prog, dateLab, dateVal, total)=>{
+    const pct = prog.all ? Math.min(100, Math.round((prog.def||0)/prog.all*100)) : 0;
+    return `<div data-go-asm style="${CARD};${total?'border:2px solid var(--accent);':''}display:flex;flex-direction:column;gap:10px;cursor:pointer">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0;font-size:18px;${total?'color:var(--accent)':''}">${name}</h3><span style="font-size:11.5px;font-weight:600;color:var(--fg-muted);white-space:nowrap">${tag}</span></div>
+      <div style="font-size:12.5px;color:var(--fg-muted);line-height:1.35;min-height:34px">${sub}</div>
+      <div>${lines.map(([l,v])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:13.5px"><span>${l}</span><span style="${MONO};font-weight:600;${v==null?'color:var(--fg-muted)':''}">${fm(v)}</span></div>`).join('')}</div>
+      <div style="background:var(--surface-2);border-radius:10px;padding:10px 12px">
+        <div style="font-size:11.5px;font-weight:600;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em">Инвестиции</div>
+        <div style="${MONO};font-size:28px;font-weight:600;line-height:1.15;margin-top:2px">${fm(inv)} <span style="font-size:13px;color:var(--fg-muted);font-weight:500">млн ₸</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;margin-top:auto">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--fg-muted)">${total?'Комплектация по всем участкам':'Комплектация определена'}</span><span style="${MONO};font-weight:600">${prog.def==null&&!prog.all?'—':fm(prog.def||0)+' из '+(prog.all?fm(prog.all):'—')}</span></div>
+        <div style="height:6px;border-radius:3px;background:var(--surface-2)"><div style="height:6px;width:${pct}%;border-radius:3px;background:var(--accent)"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-top:4px"><span style="color:var(--fg-muted)">${dateLab}</span><span style="font-weight:600">${dateVal}</span></div>
+      </div></div>`;
+  };
+  const drawDash = ()=>{
+    const per = EXPL_SITES.map(([k,n,tag,sub])=>{ const s=site(k); const lines=EXPL_LINES.map(([f,l])=>[l,num(s[f])]); return { k,n,tag,sub,s,lines, inv:sumOrNull(lines.map(x=>x[1])), prog:{def:num(s.eq_def),all:num(s.eq_all)} }; });
+    const totLines = EXPL_LINES.map(([f,l],i)=>[l, sumOrNull(per.map(p=>p.lines[i][1]))]);
+    const totInv = sumOrNull(per.map(p=>p.inv));
+    const totProg = { def:sumOrNull(per.map(p=>p.prog.def)), all:sumOrNull(per.map(p=>p.prog.all)) };
+    const got = num(V().inv_got);
+    const m = V().market || {};
+    panel.innerHTML = `<div>${topBar()}
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px">
+        ${per.map(p=>siteCard(p.n,p.tag,p.sub,p.lines,p.inv,p.prog,'Старт строительства',fmtDate(p.s.start),false)).join('')}
+        ${siteCard('Итого 3 участка','Сводная','Хромтау + Коктас + МСС',totLines,totInv,totProg,'Получено инвестиций',`${fm(got==null?0:got)} из ${fm(totInv)} млн ₸`,true)}
+      </div>
+      <div data-go-asm style="${CARD};cursor:pointer;display:flex;flex-direction:column;gap:12px">
+        <h3 style="margin:0;font-size:16px">Заказчики западного региона</h3>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">${EXPL_MARKET.map(([f,l,u])=>`<div><div style="${MONO};font-size:30px;font-weight:600;line-height:1.1;${num(m[f])==null?'color:var(--fg-muted)':''}">${fm(num(m[f]))}</div><div style="font-size:13px;color:var(--fg-muted);margin-top:2px">${l}${u?', '+u:''}</div></div>`).join('')}</div>
+      </div></div>`;
+    bindTop();
+    panel.querySelectorAll('[data-go-asm]').forEach(el=>el.onclick=()=>{ view='asm'; draw(); });
+  };
+  // Допущения: ввод цифр по участкам, рынку и полученным инвестициям; каждое изменение — кто, когда, основание
+  const drawAsm = ()=>{
+    const meta=(S.doc&&S.doc.meta)||{}, m=V().market||{};
+    const inp='padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--fg);font:inherit;text-align:right';
+    const TD='padding:5px 6px;border-top:1px solid var(--border);font-size:13px';
+    const fld=(grp,key,val,type,w)=>`<input data-g="${grp}" data-f="${key}" type="${type||'number'}" ${type?'':'step="any"'} value="${val??''}" style="${inp};width:${w||110}px">`;
+    const row=(l,h,u)=>`<tr><td style="${TD}">${l}</td><td style="${TD};text-align:right;white-space:nowrap">${h}</td><td style="${TD};color:var(--fg-muted);width:64px">${u||''}</td></tr>`;
+    const block=(k,t,rows)=>`<div data-blk="${k}" style="${CARD}"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h3 style="margin:0;font-size:16px">${t}</h3><span style="font-size:11.5px;color:var(--fg-muted)">${meta[k]?'изменил '+lrnEsc(meta[k].by||'')+', '+fmtWhen(meta[k].at):'не заполнено'}</span></div>
+      <table style="border-collapse:collapse;width:100%;margin-top:6px">${rows}</table>
+      ${meta[k]&&meta[k].basis?`<div style="font-size:12px;color:var(--fg-muted);margin-top:8px"><b>Основание:</b> ${lrnEsc(meta[k].basis)}</div>`:''}
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input data-basis placeholder="Основание: смета, КП, решение, дата" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--fg);font:inherit"><button class="btn" data-save="${k}">Сохранить</button></div></div>`;
+    panel.innerHTML = `<div>${topBar()}
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px">
+        ${EXPL_SITES.map(([k,n])=>{ const s=site(k); return block(k,n,
+          EXPL_LINES.map(([f,l])=>row(l,fld(k,f,s[f]),'млн ₸')).join('')+
+          row('Позиций оборудования и техники определено',fld(k,'eq_def',s.eq_def,null,70),'')+
+          row('Позиций всего',fld(k,'eq_all',s.eq_all,null,70),'')+
+          row('Старт строительства',fld(k,'start',s.start,'date',150),'')); }).join('')}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        ${block('market','Заказчики западного региона', EXPL_MARKET.map(([f,l,u])=>row(l[0].toUpperCase()+l.slice(1),fld('market',f,m[f]),u||'шт.')).join(''))}
+        ${block('inv','Инвестиции', row('Получено инвестиций',fld('inv','inv_got',V().inv_got),'млн ₸'))}
+      </div>
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:10px">Дашборд берёт цифры отсюда. Инвестиции участка = проектирование + стройработы + оборудование + техника. Пустое поле на дашборде — «—».</div></div>`;
+    bindTop();
+    panel.querySelectorAll('[data-save]').forEach(btn=>btn.onclick=()=>{ const k=btn.dataset.save, card=panel.querySelector(`[data-blk="${k}"]`);
+      const v=JSON.parse(JSON.stringify(V())); v.sites=v.sites||{}; v.market=v.market||{};
+      card.querySelectorAll('[data-f]').forEach(el=>{ const g=el.dataset.g, f=el.dataset.f, raw=el.value; const val = el.type==='date' ? (raw||null) : (raw===''?null:+raw);
+        if(g==='market') v.market[f]=val; else if(g==='inv') v[f]=val; else { v.sites[g]=v.sites[g]||{}; v.sites[g][f]=val; } });
+      const meta=Object.assign({}, (S.doc&&S.doc.meta)||{}); const b=card.querySelector('[data-basis]').value.trim();
+      meta[k]={ by: whoAmI(), at: Date.now(), basis: b || (meta[k]&&meta[k].basis) || '' };
+      save({ v, meta }).then(()=>{ btn.textContent='Сохранено'; setTimeout(()=>{ btn.textContent='Сохранить'; },1500); });
+    });
+  };
+  // Справочники: поставщики оборудования
+  const drawDir = ()=>{
+    const L = ((S.doc&&S.doc.dir&&S.doc.dir.suppliers)||[]);
+    const inp='width:100%;box-sizing:border-box;padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--fg);font:inherit';
+    const TD='padding:5px 6px;border-top:1px solid var(--border);font-size:13px;vertical-align:middle';
+    const TH='padding:4px 6px;font-size:11px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600;text-align:left';
+    panel.innerHTML = `<div>${topBar()}
+      <div style="${CARD};max-width:1100px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h3 style="margin:0;font-size:16px">Поставщики оборудования</h3><span style="font-size:12px;color:var(--fg-muted)">${L.length} · КП получено: ${L.filter(x=>x.kp).length} · выбран: ${(L.find(x=>x.chosen)||{}).name||'нет'}</span></div>
+        <table style="border-collapse:collapse;width:100%;margin-top:8px"><tr><th style="${TH}">Компания</th><th style="${TH}">Страна</th><th style="${TH}">Что поставляет</th><th style="${TH};width:70px">КП</th><th style="${TH};width:70px">Выбран</th><th style="${TH}">Заметка</th><th style="${TH};width:30px"></th></tr>
+        ${L.map((x,i)=>`<tr data-i="${i}"><td style="${TD}"><input data-f="name" value="${lrnEsc(x.name||'')}" style="${inp}"></td><td style="${TD}"><input data-f="country" value="${lrnEsc(x.country||'')}" style="${inp}"></td><td style="${TD}"><input data-f="what" value="${lrnEsc(x.what||'')}" style="${inp}"></td><td style="${TD}"><input data-f="kp" type="checkbox" ${x.kp?'checked':''}></td><td style="${TD}"><input data-f="chosen" type="checkbox" ${x.chosen?'checked':''}></td><td style="${TD}"><input data-f="note" value="${lrnEsc(x.note||'')}" style="${inp}"></td><td style="${TD}"><button class="btn ghost" data-del="${i}" aria-label="Удалить" style="padding:3px 8px">×</button></td></tr>`).join('')}
+        </table>
+        ${L.length?'':'<div style="font-size:13px;color:var(--fg-muted);margin-top:8px">Пока пусто.</div>'}
+        <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" data-add>+ Поставщик</button><button class="btn" data-dsave>Сохранить</button></div>
+      </div></div>`;
+    bindTop();
+    const collect = ()=>[...panel.querySelectorAll('tr[data-i]')].map(tr=>{ const o={}; tr.querySelectorAll('[data-f]').forEach(el=>o[el.dataset.f]= el.type==='checkbox'?el.checked:el.value.trim()); return o; });
+    const put = list=> save({ dir: Object.assign({}, (S.doc&&S.doc.dir)||{}, { suppliers:list }) });
+    panel.querySelector('[data-add]').onclick=()=>{ const l=collect(); l.push({name:'',country:'',what:'',kp:false,chosen:false,note:''}); put(l); };
+    panel.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ if(!confirm('Убрать поставщика?')) return; const l=collect(); l.splice(+b.dataset.del,1); put(l); });
+    panel.querySelector('[data-dsave]').onclick=e=>{ put(collect()).then(()=>{ e.target.textContent='Сохранено'; setTimeout(()=>{ e.target.textContent='Сохранить'; },1500); }); };
+  };
+  const save = patch=> db.collection('dash_assumptions').doc(DOC).set(Object.assign({ direction:slug }, S.doc||{}, patch, { ts:Date.now() })).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e)));
+  const draw = ()=>{
+    if(document.getElementById('panel')!==panel) return;
+    if(panel.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+    if(view==='asm') return drawAsm();
+    if(view==='dir') return drawDir();
+    drawDash();
+  };
+  unsubs['xdash_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(snap=>{ const d=snap.docs.find(x=>x.id===DOC); S.doc=d?d.data():null; draw(); }, ()=>draw());
+  draw();
 }
 // ---- Потоки Академии (Кайрат, 07.12.2026): лента года — онлайн-потоки (~13 недель), очные группы (4 мес. центр + 2 мес. практика), Bootcamp; план из «Плана выручки», факт из «Продаж» ----
 function renderAcademyFlows(panel, slug){
