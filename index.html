@@ -6366,7 +6366,7 @@ function renderAfishaDash(panel, slug){
     const pP=C?pc(C.poster,C.events):0, pR=C?pc(C.price,C.events):0;
     const stat=(k,v,l,s,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:22px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11.5px;font-weight:600;white-space:nowrap">${l}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${s||''}</div></div>`;
     const mini=(k,p,col,inner,l)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:5px;cursor:pointer">${ring(p,col,38,inner,5)}<div style="font-size:11px;font-weight:600;line-height:1.2">${l}</div></div>`;
-    const pf=(k,title,f,p,pct_)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0">${ring(pct_,lvl(pct_,85,40),52,pct_+'%',7)}<div style="min-width:0"><div style="font-size:12.5px;font-weight:600;margin-bottom:1px">${title}</div><div style="display:flex;gap:14px">${[[C?fm(p):W,'план','var(--fg)'],[C?fm(f):W,'факт','var(--good)'],[C?(f-p>0?'+':'')+fm(f-p):W,'откл.',f<p?'var(--bad)':'var(--good)']].map(([v,l,c])=>`<div><div style="font-size:19px;font-weight:700;line-height:1.1;color:${c}">${v}</div><div style="font-size:10.5px;color:var(--fg-muted)">${l}</div></div>`).join('')}</div></div></div>`;
+    const pf=(k,title,f,p,pct_)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0">${ring(pct_,lvl(pct_,85,40),52,pct_+'%',7)}<div style="min-width:0"><div style="font-size:12.5px;font-weight:600;margin-bottom:1px">${title}</div><div style="display:flex;gap:30px">${[[C?fm(p):W,'план','var(--fg)'],[C?fm(f):W,'факт','var(--good)'],[C?(f-p>0?'+':'')+fm(f-p):W,'откл.',f<p?'var(--bad)':'var(--good)']].map(([v,l,c])=>`<div><div style="font-size:19px;font-weight:700;line-height:1.1;color:${c}">${v}</div><div style="font-size:10.5px;color:var(--fg-muted)">${l}</div></div>`).join('')}</div></div></div>`;
     const TDc='padding:3px 6px;font-size:12.5px;border-top:1px solid var(--border);white-space:nowrap';
     const dv=(f,p)=>{ const d=f-p; return `<td style="${TDc};text-align:right;font-weight:600;color:${d<0?'var(--bad)':'var(--good)'}">${d>0?'+':''}${d}</td>`; };
     const zf=v=>v?v:'<span style="color:var(--bad)">0</span>';
@@ -6376,11 +6376,10 @@ function renderAfishaDash(panel, slug){
       <td style="${TDc};text-align:right;color:var(--fg-muted);${SEP}">${c.plan_pl}</td><td style="${TDc};text-align:right">${zf(c.pl)}</td>${dv(+c.pl||0,+c.plan_pl||0)}</tr>`).join('');
     const TH2='padding:2px 6px;font-size:10.5px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600;white-space:nowrap';
     const vitrina = `<div style="${CARD};padding:12px 14px">
-      ${H3('Витрина',C?'Eventer Data Base · '+new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):(S.scErr||'Загружаю…'))}
-      <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:center;padding-bottom:9px;border-bottom:1px solid var(--border)">
+      ${H3('Витрина','')}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center;padding-bottom:9px;border-bottom:1px solid var(--border)">
         ${pf('cats','События',fEv,pEv,pcE)}
         ${pf('cats','Места',fPl,pPl,pcP)}
-        <div style="font-size:11px;color:var(--fg-muted);line-height:1.35;max-width:150px">разные события и места на полках категорий; план — решение 13.11</div>
       </div>
       <table data-k="cats" style="border-collapse:collapse;width:100%;margin-top:6px;cursor:pointer">
         <tr><th></th><th colspan="3" style="${TH2};text-align:center;${SEP}">События</th><th colspan="3" style="${TH2};text-align:center;${SEP}">Места</th></tr>
@@ -6442,7 +6441,9 @@ function renderAfishaDash(panel, slug){
     </div>`;
     const pfTile=(k,l,planV,factV)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);cursor:pointer;padding:9px 13px">${lab(l)}<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:2px"><div><div style="font-size:26px;font-weight:700;line-height:1.1">${fm(planV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">план</div></div><div style="text-align:right"><div style="font-size:26px;font-weight:700;line-height:1.1;color:${factV>=planV?'var(--good)':'var(--fg)'}">${fm(factV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">факт</div></div></div></div>`;
     const rp = pct==null?0:pct;
+    const updTxt = C ? new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : (S.scErr||'загружаю…');
     panel.innerHTML = `<div>
+      <div style="font-size:13px;font-weight:700;margin:0 0 12px 2px">Eventer Data Base · обновлено ${updTxt}</div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px">
         <div style="${CARD};border:2px solid var(--accent);padding:8px 13px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center">
           <div data-k="start" style="cursor:pointer;min-width:0">${lab('Старт рекламы')}<div style="font-size:22px;font-weight:700;line-height:1.15">${start}</div><div style="font-size:11.5px;color:var(--fg-muted);white-space:nowrap">${open.length?'стоп-факторов: '+open.length:''}</div></div>
@@ -8301,7 +8302,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070944';
+const APP_VERSION = '202612070950';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
