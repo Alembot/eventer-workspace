@@ -8654,7 +8654,19 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612071815';
+// Числа в полях ввода показываются с пробелами по тысячам (50 000 000); код по-прежнему получает значение без пробелов.
+(function(){
+  const D=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  const raw=x=>String(x==null?'':x).replace(/[\s ]/g,'');
+  const fmt=x=>{ const t=raw(x); const m=/^(-?)(\d+)(\.\d+)?$/.exec(t); if(!m||Math.abs(+t)<1000) return t; return m[1]+m[2].replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(m[3]||''); };
+  function enh(i){ if(i.__nf) return; i.__nf=1; const v=D.get.call(i); i.type='text'; i.setAttribute('inputmode','decimal');
+    Object.defineProperty(i,'value',{configurable:true,get(){ return raw(D.get.call(this)); },set(x){ D.set.call(this,fmt(x)); }});
+    D.set.call(i,fmt(v)); i.addEventListener('blur',()=>D.set.call(i,fmt(D.get.call(i)))); }
+  const scan=root=>{ if(root.querySelectorAll) root.querySelectorAll('input[type="number"]').forEach(enh); };
+  const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
+  if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
+})();
+const APP_VERSION = '202612071825';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
