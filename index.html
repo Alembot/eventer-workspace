@@ -6443,9 +6443,9 @@ function renderAfishaDash(panel, slug){
       ${subs.map(d=>`<div data-sub="${lrnEsc(d.id)}" style="display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;gap:6px;align-items:center;font-size:12px;padding:3px 0;border-top:1px solid var(--border);cursor:pointer" title="${lrnEsc(SUB_ST[d.st][0]+(d.note?' · '+d.note:''))}"><span style="width:8px;height:8px;border-radius:50%;background:${SUB_ST[d.st][1]}"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lrnEsc(d.name)}</span><span style="color:var(--fg-muted);white-space:nowrap">${subAmt(d)}</span><span style="white-space:nowrap;min-width:44px;text-align:right;color:${SUB_ST[d.st][1]}">${d.st==='empty'?'баланс 0':d.st==='nodata'?'—':subDate(d)}</span></div>`).join('')||'<div style="font-size:12px;color:var(--fg-muted)">Загружаю…</div>'}
     </div>`;
     const right = `<div style="display:grid;gap:10px;align-content:start">
-      <div style="${CARD};display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <div data-k="money" style="cursor:pointer;min-width:0">${lab('Деньги 2027')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(50,'#2E5E9E',38,'',9,'#1F8A6E')}<div><div style="font-size:16px;font-weight:700;line-height:1.1;white-space:nowrap">${G.costM} М ₸</div><div style="font-size:10.5px;color:var(--bad)">${String(G.ebitdaUsd[0]).replace('.',',')} М $</div></div></div></div>
-        <div data-k="staff" style="cursor:pointer;min-width:0;border-left:1px solid var(--border);padding-left:8px">${lab('Сотрудники')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(staffP,'var(--accent)',38,'',6)}<div><div style="font-size:17px;font-weight:700;line-height:1.1">${fT}/${aT}</div><div style="font-size:10.5px;color:var(--fg-muted)">занято</div></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div data-k="money" style="${CARD};cursor:pointer;min-width:0">${lab('Деньги 2027')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(50,'#2E5E9E',38,'',9,'#1F8A6E')}<div><div style="font-size:16px;font-weight:700;line-height:1.1;white-space:nowrap">${G.costM} М ₸</div><div style="font-size:10.5px;color:var(--bad)">${String(G.ebitdaUsd[0]).replace('.',',')} М $</div></div></div></div>
+        <div data-k="staff" style="${CARD};cursor:pointer;min-width:0">${lab('Сотрудники')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(staffP,'var(--accent)',38,'',6)}<div><div style="font-size:17px;font-weight:700;line-height:1.1">${fT}/${aT}</div><div style="font-size:10.5px;color:var(--fg-muted)">занято</div></div></div></div>
       </div>
       <div data-k="ads" style="${CARD};cursor:pointer;opacity:.75;display:flex;justify-content:space-between;align-items:center;padding:8px 13px"><b style="font-size:13.5px">Таргет</b><span style="font-size:11.5px;color:var(--fg-muted)">CPL · охват · расход — скоро</span></div>
       ${subsCard}
@@ -8329,7 +8329,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612071003';
+const APP_VERSION = '202612071020';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
