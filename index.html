@@ -1296,7 +1296,7 @@ function tabsForDirBase(slug){
   ];
   if(slug==='entcity') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['design','Проектирование'],['dashboard','Дашборд'],['festival','Календарь событий'],['marketing','Маркетинг'],['sales','Коммерция'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
-  if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['product','Продукт'],['special','Спецпроекты'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
+  if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['product','Продукт'],['special','Спецпроекты'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='explosives'){
     const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы']];
     if(isAdmin()) t.push(['apps','Приложения'],['decisions','Решения'],['context','Контекст']);
@@ -2906,6 +2906,7 @@ function render(){
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
   else if(dir.slug==='academy' && state.tab==='dashboard') renderAcademyDash(panel, dir.slug);
+  else if(dir.slug==='afisha' && state.tab==='dashboard') renderAfishaDash(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='flows') renderAcademyFlows(panel, dir.slug);
   else if(dir.slug==='entcity' && state.tab==='dashboard') fpMoney(panel, dir.slug, 'dash');
   else if(dir.slug==='entcity' && state.tab==='festival') renderFestivalPark(panel, dir.slug);
@@ -6286,6 +6287,79 @@ function renderAcademyDash(panel, slug){
   unsubs['adash_fb']=db.collection('fin_budget').onSnapshot(snap=>{ const d=snap.docs.find(x=>x.id==='academy_2027'); S.fdoc=d?d.data():null; draw(); }, ()=>{});
   budFetchPlan(2027).then(b=>{ S.bud=b; draw(); }).catch(e=>{ S.budErr='Финмодель не загрузилась'; draw(); });
   salesFetchPlan(2027).then(p=>{ S.plan=p; draw(); }).catch(e=>{ S.planErr='План не загрузился ('+(e.code||'ошибка')+')'; draw(); });
+}
+// ---- Дашборд Афиши (Кайрат, 07.12.2026): по образцу дашборда Академии. Старт рекламы и готовность — из чек-листа запуска (launch_items + задачи);
+// цели и деньги — из решения afisha_dec_20261206_focus_two_cities (3 года, Алматы и Астана, 200 М ₸ в год); сотрудники — из HR.
+const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitdaUsd:[-0.2,1.2,2.8], costM:200 };
+function renderAfishaDash(panel, slug){
+  panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
+  const S = { tasks:[], launch:[], roles:[], depts:[] };
+  const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
+  const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
+  const short = n=> n>=1e6 ? (n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн' : n>=1e3 ? Math.round(n/1e3)+' тыс.' : fm(n);
+  const CARD='background:var(--card,rgba(128,128,128,.06));border:1px solid var(--border);border-radius:12px;padding:14px 16px';
+  const BIG='border:2px solid var(--accent);border-radius:16px;padding:14px 16px;cursor:pointer;background:var(--card,rgba(128,128,128,.06))';
+  const H=t=>`<h3 style="margin:0 0 10px;font-size:16px">${t}</h3>`;
+  const TD='padding:6px 8px;border-top:1px solid var(--border);font-size:13px';
+  const draw = ()=>{
+    if(document.getElementById('panel')!==panel) return;
+    const DAY=86400000, today=dayBounds(0), byId=Object.fromEntries(S.tasks.map(d=>[d.id,d.data]));
+    const rows = S.launch.map(d=>d.data).sort((a,b)=>(a.order||0)-(b.order||0)).map(it=>{ const t=it.ref?byId[it.ref]:null; const done = t ? (t.status==='done'||t.done===true) : !!it.done; return {...it, t, done, due: t&&t.due ? Math.max(t.due,today) : null, over: !!(t&&t.due&&t.due<today&&!done)}; });
+    const open = rows.filter(r=>r.stop && !r.done);
+    const start = !rows.length ? '—' : !open.length ? 'можно' : open.some(r=>!r.due) ? 'не ясно' : fmtD(Math.max(...open.map(r=>r.due))+DAY);
+    const doneN = rows.filter(r=>r.done).length, pct = rows.length ? Math.round(doneN/rows.length*100) : null;
+    const pCol = pct==null?'':(pct>=85?'color:var(--good)':pct>=50?'color:var(--warn)':'color:var(--bad)');
+    const bg=(k,lab,val,sub)=>`<div data-go="${k}" style="${BIG}"><div style="font-size:13px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="font-size:34px;font-weight:700;margin-top:4px;white-space:nowrap">${val}</div><div style="font-size:12px;color:var(--fg-muted);min-height:15px">${sub||''}</div></div>`;
+    const of = v=>`<span style="font-size:16px;font-weight:400;color:var(--fg-muted)"> / ${v}</span>`;
+    // готовность по отделам
+    const depts = [...new Set(rows.map(r=>r.dept||'Общие'))];
+    const bar = (d,t)=>{ const p=t?Math.round(d/t*100):0; return `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:6px;border-radius:3px;background:var(--border)"><div style="height:6px;border-radius:3px;width:${p}%;background:var(--accent)"></div></div><span style="font-size:12px;color:var(--fg-muted);width:38px;text-align:right">${d}/${t}</span></div>`; };
+    const deptHtml = depts.map(dp=>{ const R=rows.filter(r=>(r.dept||'Общие')===dp); const st=R.filter(r=>r.stop&&!r.done).length, ov=R.filter(r=>r.over).length;
+      return `<div style="padding:7px 0;border-top:1px solid var(--border)"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><b>${lrnEsc(dp)}</b><span style="color:var(--fg-muted);font-size:12px">${st?`<span style="color:var(--bad)">стоп-факторов: ${st}</span>`:''}${ov?` · просрочено: ${ov}`:''}</span></div>${bar(R.filter(r=>r.done).length,R.length)}</div>`; }).join('');
+    // задачи по проектам
+    const act = S.tasks.map(d=>d.data).filter(t=>t.status!=='done' && t.status!=='postponed' && t.done!==true && !t.parentId);
+    const pr = projectNamesFor(slug, act.map(t=>t.project||'Без проекта'));
+    const prHtml = pr.map(p=>{ const L=act.filter(t=>(t.project||'Без проекта')===p); const ov=L.filter(t=>t.due&&t.due<today).length; const hi=L.filter(t=>t.priority==='high').length;
+      return `<tr><td style="${TD}">${lrnEsc(p)}</td><td style="${TD};text-align:right">${L.length}</td><td style="${TD};text-align:right">${hi}</td><td style="${TD};text-align:right;${ov?'color:var(--bad);font-weight:600':''}">${ov}</td></tr>`; }).join('');
+    const ovT = act.filter(t=>t.due&&t.due<today).length;
+    // сотрудники
+    const dRows = S.depts.slice().sort((x,y)=>(x.data.order||0)-(y.data.order||0)).map(d=>{ const R=S.roles.filter(r=>r.data.dept===d.id).map(r=>r.data); const q=k=>R.filter(r=>r.kind===k).reduce((t,r)=>t+(+r.qty||0),0); return { n:d.data.name, h:q('human'), g:q('digital'), f:R.reduce((t,r)=>t+(+r.filled||0),0), all:R.reduce((t,r)=>t+(+r.qty||0),0) }; });
+    const top = S.roles.filter(r=>!r.data.dept).map(r=>r.data); if(top.length) dRows.unshift({ n:'Руководство', h:top.filter(r=>r.kind==='human').reduce((t,r)=>t+(+r.qty||0),0), g:top.filter(r=>r.kind==='digital').reduce((t,r)=>t+(+r.qty||0),0), f:top.reduce((t,r)=>t+(+r.filled||0),0), all:top.reduce((t,r)=>t+(+r.qty||0),0) });
+    const hT=dRows.reduce((t,r)=>t+r.h,0), gT=dRows.reduce((t,r)=>t+r.g,0), fT=dRows.reduce((t,r)=>t+r.f,0), aT=dRows.reduce((t,r)=>t+r.all,0);
+    // цели на 3 года
+    const G = AFISHA_GOALS, yrs=['Год 1','Год 2','Год 3'];
+    const goals = `<table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none"></th>${yrs.map(y=>`<th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">${y}</th>`).join('')}</tr>
+      <tr><td style="${TD}">Пользователи</td>${G.users.map(v=>`<td style="${TD};text-align:right;font-weight:600">${short(v)}</td>`).join('')}</tr>
+      <tr><td style="${TD}">Бизнес и специалисты</td>${G.biz.map(v=>`<td style="${TD};text-align:right;font-weight:600">${short(v)}</td>`).join('')}</tr>
+      <tr><td style="${TD}">Расходы, ₸</td>${G.users.map(()=>`<td style="${TD};text-align:right">${G.costM} М</td>`).join('')}</tr>
+      <tr><td style="${TD}">Результат, $</td>${G.ebitdaUsd.map(v=>`<td style="${TD};text-align:right;font-weight:600;color:${v<0?'var(--bad)':'var(--good)'}">${v>0?'+':''}${String(v).replace('.',',')} М</td>`).join('')}</tr></table>
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Алматы и Астана, аудитория 12–80 лет. Пользователям бесплатно до 500 тыс., дальше в среднем $1 в год; бизнесу и специалистам — в среднем $40 в год.</div>`;
+    const money = `<div data-go="finance" style="${CARD};cursor:pointer">${H('Деньги, год 1')}
+      ${[['Расходы, план',G.costM+' М ₸','половина команда, половина маркетинг'],['Команда',G.costM/2+' М ₸',''],['Маркетинг',G.costM/2+' М ₸','реклама, спецпроекты, наружная'],['Результат, план',String(G.ebitdaUsd[0]).replace('.',',')+' М $','выход в плюс на втором году']].map(([l,v,s])=>`<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${l}</div><div style="font-size:22px;font-weight:700">${v}</div>${s?`<div style="font-size:12px;color:var(--fg-muted)">${s}</div>`:''}</div>`).join('')}
+      <div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">План — решение от 06.12.2026. Факт появится, когда расходы Афиши начнут вестись во вкладке «Финансы».</div></div>`;
+    panel.innerHTML = `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 640px;min-width:0;max-width:1100px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px">
+        ${bg('home','Старт рекламы',start,open.length?`стоп-факторов открыто: ${open.length}`:'')}
+        ${bg('home','Готовность к запуску',`<span style="${pCol}">${pct==null?'—':pct+'%'}</span>`,rows.length?`пунктов закрыто: ${doneN} из ${rows.length}`:'')}
+        ${bg('marketing','Пользователи, год 1',`0${of(short(G.users[0]))}`,'факт / план')}
+        ${bg('sales','Бизнес и специалисты',`0${of(short(G.biz[0]))}`,'факт / план')}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:14px">
+        <div data-go="home" style="${CARD};cursor:pointer">${H('Готовность к запуску по отделам')}${deptHtml||'<div style="color:var(--fg-muted);font-size:13px">Чек-лист запуска пуст</div>'}</div>
+        <div data-go="tasks" style="${CARD};cursor:pointer">${H(`Задачи · в работе ${act.length}${ovT?`, <span style="color:var(--bad)">просрочено ${ovT}</span>`:''}`)}
+          <table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Проект</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">В работе</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Важные</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Просрочено</th></tr>${prHtml}</table></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:14px">
+        <div data-go="decisions" style="${CARD};cursor:pointer">${H('Цели на 3 года')}${goals}</div>
+        <div data-go="team" style="${CARD};cursor:pointer">${H(`Сотрудники · живых ${hT}, цифровых ${gT}`)}
+          <table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Отдел</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Живые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Цифровые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Занято</th></tr>
+          ${dRows.map(r=>`<tr><td style="${TD}">${lrnEsc(r.n||'')}</td><td style="${TD};text-align:right">${r.h}</td><td style="${TD};text-align:right">${r.g}</td><td style="${TD};text-align:right">${r.f}/${r.all}</td></tr>`).join('')}
+          <tr><td style="${TD};font-weight:700">Всего</td><td style="${TD};text-align:right;font-weight:700">${hT}</td><td style="${TD};text-align:right;font-weight:700">${gT}</td><td style="${TD};text-align:right;font-weight:700">${fT}/${aT}</td></tr></table></div>
+      </div></div><div style="flex:0 1 300px;min-width:260px">${money}</div></div>`;
+    panel.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ location.hash='#'+slug+'/'+el.dataset.go; });
+  };
+  const sub=(key,col,fn)=>{ unsubs['fdash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
+  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x);
 }
 // ---- Потоки Академии (Кайрат, 07.12.2026): лента года — онлайн-потоки (~13 недель), очные группы (4 мес. центр + 2 мес. практика), Bootcamp; план из «Плана выручки», факт из «Продаж» ----
 function renderAcademyFlows(panel, slug){
