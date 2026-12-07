@@ -7380,7 +7380,7 @@ function fpCards(body, slug){
     body.innerHTML=h;
     const box=body.querySelector('#cdSec');
     if(sec==='con'){
-      const F=[['fmt','Как проходит фестиваль (формат)','area'],['zones','Зон активности, шт.','num'],['stages','Сцен / концертных площадок, шт.','num'],['dur','Длительность концерта в день, часов','num'],['prod','Ведущий продюсер','txt'],['note','Заметки','area']];
+      const F=[['fmt','Как проходит фестиваль (формат)','area'],['zones','Зон активности, шт.','num'],['stages','Сцен / концертных площадок, шт.','num'],['doors','Doors open (открытие входов)','txt'],['dur','Длительность концерта в день, часов','num'],['sched','Программа дня','area'],['prod','Ведущий продюсер','txt'],['note','Заметки','area']];
       box.innerHTML=`<div style="display:grid;gap:10px;max-width:760px">${F.map(([k,l,t])=>`<label style="display:grid;gap:4px;font-size:13px">${l}${t==='area'?`<textarea data-c="${k}" rows="3" style="${IN}">${esc(con[k]||'')}</textarea>`:`<input data-c="${k}" ${t==='num'?'type="number" min="0"':''} value="${esc(con[k]||'')}" style="${IN};${t==='num'?'width:140px':''}"/>`}</label>`).join('')}</div>`;
       box.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{ const o=Object.assign({},con); o[i.dataset.c]=i.value; save(cur,{c:o}); });
     } else if(sec==='lu'){
@@ -8670,7 +8670,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612071845';
+const APP_VERSION = '202612071850';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
