@@ -7380,9 +7380,20 @@ function fpCards(body, slug){
     body.innerHTML=h;
     const box=body.querySelector('#cdSec');
     if(sec==='con'){
-      const F=[['fmt','Как проходит фестиваль (формат)','area'],['zones','Зон активности, шт.','num'],['stages','Сцен / концертных площадок, шт.','num'],['doors','Doors open (открытие входов)','txt'],['dur','Длительность концерта в день, часов','num'],['sched','Программа дня','area'],['prod','Ведущий продюсер','txt'],['note','Заметки','area']];
-      box.innerHTML=`<div style="display:grid;gap:10px;max-width:760px">${F.map(([k,l,t])=>`<label style="display:grid;gap:4px;font-size:13px">${l}${t==='area'?`<textarea data-c="${k}" rows="3" style="${IN}">${esc(con[k]||'')}</textarea>`:`<input data-c="${k}" ${t==='num'?'type="number" min="0"':''} value="${esc(con[k]||'')}" style="${IN};${t==='num'?'width:140px':''}"/>`}</label>`).join('')}</div>`;
-      box.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{ const o=Object.assign({},con); o[i.dataset.c]=i.value; save(cur,{c:o}); });
+      const TM=[]; for(let m=10*60;m<=27*60;m+=15){ const h=Math.floor(m/60)%24, mm=m%60; TM.push(String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0')); }
+      const toM=t=>{ if(!t) return null; const [h,m]=t.split(':').map(Number); return (h<8?h+24:h)*60+m; };
+      const dh=(a,b)=>{ const x=toM(con[a]), y=toM(con[b]); if(x==null||y==null||y<=x) return null; const d=y-x; return Math.floor(d/60)+' ч'+(d%60?' '+(d%60)+' мин':''); };
+      const T=[['doors','Открытие входов (doors open)'],['warm','Начало разогрева'],['sub','Выход саб-хедлайнеров'],['head','Выход хедлайнера'],['end','Окончание хедлайнера'],['close','Закрытие площадки']];
+      const sel=(k,opts,v)=>`<select data-c="${k}" style="${IN};min-width:110px"><option value="">—</option>${opts.map(o=>`<option ${String(v)===String(o)?'selected':''}>${o}</option>`).join('')}</select>`;
+      const calc=[['Концерт (от разогрева до конца хедлайнера)',dh('warm','end')],['Сет хедлайнера',dh('head','end')],['Площадка открыта',dh('doors','close')]];
+      box.innerHTML=`<div style="display:grid;gap:14px;max-width:820px">
+        <div><div style="font-weight:600;margin-bottom:6px">Расписание дня</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">${T.map(([k,l])=>`<label style="display:grid;gap:4px;font-size:13px">${l}${sel(k,TM,con[k]||'')}</label>`).join('')}</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${calc.map(([l,v])=>`<div style="padding:8px 14px;border-radius:12px;background:rgba(70,140,230,.12)"><div style="font-size:12px;color:var(--fg-muted)">${l}</div><div style="font-size:18px;font-weight:800">${v||'—'}</div></div>`).join('')}</div></div>
+        <label style="display:grid;gap:4px;font-size:13px;max-width:200px">Зон активности, шт.${sel('zones',Array.from({length:21},(_,n)=>n),con.zones||'')}</label>
+        <label style="display:grid;gap:4px;font-size:13px;max-width:360px">Ведущий продюсер<input data-c="prod" value="${esc(con.prod||'')}" style="${IN}"/></label>
+        <label style="display:grid;gap:4px;font-size:13px">Как проходит фестиваль (формат)<textarea data-c="fmt" rows="4" style="${IN}">${esc(con.fmt||'')}</textarea></label>
+        <label style="display:grid;gap:4px;font-size:13px">Заметки<textarea data-c="note" rows="3" style="${IN}">${esc(con.note||'')}</textarea></label></div>`;
+      box.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{ const o=Object.assign({},con); o[i.dataset.c]=i.value; const x=toM(o.warm), y=toM(o.end); if(x!=null&&y!=null&&y>x) o.dur=Math.round((y-x)/6)/10; save(cur,{c:o}).then(card); });
     } else if(sec==='lu'){
       const lgc=r=>fpLgCost(r,asmD), tot=r=>(+r.n||0)*(feeOf(r)+lgc(r));
       const rows=lu.map((r,i)=>{ const g=fpLgEff(r,asmD), t=fpLgTpl(asmD,r.tier,r.o), P=fpLgParts(g), own=r.lg&&Object.keys(r.lg).length;
@@ -8670,7 +8681,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612071850';
+const APP_VERSION = '202612071905';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
