@@ -6298,13 +6298,23 @@ const EDB_SC_URL='https://drdbpnqagecenidbyidz.supabase.co', EDB_SC_KEY='eyJhbGc
 const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitdaUsd:[-0.2,1.2,2.8], costM:200 };
 function renderAfishaDash(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
-  const S = { tasks:[], launch:[], roles:[], depts:[], subs:[], plan:null, sc:null, scErr:'' };
+  const S = { tasks:[], launch:[], roles:[], depts:[], subs:[], plan:null, asm:null, sc:null, scErr:'' };
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
   const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
   const short = n=> n>=1e6 ? (n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн' : n>=1e3 ? Math.round(n/1e3)+' тыс.' : fm(n);
   const TD='padding:6px 8px;border-top:1px solid var(--border);font-size:13px';
   const TH=`${TD};color:var(--fg-muted);font-weight:600;border-top:none`;
-  const G = AFISHA_GOALS;
+  // Допущения дашборда (07.12.2026): хранятся в Workspace, collection 'dash_assumptions'; плитки берут значения отсюда
+  const ASM_DEF = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.2,1.2,2.8], cost_m:200, team_share:50, arpu_user:1, arpu_biz:40, poster_target:90, owner_target:20, min_shelf:6 };
+  const ASM_SRC = {
+    goals:'Решение «Фокус Афиши — Алматы и Астана, 3 млн пользователей за 3 года» (06.12.2026)',
+    money:'Решение «Фокус Афиши — Алматы и Астана» (06.12.2026): 200 млн ₸ в год, половина команда, половина маркетинг; $1 с пользователя, $40 с партнёра',
+    launch:'Чек-лист запуска рекламы: «у 90% есть фото и цена», «20 мест с отметкой „Проверено владельцем“»',
+    showcase:'Решение «Витрина и каталог Афиши» (13.11.2026): ≈350 событий и 300–400 мест одновременно; решение 08.11.2026: полка — минимум 6 карточек' };
+  let G = AFISHA_GOALS;
+  const asmG = ()=>{ const d=Object.assign({}, ASM_DEF, (S.asm&&S.asm.v)||{}); return { users:d.users, biz:d.biz, ebitdaUsd:d.ebitda_usd, costM:+d.cost_m, teamShare:+d.team_share, arpuUser:+d.arpu_user, arpuBiz:+d.arpu_biz, posterT:+d.poster_target, ownerT:+d.owner_target, minShelf:+d.min_shelf, raw:d }; };
+  const whoAmI = ()=>{ try{ return isAdmin() ? 'Кайрат' : ((currentProfile&&(currentProfile.name||currentProfile.email))||'менеджер'); }catch(e){ return ''; } };
+  let view = 'dash';
   const tbl=(head,rows,foot)=>`<table style="border-collapse:collapse;width:100%"><tr>${head.map((h,i)=>`<th style="${TH};text-align:${i?'right':'left'}">${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td style="${TD};text-align:${i?'right':'left'}">${c}</td>`).join('')}</tr>`).join('')}${foot?`<tr>${foot.map((c,i)=>`<td style="${TD};text-align:${i?'right':'left'};font-weight:700">${c}</td>`).join('')}</tr>`:''}</table>`;
   const note=t=>`<div style="font-size:12px;color:var(--fg-muted);margin-top:10px">${t}</div>`;
   const red=v=>`<span style="color:var(--bad)">${v}</span>`;
@@ -6317,6 +6327,9 @@ function renderAfishaDash(panel, slug){
   };
   const draw = ()=>{
     if(document.getElementById('panel')!==panel) return;
+    G = asmG();
+    if(view==='asm') return drawAsm();
+    if(view==='dir') return drawDir();
     const DAY=86400000, today=dayBounds(0), byId=Object.fromEntries(S.tasks.map(d=>[d.id,d.data]));
     // запуск
     const rows = S.launch.map(d=>d.data).sort((a,b)=>(a.order||0)-(b.order||0)).map(it=>{ const t=it.ref?byId[it.ref]:null; const done = t ? (t.status==='done'||t.done===true) : !!it.done; return {...it, t, done, due: t&&t.due ? Math.max(t.due,today) : null, over: !!(t&&t.due&&t.due<today&&!done)}; });
@@ -6335,7 +6348,7 @@ function renderAfishaDash(panel, slug){
     M.users = { t:'Пользователи 2027: план 500 000, факт 0', c:goalsTbl+note('Факт появится после запуска приложения.') };
     M.biz = { t:'Партнёры 2027: план 10 000, факт 0', c:goalsTbl+note('Факт — когда бизнес начнёт регистрироваться и подключать подписку.') };
     M.goals = { t:'Цели на 3 года', go:['decisions','Решения'], c:goalsTbl };
-    M.money = { t:'Деньги 2027', go:['finance','Финансы'], c:tbl(['Статья','План'],[['Команда',G.costM/2+' М ₸'],['Маркетинг: реклама, спецпроекты, наружная',G.costM/2+' М ₸']],['Расходы всего',G.costM+' М ₸'])+tbl(['',...yrs],[['Результат, $',...G.ebitdaUsd.map(v=>(v>0?'+':'')+String(v).replace('.',',')+' М')]])+note('Факт появится, когда расходы Афиши начнут вестись во вкладке «Финансы».') };
+    M.money = { t:'Деньги 2027', go:['finance','Финансы'], c:tbl(['Статья','План'],[['Команда',Math.round(G.costM*G.teamShare/100)+' М ₸'],['Маркетинг: реклама, спецпроекты, наружная',Math.round(G.costM*(100-G.teamShare)/100)+' М ₸']],['Расходы всего',G.costM+' М ₸'])+tbl(['',...yrs],[['Результат, $',...G.ebitdaUsd.map(v=>(v>0?'+':'')+String(v).replace('.',',')+' М')]])+note('Факт появится, когда расходы Афиши начнут вестись во вкладке «Финансы».') };
     // сотрудники
     const dRows = S.depts.slice().sort((x,y)=>(x.data.order||0)-(y.data.order||0)).map(d=>{ const R=S.roles.filter(r=>r.data.dept===d.id).map(r=>r.data); const q=k=>R.filter(r=>r.kind===k).reduce((t,r)=>t+(+r.qty||0),0); return { n:d.data.name, h:q('human'), g:q('digital'), f:R.reduce((t,r)=>t+(+r.filled||0),0), all:R.reduce((t,r)=>t+(+r.qty||0),0) }; });
     const top = S.roles.filter(r=>!r.data.dept).map(r=>r.data); if(top.length) dRows.unshift({ n:'Руководство', h:top.filter(r=>r.kind==='human').reduce((t,r)=>t+(+r.qty||0),0), g:top.filter(r=>r.kind==='digital').reduce((t,r)=>t+(+r.qty||0),0), f:top.reduce((t,r)=>t+(+r.filled||0),0), all:top.reduce((t,r)=>t+(+r.qty||0),0) });
@@ -6348,9 +6361,9 @@ function renderAfishaDash(panel, slug){
     const catTbl = key=>tbl(['Категория', key==='events'?'События':'Места'], cats.map(c=>[lrnEsc(c.name), c[key]?fm(c[key]):red(0)]), ['Всего', fm(cats.reduce((q,c)=>q+(+c[key]||0),0))]);
     if(C){
       M.events = { t:`События в витрине: ${fm(C.events)}`, c:tbl(['',''],[['Всего действующих',fm(C.events)],['В ближайшие 7 дней',fm(C.events7)]])+'<div style="height:10px"></div>'+catTbl('events')+scSrc };
-      M.quality = { t:'Постер и цена у событий', c:tbl(['','Есть','Доля'],[['Постер',fm(C.poster)+' из '+fm(C.events),pc(C.poster,C.events)+'%'],['Цена или «бесплатно»',fm(C.price)+' из '+fm(C.events),pc(C.price,C.events)+'%']])+note('Цель к запуску рекламы — у 90% событий есть фото и цена.')+scSrc };
+      M.quality = { t:'Постер и цена у событий', c:tbl(['','Есть','Доля'],[['Постер',fm(C.poster)+' из '+fm(C.events),pc(C.poster,C.events)+'%'],['Цена или «бесплатно»',fm(C.price)+' из '+fm(C.events),pc(C.price,C.events)+'%']])+note(`Цель к запуску рекламы — у ${G.posterT}% событий есть фото и цена.`)+scSrc };
       M.cats = { t:`Категории с событиями: ${withEv} из ${cats.length}`, c:tbl(['Категория','События','Места'], cats.map(c=>[lrnEsc(c.name), c.events?fm(c.events):red(0), c.places?fm(c.places):red(0)]))+note('Цель к запуску — события на 2 недели вперёд во всех категориях.')+scSrc };
-      M.places = { t:`Места: ${fm(C.places)}`, c:tbl(['',''],[['Всего мест',fm(C.places)],['Подтверждено владельцем',C.owner<20?red(fm(C.owner)):fm(C.owner)]])+note('Цель к запуску — 20 мест с отметкой «Проверено владельцем».')+'<div style="height:10px"></div>'+catTbl('places')+scSrc };
+      M.places = { t:`Места: ${fm(C.places)}`, c:tbl(['',''],[['Всего мест',fm(C.places)],['Подтверждено владельцем',C.owner<G.ownerT?red(fm(C.owner)):fm(C.owner)]])+note(`Цель к запуску — ${G.ownerT} мест с отметкой «Проверено владельцем».`)+'<div style="height:10px"></div>'+catTbl('places')+scSrc };
       M.reels = { t:`Reels: ${fm(C.reels)}`, go:['factory','Контент-фабрика'], c:note('Опубликованные Reels в приложении. Цель к запуску — запас Reels на первый месяц согласован.')+scSrc };
     } else ['events','quality','cats','places','reels'].forEach(k=>M[k]={t:'Витрина', c:note(S.scErr||'Загружаю витрину…')});
     // ---- макет (07.12.2026): весь экран; витрина план/факт раскрыта; Reels и переходы; деньги, команда, цели компактно ----
@@ -6403,13 +6416,13 @@ function renderAfishaDash(panel, slug){
     const baseCard = `<div data-k="events" style="${CARD};cursor:pointer;overflow:hidden">
       ${H3('В базе событий','')}
       <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:7px">${bs('events',C?fm(C.ev_week):W,'эта<br>неделя')}${bs('events',C?fm(C.ev_month):W,'этот<br>месяц')}${bs('events',C?fm(C.ev_3m):W,'до 3<br>месяцев')}${bs('events',C?fm(C.ev_later):W,'позже<br>3 месяцев')}<div style="border-left:1px solid var(--border);padding-left:8px">${bs('events',C?fm(C.events):W,'всего<br>событий')}</div></div>
-      <div style="display:flex;gap:14px;align-items:center;padding-top:6px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,90,70),pP+'%','с<br>постером')}${mini('quality',pR,lvl(pR,90,70),pR+'%','с<br>ценой')}</div>
+      <div style="display:flex;gap:14px;align-items:center;padding-top:6px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,G.posterT,70),pP+'%','с<br>постером')}${mini('quality',pR,lvl(pR,G.posterT,70),pR+'%','с<br>ценой')}</div>
     </div>`;
     const placesCard = `<div data-k="places" style="${CARD};cursor:pointer;overflow:hidden;padding:9px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px">
       <h3 style="margin:0;font-size:14px;white-space:nowrap">В базе мест</h3>
       <div style="line-height:1.05"><b style="font-size:18px">${C?fm(C.places):W}</b><div style="font-size:10.5px;color:var(--fg-muted)">всего</div></div>
       <div style="display:flex;align-items:center;gap:4px">${ring(pImg,lvl(pImg,90,70),32,'',5)}<div style="line-height:1.05"><b style="font-size:15px">${pImg}%</b><div style="font-size:10.5px;color:var(--fg-muted)">с фото</div></div></div>
-      <div style="line-height:1.05"><b style="font-size:18px;${C&&C.owner<20?'color:var(--bad)':''}">${C?fm(C.owner):W}</b><div style="font-size:10.5px;color:var(--fg-muted)">подтв.<br>владельцем</div></div>
+      <div style="line-height:1.05"><b style="font-size:18px;${C&&C.owner<G.ownerT?'color:var(--bad)':''}">${C?fm(C.owner):W}</b><div style="font-size:10.5px;color:var(--fg-muted)">подтв.<br>владельцем</div></div>
     </div>`;
     if(C) M.events = { t:'В базе: события и места', c:tbl(['',''],[['Событий на этой неделе',fm(C.ev_week)],['Событий в этом месяце',fm(C.ev_month)],['Событий до 3 месяцев',fm(C.ev_3m)],['Событий позже 3 месяцев',fm(C.ev_later)],['Всего действующих событий',fm(C.events)],['Мест',fm(C.places)],['Мест подтвердил владелец',fm(C.owner)]])+'<div style="height:10px"></div>'+tbl(['Категория','События','Места'], cats.map(c=>[lrnEsc(c.name), c.events?fm(c.events):red(0), c.places?fm(c.places):red(0)]))+scSrc };
     // Reels и переходы
@@ -6464,7 +6477,7 @@ function renderAfishaDash(panel, slug){
     const rp = pct==null?0:pct;
     const updTxt = C ? new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : (S.scErr||'загружаю…');
     panel.innerHTML = `<div>
-      <div style="font-size:13px;font-weight:700;margin:0 0 12px 2px">Eventer Data Base · обновлено ${updTxt}</div>
+      ${topBar(updTxt)}
       <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px">
         <div style="${CARD};border:2px solid var(--accent);padding:8px 13px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center">
           <div data-k="start" style="cursor:pointer;min-width:0">${lab('Старт рекламы')}<div style="font-size:22px;font-weight:700;line-height:1.15">${start}</div><div style="font-size:11.5px;color:var(--fg-muted);white-space:nowrap">${open.length?'стоп-факторов: '+open.length:''}</div></div>
@@ -6479,7 +6492,75 @@ function renderAfishaDash(panel, slug){
       </div>
     </div>`;
     panel.querySelectorAll('[data-k]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); if(el.dataset.k==='plan') planEdit(cats.map(c=>({name:c.name,ev:c.plan_ev,pl:c.plan_pl,shelves:+c.shelves||1,wpl:c._wpl||1})),totEv,totPl,spread); else modal(el.dataset.k); });
+    bindTop();
     panel.querySelectorAll('[data-sub]').forEach(el=>el.onclick=()=>{ const r=S.subs.find(x=>x.id===el.dataset.sub); if(r) subEdit(r); });
+  };
+  // Верхняя строка: кнопки слева, время обновления базы справа (как в Entertainment City)
+  const topBar = upd=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px">
+      <div style="display:flex;gap:8px">${[['dash','Дашборд'],['asm','Допущения'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-view="${k}" style="padding:6px 14px;${view===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}</div>
+      <div style="font-size:13px;font-weight:700;white-space:nowrap">Eventer Data Base · обновлено ${upd}</div></div>`;
+  const bindTop = ()=>panel.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{ view=b.dataset.view; draw(); });
+  const updNow = ()=> S.sc ? new Date(S.sc.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : (S.scErr||'загружаю…');
+  const fmtWhen = ts=> ts ? new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : '';
+  // Допущения
+  const drawAsm = ()=>{
+    const d=G.raw, meta=(S.asm&&S.asm.meta)||{}, sp=S.plan||{};
+    const inp='padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg,#fff);color:var(--fg);font:inherit;text-align:right';
+    const CARDa='border:1px solid var(--border);border-radius:14px;padding:14px 16px;background:var(--card,rgba(128,128,128,.06))';
+    const fld=(key,i,w)=>`<input data-a="${key}" ${i!=null?`data-ai="${i}"`:''} type="number" step="any" value="${i!=null?d[key][i]:d[key]}" style="${inp};width:${w||90}px">`;
+    const rowA=(l,h,u)=>`<tr><td style="${TD}">${l}</td><td style="${TD};text-align:right;white-space:nowrap">${h}</td><td style="${TD};color:var(--fg-muted);width:70px">${u||''}</td></tr>`;
+    const block=(k,t,rowsHtml)=>`<div style="${CARDa}"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h3 style="margin:0;font-size:16px">${t}</h3><span style="font-size:11.5px;color:var(--fg-muted)">${meta[k]?'изменил '+lrnEsc(meta[k].by||'')+' · '+fmtWhen(meta[k].at):'по умолчанию'}</span></div>
+      <table style="border-collapse:collapse;width:100%;margin-top:6px">${rowsHtml}</table>
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:8px"><b>Основание:</b> ${lrnEsc((meta[k]&&meta[k].basis)||ASM_SRC[k])}</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input data-basis="${k}" placeholder="Новое основание (решение, дата) — по желанию" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg,#fff);color:var(--fg);font:inherit"><button class="btn" data-asave="${k}">Сохранить</button></div></div>`;
+    const yrs=['2027','2028','2029'];
+    panel.innerHTML = `<div>${topBar(updNow())}
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:1150px">
+        ${block('showcase','Витрина',
+          rowA('Итог событий на витрине',`<b>${fm(sp.total_ev||350)}</b>`,'событий')+
+          rowA('Итог мест на витрине',`<b>${fm(sp.total_pl||350)}</b>`,'мест')+
+          rowA('Разбивка по 14 категориям',`<button class="btn ghost" data-plan style="padding:4px 10px">Открыть конструктор</button>`,'')+
+          rowA('Минимум карточек на полке',fld('min_shelf',null,70),'карточек'))}
+        ${block('goals','Цели 2027–2029',
+          `<tr><td style="${TD}"></td>${yrs.map(y=>`<td style="${TD};text-align:right;color:var(--fg-muted)">${y}</td>`).join('')}</tr>`+
+          `<tr><td style="${TD}">Пользователи</td>${[0,1,2].map(i=>`<td style="${TD};text-align:right">${fld('users',i,100)}</td>`).join('')}</tr>`+
+          `<tr><td style="${TD}">Партнёры</td>${[0,1,2].map(i=>`<td style="${TD};text-align:right">${fld('biz',i,100)}</td>`).join('')}</tr>`+
+          `<tr><td style="${TD}">Результат, млн $</td>${[0,1,2].map(i=>`<td style="${TD};text-align:right">${fld('ebitda_usd',i,80)}</td>`).join('')}</tr>`)}
+        ${block('money','Деньги',
+          rowA('Расходы в год',fld('cost_m'),'млн ₸')+
+          rowA('Доля команды в расходах',fld('team_share',null,70),'%')+
+          rowA('Средний доход с пользователя',fld('arpu_user',null,70),'$ в год')+
+          rowA('Средний доход с партнёра',fld('arpu_biz',null,70),'$ в год'))}
+        ${block('launch','Цели к запуску рекламы',
+          rowA('События с фото и ценой',fld('poster_target',null,70),'%')+
+          rowA('Места, подтверждённые владельцем',fld('owner_target',null,70),'мест'))}
+      </div>
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:10px">Плитки дашборда берут цифры отсюда. Каждое изменение записывается: кто, когда и на каком основании.</div></div>`;
+    bindTop();
+    const pb=panel.querySelector('[data-plan]'); if(pb) pb.onclick=()=>{ const cats=(S.sc&&S.sc.cats)||[]; if(!cats.length) return alert('Витрина ещё загружается'); const SP=S.plan||null; const tE=SP&&+SP.total_ev||350, tP=SP&&+SP.total_pl||350; planEdit(cats.map(c=>({name:c.name,ev:SP&&SP.ev&&SP.ev[c.name]!=null?+SP.ev[c.name]:(c.plan_ev||0),pl:SP&&SP.pl&&SP.pl[c.name]!=null?+SP.pl[c.name]:(c.plan_pl||0),shelves:+c.shelves||1,wpl:c._wpl||+c.plan_pl||1})),tE,tP,(total,ws)=>{ const W=ws.reduce((q,w)=>q+w,0)||1; const raw=ws.map(w=>total*w/W); const fl=raw.map(Math.floor); let rest=total-fl.reduce((q,v)=>q+v,0); raw.map((v,i)=>[v-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{ if(rest>0){ fl[i]++; rest--; } }); return fl; }); };
+    panel.querySelectorAll('[data-asave]').forEach(btn=>btn.onclick=()=>{ const k=btn.dataset.asave; const card=btn.closest('div[style*="border-radius:14px"]');
+      const v=JSON.parse(JSON.stringify((S.asm&&S.asm.v)||{})); const base=Object.assign({}, ASM_DEF, v);
+      card.querySelectorAll('[data-a]').forEach(el=>{ const key=el.dataset.a, num=+el.value; if(el.dataset.ai!=null){ const arr=(v[key]||base[key]).slice(); arr[+el.dataset.ai]=num; v[key]=arr; } else v[key]=num; });
+      const basisEl=card.querySelector('[data-basis]'); const meta=Object.assign({}, (S.asm&&S.asm.meta)||{});
+      meta[k]={ by: whoAmI(), at: Date.now(), basis: (basisEl&&basisEl.value.trim()) || (meta[k]&&meta[k].basis) || ASM_SRC[k] };
+      db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set({ direction:slug, v, meta, ts:Date.now() }).then(()=>{ btn.textContent='Сохранено'; setTimeout(()=>{ btn.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); });
+  };
+  // Справочники — то, на чём строятся расчёты (из базы, вручную не меняется)
+  const drawDir = ()=>{
+    const C=S.sc, cats=(C&&C.cats)||[];
+    const CARDa='border:1px solid var(--border);border-radius:14px;padding:14px 16px;background:var(--card,rgba(128,128,128,.06))';
+    const st=(C&&C.pl_stages)||[];
+    panel.innerHTML = `<div>${topBar(updNow())}
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:1150px;align-items:start">
+        <div style="${CARDa}"><h3 style="margin:0 0 6px;font-size:16px">Категории досуга и полки</h3>${tbl(['Категория','Полок','Событий в базе','Мест в базе'], cats.map(c=>[lrnEsc(c.name), c.shelves||'—', fm(c.events), fm(c.places)]))}
+          ${note('14 категорий — решение 19.11.2026. Полки страницы категории: «Афиша рекомендует», «Премьеры», полки по направлениям справочника, «С детьми», «Бесплатно» (решение 08.11.2026).')}</div>
+        <div style="display:grid;gap:12px">
+          <div style="${CARDa}"><h3 style="margin:0 0 6px;font-size:16px">Этапы проверки мест</h3>${st.length?tbl(['Этап','Мест'], st.map(x=>[lrnEsc(x.name), fm(x.n)])):note('Загружаю…')}${note('Конвейер базы: Новые → AI → Человек → Готово.')}</div>
+          <div style="${CARDa}"><h3 style="margin:0 0 6px;font-size:16px">Периоды событий</h3>${tbl(['Период','Как считаем'],[['Эта неделя','ближайшая дата до конца воскресенья'],['Этот месяц','до конца календарного месяца'],['До 3 месяцев','в ближайшие 90 дней'],['Позже 3 месяцев','ближайшая дата позже 90 дней']])}</div>
+          <div style="${CARDa}"><h3 style="margin:0 0 6px;font-size:16px">Статусы подписок</h3>${tbl(['Статус','Когда'],[['оплачено','дата оплаты впереди больше чем через 7 дней'],['скоро оплата','оплата в ближайшие 7 дней'],['просрочено','дата оплаты прошла'],['баланс на исходе / закончился','для сервисов с балансом'],['нет данных','сумма и дата не внесены']])}</div>
+        </div>
+      </div></div>`;
+    bindTop();
   };
   // Конструктор плана витрины: итог событий и мест + разбивка по 14 категориям; сохранить можно, только если сумма = итогу
   const planEdit=(rows,tE,tP,spread)=>{
@@ -6524,7 +6605,7 @@ function renderAfishaDash(panel, slug){
       db.collection('subscriptions').doc(r.id).set(next).then(cl).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
   };
   const sub=(key,col,fn)=>{ unsubs['fdash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
-  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x); sub('s','subscriptions',x=>S.subs=x); sub('p','showcase_plan',x=>{ const d=x.find(r=>r.id===slug+'_showcase_plan'); S.plan=d?d.data:null; });
+  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x); sub('s','subscriptions',x=>S.subs=x); sub('a','dash_assumptions',x=>{ const d=x.find(r=>r.id===slug+'_dash_assumptions'); S.asm=d?d.data:null; }); sub('p','showcase_plan',x=>{ const d=x.find(r=>r.id===slug+'_showcase_plan'); S.plan=d?d.data:null; });
   const scLoad=n=>fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_showcase_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
     .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ if(!j) throw 0; S.sc=j; S.scErr=''; draw(); })
     .catch(()=>{ if(n<2){ S.scErr='Витрина загружается…'; draw(); setTimeout(()=>scLoad(n+1),2500); } else { S.scErr='Витрина не загрузилась — обнови страницу'; draw(); } });
@@ -8368,7 +8449,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612071040';
+const APP_VERSION = '2026120710361';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
