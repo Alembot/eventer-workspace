@@ -7380,8 +7380,8 @@ function fpCards(body, slug){
     body.innerHTML=h;
     const box=body.querySelector('#cdSec');
     if(sec==='con'){
-      const TM=[]; for(let m=10*60;m<=27*60;m+=15){ const h=Math.floor(m/60)%24, mm=m%60; TM.push(String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0')); }
-      const toM=t=>{ if(!t) return null; const [h,m]=t.split(':').map(Number); return (h<8?h+24:h)*60+m; };
+      const TM=[]; for(let m=6*60;m<30*60;m+=15){ const h=Math.floor(m/60)%24, mm=m%60; TM.push(String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0')); }
+      const toM=t=>{ if(!t) return null; const [h,m]=t.split(':').map(Number); return (h<6?h+24:h)*60+m; };
       const dh=(a,b)=>{ const x=toM(con[a]), y=toM(con[b]); if(x==null||y==null||y<=x) return null; const d=y-x; return Math.floor(d/60)+' ч'+(d%60?' '+(d%60)+' мин':''); };
       const T=[['doors','Открытие входов (doors open)'],['warm','Начало разогрева'],['sub','Выход саб-хедлайнеров'],['head','Выход хедлайнера'],['end','Окончание хедлайнера'],['close','Закрытие площадки']];
       const sel=(k,opts,v)=>`<select data-c="${k}" style="${IN};min-width:110px"><option value="">—</option>${opts.map(o=>`<option ${String(v)===String(o)?'selected':''}>${o}</option>`).join('')}</select>`;
@@ -8681,7 +8681,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612071905';
+const APP_VERSION = '202612071910';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
