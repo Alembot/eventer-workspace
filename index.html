@@ -7284,7 +7284,8 @@ const FP_ITEMS = { art:[['fee','Гонорар артиста'],['fly','Пере
     tech:[['stage','Сцена и конструкции'],['rig','Риггинг: особые конструкции и подвесы'],['sound','Звук: добор оборудования по райдеру'],['light','Свет: добор оборудования по райдеру'],['video','Видео и LED: добор оборудования'],['bl','Back line: добор по райдеру'],['crew','Дополнительные монтажники и техники'],['power','Электропитание и генераторы'],['stream','Трансляция и запись'],['rent','Прочая аренда оборудования']],
     decor:[['sdecor','Декор сцены'],['evdes','Оформление мероприятия'],['photo','Фото-зоны'],['brand','Бренд-зоны'],['small','Мелкие декорации'],['nav','Навигация и указатели'],['print','Печать и баннеры'],['mont','Монтаж и демонтаж декора'],['decor','Декор и фотозоны (общая)']],
     mkt:[['tgt','Таргет'],['media','Медиа (ТВ, радио)'],['land','Лендинг'],['raff','Розыгрыши'],['out','Наружная реклама'],['btl','BTL-акции'],['pr','PR'],['blog','Блогеры'],['online','Онлайн-реклама'],['smm','SMM и блогеры'],['poly','Полиграфия'],['foto','Фото и видеосъёмка']],
-    evo:[['ins','Страхование мероприятия'],['hosp','Hospitality: гости, VIP-сервис'],['sec','Охрана и контроль доступа'],['med','Медицина'],['clean','Уборка и вывоз мусора'],['perm','Разрешения и согласования'],['misc','Прочее']],
+    ins:[['canc','Отмена и непогода'],['nonapp','Неявка артиста'],['liab','Гражданская ответственность перед зрителями'],['equip','Оборудование и груз']],
+    evo:[['hosp','Hospitality: гости, VIP-сервис'],['sec','Охрана и контроль доступа'],['med','Медицина'],['clean','Уборка и вывоз мусора'],['perm','Разрешения и согласования'],['misc','Прочее']],
     staff:[['anim','Аниматоры и волонтёры'],['meal','Питание персонала'],['oth','Прочие помощники']],
     csfb:[['bar','Бармены'],['cook','Повара и помощники'],['cash','Кассиры'],['meal','Питание персонала'],['oth','Прочие работники']],
     cstr:[['sell','Продавцы киосков'],['cash','Кассиры'],['meal','Питание персонала'],['oth','Прочие работники']],
@@ -7294,7 +7295,7 @@ function fpAsm(body, slug, mode){
   if(!isAdmin()){ body.innerHTML='<div class="card"><div class="empty">Раздел доступен только владельцу</div></div>'; return; }
   const SEAS=[['spring','Весна'],['summer','Лето'],['winter','Зима']];
   const TIERS=[['H','Headliner'],['S','Sub-Headliner'],['W','Warm-up']];
-  const GN={art:'Расходы на артистов',tech:'Техническое обеспечение',decor:'Декор и оформление',mkt:'Маркетинг',staff:'Временный персонал',csfb:'Персонал: еда и напитки',cstr:'Персонал: торговля и мерч',csact:'Персонал: платные активности',evo:'Прочие расходы события'};
+  const GN={art:'Расходы на артистов',tech:'Техническое обеспечение',decor:'Декор и оформление',mkt:'Маркетинг',staff:'Временный персонал',csfb:'Персонал: еда и напитки',cstr:'Персонал: торговля и мерч',csact:'Персонал: платные активности',ins:'Страхование',evo:'Прочие расходы события'};
   const DEF={ spring:{fb:[40,5000],tr:[14,5900]}, summer:{fb:[50,7500],tr:[16,7600]}, winter:{fb:[60,5000],tr:[24,11750]} };
   const IN='padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;font:inherit;box-sizing:border-box;text-align:right';
   const TD='padding:5px 8px;border:1px solid var(--border)';
@@ -7372,7 +7373,7 @@ function fpCards(body, slug){
     const e=evs.find(x=>x.id===cur); if(!e){ cur=null; return list(); }
     const c=cards[cur]||{}, ap=c.st==='appr', con=c.c||{}, lu=Array.isArray(c.lu)?c.lu:[];
     const nd=Math.max(1,Math.min(3,days(e)||1));
-    const SB=[['con','Концепция'],['lu','Лайнап и артисты'],['inc','Доходы'],['exp','Расходы'],['pl','P&L события']];
+    const SB=[['con','Концепция'],['lu','Line-up и расходы на артистов'],['inc','Доходы'],['exp','Расходы'],['pl','P&L события']];
     let h=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px"><div><button class="btn ghost" id="cdBack" style="padding:4px 10px">← Все карточки</button></div><div style="display:flex;gap:10px;align-items:center"><b style="color:${ap?'#2a9d55':'var(--fg-muted)'}">${ap?'Утверждено':'Черновик'}</b><button class="btn" id="cdAp">${ap?'Вернуть в черновик':'Утвердить'}</button></div></div>
       <h3 style="margin:0 0 2px">${esc(e.name||'без названия')}</h3><div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:10px">${esc(e.type||'')} · ${days(e)||'—'} дн. · ${esc(e.start||'дата не задана')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${SB.map(([k,l])=>`<button class="btn ghost" data-sec="${k}" style="padding:5px 12px;${k===sec?'border-color:var(--accent)':''}">${l}</button>`).join('')}</div><div id="cdSec"></div></div>`;
@@ -7517,7 +7518,7 @@ function fpMoney(body, slug, mode, only){
   const SEAS = [['spring','Весна 2028 · Nauryz Park'],['summer','Лето 2028'],['winter','Зима 2028–29'],['off','Межсезонье (подготовка)']];
   const STR = [['act','Платные активности и прокат'],['fb','Еда и напитки'],['tr','Торговля и мерч (киоски)']];
   const SKEY = {fb:'csfb',tr:'cstr',act:'csact'};
-  const ART = [['art','Расходы на артистов'],['tech','Техническое обеспечение'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Временный персонал'],['evo','Прочие расходы события']];
+  const ART = [['art','Расходы на артистов'],['tech','Техническое обеспечение'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Временный персонал'],['ins','Страхование'],['evo','Прочие расходы события']];
   const ITEMS = FP_ITEMS;
   const GROUPS = ART.concat([['csfb','Персонал: еда и напитки'],['cstr','Персонал: торговля и мерч'],['csact','Персонал: платные активности']]);
   const TPLT = ['Summer Weekend','Winter Weekend','Наурыз Weekend'];
@@ -8669,7 +8670,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612071835';
+const APP_VERSION = '202612071845';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
