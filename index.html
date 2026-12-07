@@ -6295,7 +6295,7 @@ const EDB_SC_URL='https://drdbpnqagecenidbyidz.supabase.co', EDB_SC_KEY='eyJhbGc
 const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitdaUsd:[-0.2,1.2,2.8], costM:200 };
 function renderAfishaDash(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
-  const S = { tasks:[], launch:[], roles:[], depts:[], subs:[], sc:null, scErr:'' };
+  const S = { tasks:[], launch:[], roles:[], depts:[], subs:[], plan:null, sc:null, scErr:'' };
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
   const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
   const short = n=> n>=1e6 ? (n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн' : n>=1e3 ? Math.round(n/1e3)+' тыс.' : fm(n);
@@ -6361,12 +6361,19 @@ function renderAfishaDash(panel, slug){
     const H3=(t,r)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px"><h3 style="margin:0;font-size:15px">${t}</h3><span style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${r||''}</span></div>`;
     // витрина: план / факт по категориям — отдельно события и места (07.12.2026)
     const sumK=k=>cats.reduce((q,c)=>q+(+c[k]||0),0);
-    const pEv=C&&C.plan_total_ev||sumK('plan_ev'), pPl=C&&C.plan_total_pl||sumK('plan_pl'), fEv=sumK('ev'), fPl=sumK('pl');
+    // План витрины (конструктор, 07.12.2026): итог и разбивка по категориям хранятся в Workspace (showcase_plan);
+    // пока не сохранён — итог 350/350 по решению 13.11, разбивка по числу полок, сумма ровно равна итогу.
+    const SP = S.plan || null;
+    const totEv = SP&&+SP.total_ev || (C&&C.plan_total_ev) || 350, totPl = SP&&+SP.total_pl || (C&&C.plan_total_pl) || 350;
+    const spread=(total,ws)=>{ const W=ws.reduce((q,w)=>q+w,0)||1; const raw=ws.map(w=>total*w/W); const fl=raw.map(Math.floor); let rest=total-fl.reduce((q,v)=>q+v,0); raw.map((v,i)=>[v-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{ if(rest>0){ fl[i]++; rest--; } }); return fl; };
+    if(cats.length){ cats.forEach(c=>{ if(c._wpl==null) c._wpl=+c.plan_pl||1; }); const dE=spread(totEv,cats.map(c=>+c.shelves||1)), dP=spread(totPl,cats.map(c=>c._wpl));
+      cats.forEach((c,i)=>{ c.plan_ev = SP&&SP.ev&&SP.ev[c.name]!=null ? +SP.ev[c.name] : dE[i]; c.plan_pl = SP&&SP.pl&&SP.pl[c.name]!=null ? +SP.pl[c.name] : dP[i]; }); }
+    const pEv=totEv, pPl=totPl, fEv=sumK('ev'), fPl=sumK('pl');
     const pcE=pEv?Math.round(fEv/pEv*100):0, pcP=pPl?Math.round(fPl/pPl*100):0;
     const pP=C?pc(C.poster,C.events):0, pR=C?pc(C.price,C.events):0;
     const stat=(k,v,l,s,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:22px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11.5px;font-weight:600;white-space:nowrap">${l}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${s||''}</div></div>`;
     const mini=(k,p,col,inner,l)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:5px;cursor:pointer">${ring(p,col,38,inner,5)}<div style="font-size:11px;font-weight:600;line-height:1.2">${l}</div></div>`;
-    const pf=(k,title,f,p,pct_)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0">${ring(pct_,lvl(pct_,85,40),52,pct_+'%',7)}<div style="min-width:0"><div style="font-size:12.5px;font-weight:600;margin-bottom:1px">${title}</div><div style="display:flex;gap:30px">${[[C?fm(p):W,'план','var(--fg)'],[C?fm(f):W,'факт','var(--good)'],[C?(f-p>0?'+':'')+fm(f-p):W,'откл.',f<p?'var(--bad)':'var(--good)']].map(([v,l,c])=>`<div><div style="font-size:19px;font-weight:700;line-height:1.1;color:${c}">${v}</div><div style="font-size:10.5px;color:var(--fg-muted)">${l}</div></div>`).join('')}</div></div></div>`;
+    const pf=(k,title,f,p,pct_)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0">${ring(pct_,lvl(pct_,85,40),52,pct_+'%',7)}<div style="min-width:0"><div style="font-size:12.5px;font-weight:600;margin-bottom:1px">${title}</div><div style="display:flex;gap:30px">${[[C?fm(p):W,'план','var(--fg)','plan'],[C?fm(f):W,'факт','var(--good)',''],[C?(f-p>0?'+':'')+fm(f-p):W,'откл.',f<p?'var(--bad)':'var(--good)','']].map(([v,l,c,kk])=>`<div ${kk?`data-k="${kk}" title="Открыть конструктор плана" style="cursor:pointer;border-bottom:1px dashed var(--fg-muted)"`:''}><div style="font-size:19px;font-weight:700;line-height:1.1;color:${c}">${v}</div><div style="font-size:10.5px;color:var(--fg-muted)">${l}</div></div>`).join('')}</div></div></div>`;
     const TDc='padding:3px 6px;font-size:12.5px;border-top:1px solid var(--border);white-space:nowrap';
     const dv=(f,p)=>{ const d=f-p; return `<td style="${TDc};text-align:right;font-weight:600;color:${d<0?'var(--bad)':'var(--good)'}">${d>0?'+':''}${d}</td>`; };
     const zf=v=>v?v:'<span style="color:var(--bad)">0</span>';
@@ -6385,8 +6392,8 @@ function renderAfishaDash(panel, slug){
       </table>
     </div>`;
     const SHORTN={'Экскурсии и путешествия':'Экскурсии','Развитие и мастер-классы':'Мастер-классы','Занимательный шопинг':'Шопинг','Клубы по интересам и хобби':'Хобби и клубы','Бары и ночная жизнь':'Бары и ночь','Рестораны и кафе':'Рестораны, кафе'};
-    const vitEv = vcard('cats','Витрина · события',fEv,pEv,pcE,'ev','plan_ev');
-    const vitPl = vcard('cats','Витрина · места',fPl,pPl,pcP,'pl','plan_pl');
+    const vitEv = vcard('cats','Витрина событий',fEv,pEv,pcE,'ev','plan_ev');
+    const vitPl = vcard('cats','Витрина мест',fPl,pPl,pcP,'pl','plan_pl');
     // база: события по периодам и места
     const bs=(k,v,l,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:21px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11px;color:var(--fg-muted);line-height:1.2">${l}</div></div>`;
     const pImg=C&&C.places?Math.round((C.pl_img||0)/C.places*100):0;
@@ -6468,8 +6475,33 @@ function renderAfishaDash(panel, slug){
         ${right}
       </div>
     </div>`;
-    panel.querySelectorAll('[data-k]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); modal(el.dataset.k); });
+    panel.querySelectorAll('[data-k]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); if(el.dataset.k==='plan') planEdit(cats.map(c=>({name:c.name,ev:c.plan_ev,pl:c.plan_pl,shelves:+c.shelves||1,wpl:c._wpl||1})),totEv,totPl,spread); else modal(el.dataset.k); });
     panel.querySelectorAll('[data-sub]').forEach(el=>el.onclick=()=>{ const r=S.subs.find(x=>x.id===el.dataset.sub); if(r) subEdit(r); });
+  };
+  // Конструктор плана витрины: итог событий и мест + разбивка по 14 категориям; сохранить можно, только если сумма = итогу
+  const planEdit=(rows,tE,tP,spread)=>{
+    const ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    const inp='width:64px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg,#fff);color:var(--fg);font:inherit;text-align:right';
+    const TDp='padding:4px 6px;border-top:1px solid var(--border);font-size:13px';
+    ov.innerHTML=`<div style="background:var(--bg,#fff);color:var(--fg,#111);border-radius:16px;padding:18px 22px;width:560px;max-width:100%;max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Конструктор плана витрины</h3><button class="btn ghost" data-x>Закрыть</button></div>
+      <div style="font-size:12.5px;color:var(--fg-muted);margin:4px 0 10px">Задай итог — сколько разных событий и мест должно быть на витрине одновременно, — и разложи его по категориям. Сохранить можно, когда сумма по категориям ровно равна итогу.</div>
+      <div style="display:flex;gap:16px;align-items:center;margin-bottom:8px"><label>Итог событий <input data-t="ev" type="number" min="0" value="${tE}" style="${inp}"></label><label>Итог мест <input data-t="pl" type="number" min="0" value="${tP}" style="${inp}"></label><button class="btn ghost" data-auto>Разложить по полкам</button></div>
+      <table style="border-collapse:collapse;width:100%"><tr><th style="${TDp};text-align:left;border-top:none;color:var(--fg-muted)">Категория</th><th style="${TDp};text-align:right;border-top:none;color:var(--fg-muted)">Полок</th><th style="${TDp};text-align:right;border-top:none;color:var(--fg-muted)">События</th><th style="${TDp};text-align:right;border-top:none;color:var(--fg-muted)">Места</th></tr>
+      ${rows.map((r,i)=>`<tr><td style="${TDp}">${lrnEsc(r.name)}</td><td style="${TDp};text-align:right;color:var(--fg-muted)">${r.shelves}</td><td style="${TDp};text-align:right"><input data-c="ev" data-i="${i}" type="number" min="0" value="${r.ev}" style="${inp}"></td><td style="${TDp};text-align:right"><input data-c="pl" data-i="${i}" type="number" min="0" value="${r.pl}" style="${inp}"></td></tr>`).join('')}
+      <tr><td style="${TDp};font-weight:700">Сумма по категориям</td><td></td><td style="${TDp};text-align:right;font-weight:700" data-s="ev"></td><td style="${TDp};text-align:right;font-weight:700" data-s="pl"></td></tr></table>
+      <div data-msg style="font-size:12.5px;margin-top:8px"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" data-save>Сохранить план</button></div></div>`;
+    document.body.appendChild(ov); const cl=()=>ov.remove(); ov.querySelector('[data-x]').onclick=cl; ov.onclick=e=>{ if(e.target===ov) cl(); };
+    const val=sel=>[...ov.querySelectorAll(sel)].map(x=>Math.max(0,Math.round(+x.value||0)));
+    const check=()=>{ const t={ev:+ov.querySelector('[data-t=ev]').value||0, pl:+ov.querySelector('[data-t=pl]').value||0}; const sm={ev:val('[data-c=ev]').reduce((q,v)=>q+v,0), pl:val('[data-c=pl]').reduce((q,v)=>q+v,0)}; let ok=true, msg=[];
+      ['ev','pl'].forEach(k=>{ const el=ov.querySelector(`[data-s=${k}]`); el.textContent=sm[k]; el.style.color=sm[k]===t[k]?'var(--good)':'var(--bad)'; if(sm[k]!==t[k]){ ok=false; msg.push(`${k==='ev'?'События':'Места'}: ${sm[k]>t[k]?'лишние '+(sm[k]-t[k]):'не распределено '+(t[k]-sm[k])}`); } });
+      ov.querySelector('[data-msg]').innerHTML = ok?'<span style="color:var(--good)">Сумма совпадает с итогом — можно сохранять.</span>':'<span style="color:var(--bad)">'+msg.join(' · ')+'</span>'; ov.querySelector('[data-save]').disabled=!ok; return {ok,t}; };
+    ov.querySelectorAll('input').forEach(x=>x.oninput=check);
+    ov.querySelector('[data-auto]').onclick=()=>{ const t={ev:+ov.querySelector('[data-t=ev]').value||0, pl:+ov.querySelector('[data-t=pl]').value||0}; const dE=spread(t.ev,rows.map(r=>r.shelves)), dP=spread(t.pl,rows.map(r=>r.wpl)); ov.querySelectorAll('[data-c=ev]').forEach((x,i)=>x.value=dE[i]); ov.querySelectorAll('[data-c=pl]').forEach((x,i)=>x.value=dP[i]); check(); };
+    ov.querySelector('[data-save]').onclick=()=>{ const r=check(); if(!r.ok) return; const e=val('[data-c=ev]'), p=val('[data-c=pl]'); const doc={direction:slug,total_ev:r.t.ev,total_pl:r.t.pl,ev:{},pl:{},ts:Date.now()}; rows.forEach((x,i)=>{ doc.ev[x.name]=e[i]; doc.pl[x.name]=p[i]; });
+      db.collection('showcase_plan').doc(slug+'_showcase_plan').set(doc).then(cl).catch(er=>alert('Не удалось сохранить: '+(er&&er.message||er))); };
+    check();
   };
   // Карточка подписки: сумма, валюта, период, дата следующей оплаты, статус, заметка
   const subEdit = r=>{ const d=r.data||{};
@@ -6489,7 +6521,7 @@ function renderAfishaDash(panel, slug){
       db.collection('subscriptions').doc(r.id).set(next).then(cl).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
   };
   const sub=(key,col,fn)=>{ unsubs['fdash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
-  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x); sub('s','subscriptions',x=>S.subs=x);
+  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x); sub('s','subscriptions',x=>S.subs=x); sub('p','showcase_plan',x=>{ const d=x.find(r=>r.id===slug+'_showcase_plan'); S.plan=d?d.data:null; });
   const scLoad=n=>fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_showcase_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
     .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ if(!j) throw 0; S.sc=j; S.scErr=''; draw(); })
     .catch(()=>{ if(n<2){ S.scErr='Витрина загружается…'; draw(); setTimeout(()=>scLoad(n+1),2500); } else { S.scErr='Витрина не загрузилась — обнови страницу'; draw(); } });
@@ -8329,7 +8361,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612071020';
+const APP_VERSION = '202612071024';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
