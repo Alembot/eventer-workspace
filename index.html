@@ -6350,56 +6350,87 @@ function renderAfishaDash(panel, slug){
       M.places = { t:`Места: ${fm(C.places)}`, c:tbl(['',''],[['Всего мест',fm(C.places)],['Подтверждено владельцем',C.owner<20?red(fm(C.owner)):fm(C.owner)]])+note('Цель к запуску — 20 мест с отметкой «Проверено владельцем».')+'<div style="height:10px"></div>'+catTbl('places')+scSrc };
       M.reels = { t:`Reels: ${fm(C.reels)}`, go:['factory','Контент-фабрика'], c:note('Опубликованные Reels в приложении. Цель к запуску — запас Reels на первый месяц согласован.')+scSrc };
     } else ['events','quality','cats','places','reels'].forEach(k=>M[k]={t:'Витрина', c:note(S.scErr||'Загружаю витрину…')});
-    // ---- макет: всё на один экран, витрина раскрыта, остальное компактно ----
+    // ---- макет (07.12.2026): весь экран; витрина план/факт раскрыта; Reels и переходы; деньги, команда, цели компактно ----
     const W='…';
     const lvl=(p,good,ok)=>p==null?'var(--fg-muted)':p>=good?'var(--good)':p>=ok?'var(--warn)':'var(--bad)';
-    const ring=(p,col,sz,inner,th)=>{ th=th||9; const v=Math.max(0,Math.min(100,p||0)); return `<div style="width:${sz}px;height:${sz}px;position:relative;flex:none"><div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(${col} ${v}%, rgba(128,128,128,.18) 0);-webkit-mask:radial-gradient(circle,transparent ${sz/2-th-.5}px,#000 ${sz/2-th}px);mask:radial-gradient(circle,transparent ${sz/2-th-.5}px,#000 ${sz/2-th}px)"></div><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${Math.round(sz/4.2)}px">${inner}</div></div>`; };
-    const CARD='border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:var(--card,rgba(128,128,128,.06));min-width:0';
+    const ring=(p,col,sz,inner,th,bgc)=>{ th=th||9; const v=Math.max(0,Math.min(100,p||0)); return `<div style="width:${sz}px;height:${sz}px;position:relative;flex:none"><div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(${col} ${v}%, ${bgc||'rgba(128,128,128,.18)'} 0);-webkit-mask:radial-gradient(circle,transparent ${sz/2-th-.5}px,#000 ${sz/2-th}px);mask:radial-gradient(circle,transparent ${sz/2-th-.5}px,#000 ${sz/2-th}px)"></div><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${Math.round(sz/4.4)}px">${inner}</div></div>`; };
+    const CARD='border:1px solid var(--border);border-radius:14px;padding:11px 13px;background:var(--card,rgba(128,128,128,.06));min-width:0';
     const lab=t=>`<div style="font-size:12.5px;color:var(--fg-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</div>`;
     const sm=v=>`<span style="font-size:14px;font-weight:400;color:var(--fg-muted)"> / ${v}</span>`;
-    const topT=(k,l,val,sub,rg)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);cursor:pointer;display:flex;align-items:center;gap:12px">${rg||''}<div style="min-width:0">${lab(l)}<div style="font-size:26px;font-weight:700;line-height:1.15;white-space:nowrap">${val}</div><div style="font-size:12px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub||''}</div></div></div>`;
-    // витрина
-    const pP=C?pc(C.poster,C.events):0, pR=C?pc(C.price,C.events):0, pK=cats.length?Math.round(withEv/cats.length*100):0;
-    const gauge=(k,p,col,inner,l,s)=>`<div data-k="${k}" style="display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;min-width:92px">${ring(p,col,78,inner)}<div style="font-size:12px;font-weight:600;text-align:center">${l}</div><div style="font-size:11px;color:var(--fg-muted);text-align:center">${s}</div></div>`;
-    const big=(k,v,l,s,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:84px"><div style="font-size:28px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:12px;font-weight:600">${l}</div><div style="font-size:11px;color:var(--fg-muted)">${s||''}</div></div>`;
-    const mxE=Math.max(1,...cats.map(c=>+c.events||0));
-    const catRow=c=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 90px 26px 44px;gap:8px;align-items:center;font-size:12.5px;height:21px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${c.events?'':'color:var(--bad)'}">${lrnEsc(c.name)}</span><span style="height:8px;border-radius:4px;background:rgba(128,128,128,.15);display:block"><span style="display:block;height:8px;border-radius:4px;background:var(--accent);width:${Math.round((+c.events||0)/mxE*100)}%"></span></span><b style="text-align:right;${c.events?'':'color:var(--bad)'}">${c.events}</b><span style="text-align:right;color:var(--fg-muted)">${fm(c.places)}</span></div>`;
-    const half=Math.ceil(cats.length/2);
-    const vitrina = `<div style="${CARD};padding:14px 16px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><h3 style="margin:0;font-size:16px">Витрина</h3><span style="font-size:11.5px;color:var(--fg-muted)">${C?'Eventer Data Base · '+new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):(S.scErr||'Загружаю…')}</span></div>
-      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border)">
-        ${big('events',C?fm(C.events):W,'событий',C?'на 7 дней: '+fm(C.events7):'')}
-        ${gauge('quality',pP,lvl(pP,90,70),pP+'%','с постером','цель 90%')}
-        ${gauge('quality',pR,lvl(pR,90,70),pR+'%','с ценой','цель 90%')}
-        ${gauge('cats',pK,lvl(pK,100,70),C?withEv+'/'+cats.length:W,'категорий','с событиями')}
-        <div style="width:1px;align-self:stretch;background:var(--border)"></div>
-        ${big('places',C?fm(C.places):W,'мест','')}
-        ${big('places',C?fm(C.owner):W,'подтверждено','владельцем · цель 20',C&&C.owner<20)}
-        ${big('reels',C?fm(C.reels):W,'Reels','опубликовано')}
+    const topT=(k,l,val,sub,rg)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);cursor:pointer;display:flex;align-items:center;gap:12px;padding:9px 13px">${rg||''}<div style="min-width:0">${lab(l)}<div style="font-size:24px;font-weight:700;line-height:1.15;white-space:nowrap">${val}</div><div style="font-size:12px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub||''}</div></div></div>`;
+    const H3=(t,r)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px"><h3 style="margin:0;font-size:15px">${t}</h3><span style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${r||''}</span></div>`;
+    // витрина: план / факт по категориям
+    const sumK=k=>cats.reduce((q,c)=>q+(+c[k]||0),0);
+    const plan=sumK('plan'), fEv=sumK('ev'), fPl=sumK('pl'), fact=fEv+fPl, shN=sumK('shelves'), under=sumK('under');
+    const pF = plan?Math.round(fact/plan*100):0;
+    const pP=C?pc(C.poster,C.events):0, pR=C?pc(C.price,C.events):0;
+    const stat=(k,v,l,s,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:24px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11.5px;font-weight:600;white-space:nowrap">${l}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${s||''}</div></div>`;
+    const mini=(k,p,col,inner,l)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:6px;cursor:pointer">${ring(p,col,46,inner,6)}<div style="font-size:11.5px;font-weight:600;line-height:1.2">${l}</div></div>`;
+    const TDc='padding:3px 6px;font-size:12.5px;border-top:1px solid var(--border);white-space:nowrap';
+    const catRows = cats.map(c=>{ const f=(+c.ev||0)+(+c.pl||0), d=f-(+c.plan||0), p=c.plan?Math.round(f/c.plan*100):0;
+      return `<tr><td style="${TDc};max-width:190px;overflow:hidden;text-overflow:ellipsis;${f?'':'color:var(--bad)'}">${lrnEsc(c.name)}</td><td style="${TDc};text-align:right">${c.plan}</td><td style="${TDc};text-align:right">${c.ev||'<span style="color:var(--bad)">0</span>'}</td><td style="${TDc};text-align:right">${c.pl||'<span style="color:var(--bad)">0</span>'}</td><td style="${TDc};text-align:right;font-weight:600;color:${d<0?'var(--bad)':'var(--good)'}">${d>0?'+':''}${d}</td><td style="${TDc};width:64px"><span style="display:block;height:7px;border-radius:4px;background:rgba(128,128,128,.15)"><span style="display:block;height:7px;border-radius:4px;width:${p}%;background:${lvl(p,85,40)}"></span></span></td><td style="${TDc};text-align:right;color:${c.under?'var(--bad)':'var(--fg-muted)'}">${c.under}</td></tr>`; }).join('');
+    const TH2='padding:2px 6px;font-size:10.5px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600;white-space:nowrap';
+    const vitrina = `<div style="${CARD};padding:12px 14px">
+      ${H3('Витрина: план и факт карточек',C?'Eventer Data Base · '+new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):(S.scErr||'Загружаю…'))}
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding-bottom:9px;border-bottom:1px solid var(--border)">
+        <div data-k="cats" style="display:flex;align-items:center;gap:10px;cursor:pointer">${ring(pF,lvl(pF,85,40),70,pF+'%',9)}<div><div style="font-size:24px;font-weight:700;line-height:1.1">${C?fm(fact):W}${sm(C?fm(plan):W)}</div><div style="font-size:11.5px;font-weight:600">карточек: факт / план</div><div style="font-size:11px;color:var(--fg-muted)">событий ${fm(fEv)} · мест ${fm(fPl)}</div></div></div>
+        ${stat('cats',C?shN:W,'полок',C?`недобор: ${under}`:'',false)}
+        ${stat('events',C?fm(C.events):W,'событий в базе',C?`на 7 дней: ${fm(C.events7)}`:'')}
+        ${stat('places',C?fm(C.places):W,'мест в базе',C?`владелец подтвердил: ${fm(C.owner)}`:'')}
+        ${mini('quality',pP,lvl(pP,90,70),pP+'%','с<br>постером')}
+        ${mini('quality',pR,lvl(pR,90,70),pR+'%','с<br>ценой')}
       </div>
-      <div data-k="cats" style="cursor:pointer;margin-top:10px">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px;font-size:11px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">${[0,1].map(()=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 90px 26px 44px;gap:8px"><span>Категория</span><span>события</span><span></span><span style="text-align:right">места</span></div>`).join('')}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px"><div>${cats.slice(0,half).map(catRow).join('')}</div><div>${cats.slice(half).map(catRow).join('')}</div></div>
-      </div></div>`;
+      <table data-k="cats" style="border-collapse:collapse;width:100%;margin-top:6px;cursor:pointer"><tr><th style="${TH2};text-align:left">Категория</th><th style="${TH2};text-align:right">План</th><th style="${TH2};text-align:right">События</th><th style="${TH2};text-align:right">Места</th><th style="${TH2};text-align:right">Откл.</th><th style="${TH2}">%</th><th style="${TH2};text-align:right">Недобор</th></tr>${catRows}</table>
+    </div>`;
+    // Reels и переходы
+    const K = C&&C.clicks || null;
+    const since = K&&K.since ? 'с '+fmtD(new Date(K.since).getTime()) : 'учёт включён 07.12';
+    const conv=(c,v)=>v?(c/v*100).toFixed(1).replace('.',',')+'%':'—';
+    const reelList = (K&&K.reels||[]).slice(0,6);
+    const reelsCard = `<div data-k="reels" style="${CARD};cursor:pointer">
+      ${H3('Хит-парад Reels','30 дней · '+since)}
+      <div style="display:flex;gap:14px;margin-bottom:6px">${stat('reels',K?fm(K.reel_views):W,'показов','')}${stat('reels',K?fm(K.reel_clicks):W,'переходов','')}${stat('reels',K?conv(K.reel_clicks,K.reel_views):W,'конверсия','')}</div>
+      ${reelList.length?`<table style="border-collapse:collapse;width:100%">${reelList.map((r,i)=>`<tr><td style="${TDc};width:16px;color:var(--fg-muted)">${i+1}</td><td style="${TDc};max-width:150px;overflow:hidden;text-overflow:ellipsis">${lrnEsc(r.title)}</td><td style="${TDc};text-align:right">${fm(r.views)}</td><td style="${TDc};text-align:right">${fm(r.clicks)}</td><td style="${TDc};text-align:right;font-weight:600">${conv(r.clicks,r.views)}</td></tr>`).join('')}</table>`:`<div style="font-size:12px;color:var(--fg-muted)">Данных пока нет: показы и переходы начнут копиться после выкладки учёта в приложение.</div>`}
+    </div>`;
+    const outBy = K&&K.out_by||[];
+    const outCard = `<div data-k="clicks" style="${CARD};cursor:pointer">
+      ${H3('Переходы к партнёрам','30 дней')}
+      <div style="display:flex;gap:14px;margin-bottom:6px">${stat('clicks',K?fm(K.out30):W,'за 30 дней','')}${stat('clicks',K?fm(K.out7):W,'за 7 дней','')}${stat('clicks',K?fm(K.people30):W,'людей','')}</div>
+      ${outBy.length?outBy.map(o=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-top:1px solid var(--border)"><span>${lrnEsc(o.kind)}</span><b>${fm(o.n)}</b></div>`).join(''):`<div style="font-size:12px;color:var(--fg-muted)">Билеты, бронь, сайты партнёров — по каждому событию и месту.</div>`}
+    </div>`;
+    const adsCard = `<div data-k="ads" style="${CARD};cursor:pointer;opacity:.75">
+      ${H3('Таргет','скоро')}
+      <div style="display:flex;gap:14px">${stat('ads','—','CPL','цена заявки')}${stat('ads','—','охват','')}${stat('ads','—','расход','')}</div>
+      <div style="font-size:11.5px;color:var(--fg-muted);margin-top:4px">Появится после подключения рекламного кабинета Meta.</div>
+    </div>`;
+    M.reels = { t:'Хит-парад Reels · 30 дней', go:['factory','Контент-фабрика'], c: (K&&K.reels&&K.reels.length? tbl(['Ролик','Показы','Переходы','Конверсия'], K.reels.map(r=>[lrnEsc(r.title),fm(r.views),fm(r.clicks),conv(r.clicks,r.views)])) : note('Данных пока нет.'))+note('Показ — ролик хотя бы наполовину попал в кадр (один раз за сессию). Переход — нажатие на ролик, он ведёт на полку или секцию.')+(C&&C.authors&&C.authors.length?'<div style="height:10px"></div>'+tbl(['Автор','Роликов'],C.authors.map(a=>[lrnEsc(a.author),a.reels])):'') };
+    M.clicks = { t:'Переходы к партнёрам · 30 дней', c: (K? tbl(['Куда','Переходов'], outBy.map(o=>[lrnEsc(o.kind),fm(o.n)]), ['Всего',fm(K.out30)]) + (K.out_top&&K.out_top.length?'<div style="height:10px"></div>'+tbl(['Событие или место','Переходов'],K.out_top.map(o=>[lrnEsc(o.ref),fm(o.n)])):'') : note('Загружаю…'))+note('Считаем нажатия «Купить билет», «Забронировать», переходы на сайты партнёров и ссылки ассистента. Учёт включён 07.12.2026.') };
+    M.ads = { t:'Таргет', c: note('Здесь будут расход, охваты, клики и CPL (цена заявки) по кампаниям. Нужно подключить рекламный кабинет Meta.') };
+    M.cats = { t:`Витрина: план и факт · ${fm(fact)} из ${fm(plan)}`, c: tbl(['Категория','Полок','План','События','Места','Откл.','Недобор'], cats.map(c=>{ const f=(+c.ev||0)+(+c.pl||0), d=f-(+c.plan||0); return [lrnEsc(c.name),c.shelves,c.plan,c.ev,c.pl,`<span style="color:${d<0?'var(--bad)':'var(--good)'}">${d>0?'+':''}${d}</span>`,c.under?red(c.under):0]; }), ['Всего',shN,plan,fEv,fPl,fact-plan,under])
+      + note('План: каждая полка страницы категории — минимум 6 карточек (решение 08.11.2026). Полки: «Афиша рекомендует», «Премьеры», полки по направлениям справочника, «С детьми», «Бесплатно». Факт: сколько карточек реально встаёт на полку, но не больше 6. Недобор — полки, где меньше 6 карточек.')+scSrc };
     // правая колонка — компактно
     const side=(k,title,body)=>`<div data-k="${k}" style="${CARD};cursor:pointer">${lab(title)}${body}</div>`;
     const staffP = aT?Math.round(fT/aT*100):0;
-    const bars3=(arr,title)=>{ const mx=Math.max(...arr); return `<div style="flex:1;min-width:0"><div style="font-size:11.5px;font-weight:600;margin-bottom:2px">${title}</div><div style="display:flex;align-items:flex-end;gap:6px;height:56px">${arr.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;justify-content:flex-end;height:100%"><span style="font-size:11px;font-weight:700;white-space:nowrap">${short(v)}</span><span style="width:100%;border-radius:3px 3px 0 0;background:var(--accent);opacity:${.45+i*.25};height:${Math.max(5,Math.round(v/mx*30))}px;display:block"></span><span style="font-size:10px;color:var(--fg-muted)">${i+1} год</span></div>`).join('')}</div></div>`; };
-    const goalsBars = `<div style="display:flex;gap:14px;margin-top:6px">${bars3(G.users,'Пользователи')}${bars3(G.biz,'Бизнес и специалисты')}</div>`;
-    const right = `<div style="display:grid;gap:10px">
-      ${side('money','Деньги, год 1',`<div style="display:flex;gap:12px;align-items:center;margin-top:6px">${ring(50,'#2E5E9E',64,'',14).replace('rgba(128,128,128,.18)','#1F8A6E')}<div><div style="font-size:24px;font-weight:700;line-height:1.1">${G.costM} М ₸</div><div style="font-size:11.5px;color:var(--fg-muted)"><span style="color:#2E5E9E">●</span> команда ${G.costM/2} М · <span style="color:#1F8A6E">●</span> маркетинг ${G.costM/2} М</div><div style="font-size:11.5px;color:var(--fg-muted)">результат: <b style="color:var(--bad)">${String(G.ebitdaUsd[0]).replace('.',',')} М $</b></div></div></div>`)}
-      ${side('staff','Сотрудники',`<div style="display:flex;gap:12px;align-items:center;margin-top:6px">${ring(staffP,'var(--accent)',64,fT+'/'+aT)}<div style="font-size:12px;color:var(--fg-muted)">занято мест<br>живых <b style="color:var(--fg)">${hT}</b> · цифровых <b style="color:var(--fg)">${gT}</b></div></div>`)}
-      ${side('goals','Цели на 3 года',goalsBars)}
+    const bars3=(arr,title)=>{ const mx=Math.max(...arr); return `<div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:600;margin-bottom:2px">${title}</div><div style="display:flex;align-items:flex-end;gap:5px;height:50px">${arr.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;justify-content:flex-end;height:100%"><span style="font-size:10.5px;font-weight:700;white-space:nowrap">${short(v)}</span><span style="width:100%;border-radius:3px 3px 0 0;background:var(--accent);opacity:${.45+i*.25};height:${Math.max(4,Math.round(v/mx*24))}px;display:block"></span><span style="font-size:9.5px;color:var(--fg-muted)">${i+1} год</span></div>`).join('')}</div></div>`; };
+    const right = `<div style="display:grid;gap:10px;align-content:start">
+      ${side('money','Деньги, год 1',`<div style="display:flex;gap:10px;align-items:center;margin-top:5px">${ring(50,'#2E5E9E',52,'',12,'#1F8A6E')}<div style="min-width:0"><div style="font-size:21px;font-weight:700;line-height:1.1">${G.costM} М ₸</div><div style="font-size:11px;color:var(--fg-muted)"><span style="color:#2E5E9E">●</span> команда ${G.costM/2} М · <span style="color:#1F8A6E">●</span> маркетинг ${G.costM/2} М</div><div style="font-size:11px;color:var(--fg-muted)">результат: <b style="color:var(--bad)">${String(G.ebitdaUsd[0]).replace('.',',')} М $</b></div></div></div>`)}
+      ${side('staff','Сотрудники',`<div style="display:flex;gap:10px;align-items:center;margin-top:5px">${ring(staffP,'var(--accent)',52,fT+'/'+aT,7)}<div style="font-size:11.5px;color:var(--fg-muted)">занято мест<br>живых <b style="color:var(--fg)">${hT}</b> · цифровых <b style="color:var(--fg)">${gT}</b></div></div>`)}
+      ${side('goals','Цели на 3 года',[[G.users,'Пользователи'],[G.biz,'Бизнес и специалисты']].map(([arr,t])=>{ const mx=Math.max(...arr); return `<div style="margin-top:6px"><div style="font-size:11px;font-weight:600">${t}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-items:end">${arr.map((v,i)=>`<div><div style="font-size:11.5px;font-weight:700;white-space:nowrap">${short(v)}</div><div style="height:6px;border-radius:3px;background:var(--accent);opacity:${.45+i*.25};width:${Math.max(12,Math.round(v/mx*100))}%"></div><div style="font-size:9.5px;color:var(--fg-muted)">${i+1} год</div></div>`).join('')}</div></div>`; }).join(''))}
+      ${adsCard}
     </div>`;
     const rp = pct==null?0:pct;
-    panel.innerHTML = `<div style="max-width:1280px">
+    panel.innerHTML = `<div>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px">
         ${topT('start','Старт рекламы',start,open.length?`стоп-факторов открыто: ${open.length}`:'')}
-        ${topT('ready','Готовность к запуску',`${doneN}${sm(rows.length)}`,'пунктов чек-листа закрыто',ring(rp,lvl(pct,85,50),54,rp+'%',7))}
+        ${topT('ready','Готовность к запуску',`${doneN}${sm(rows.length)}`,'пунктов чек-листа закрыто',ring(rp,lvl(pct,85,50),48,rp+'%',6))}
         ${topT('users','Пользователи, год 1','0'+sm(short(G.users[0])),'факт / план')}
         ${topT('biz','Бизнес и специалисты','0'+sm(short(G.biz[0])),'факт / план')}
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(250px,1fr);gap:10px;align-items:start">${vitrina}${right}</div>
+      <div style="display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr) minmax(230px,.85fr);gap:10px;align-items:start">
+        ${vitrina}
+        <div style="display:grid;gap:10px;align-content:start">${reelsCard}${outCard}</div>
+        ${right}
+      </div>
     </div>`;
     panel.querySelectorAll('[data-k]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); modal(el.dataset.k); });
   };
@@ -8136,7 +8167,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070906';
+const APP_VERSION = '202612070915';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
