@@ -6366,7 +6366,7 @@ function renderAfishaDash(panel, slug){
     const pP=C?pc(C.poster,C.events):0, pR=C?pc(C.price,C.events):0;
     const stat=(k,v,l,s,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:22px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11.5px;font-weight:600;white-space:nowrap">${l}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${s||''}</div></div>`;
     const mini=(k,p,col,inner,l)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:6px;cursor:pointer">${ring(p,col,44,inner,6)}<div style="font-size:11.5px;font-weight:600;line-height:1.2">${l}</div></div>`;
-    const pf=(k,title,f,p,pct_)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:9px;cursor:pointer;min-width:0">${ring(pct_,lvl(pct_,85,40),58,pct_+'%',8)}<div style="min-width:0"><div style="font-size:12px;font-weight:600">${title}</div><div style="font-size:20px;font-weight:700;line-height:1.15;white-space:nowrap">${C?fm(f):W}<span style="font-size:13px;font-weight:400;color:var(--fg-muted)"> из ${C?fm(p):W} по плану</span></div><div style="font-size:11.5px;color:var(--bad);white-space:nowrap">${C?'не хватает '+fm(p-f):''}</div></div></div>`;
+    const pf=(k,title,f,p,pct_)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0">${ring(pct_,lvl(pct_,85,40),52,pct_+'%',7)}<div style="min-width:0"><div style="font-size:12.5px;font-weight:600;margin-bottom:1px">${title}</div><div style="display:flex;gap:14px">${[[C?fm(p):W,'план','var(--fg)'],[C?fm(f):W,'факт','var(--good)'],[C?(f-p>0?'+':'')+fm(f-p):W,'откл.',f<p?'var(--bad)':'var(--good)']].map(([v,l,c])=>`<div><div style="font-size:19px;font-weight:700;line-height:1.1;color:${c}">${v}</div><div style="font-size:10.5px;color:var(--fg-muted)">${l}</div></div>`).join('')}</div></div></div>`;
     const TDc='padding:3px 6px;font-size:12.5px;border-top:1px solid var(--border);white-space:nowrap';
     const dv=(f,p)=>{ const d=f-p; return `<td style="${TDc};text-align:right;font-weight:600;color:${d<0?'var(--bad)':'var(--good)'}">${d>0?'+':''}${d}</td>`; };
     const zf=v=>v?v:'<span style="color:var(--bad)">0</span>';
@@ -6377,10 +6377,10 @@ function renderAfishaDash(panel, slug){
       <td style="${TDc};text-align:right;${SEP};color:${c.full<c.shelves?'var(--fg)':'var(--good)'}">${c.full}<span style="color:var(--fg-muted)"> / ${c.shelves}</span></td></tr>`).join('');
     const TH2='padding:2px 6px;font-size:10.5px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600;white-space:nowrap';
     const vitrina = `<div style="${CARD};padding:12px 14px">
-      ${H3('Витрина: карточки на полках, план и факт',C?'Eventer Data Base · '+new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):(S.scErr||'Загружаю…'))}
+      ${H3('Витрина',C?'Eventer Data Base · '+new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):(S.scErr||'Загружаю…'))}
       <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:center;padding-bottom:9px;border-bottom:1px solid var(--border)">
-        ${pf('cats','События на полках',fEv,pEv,pcE)}
-        ${pf('cats','Места на полках',fPl,pPl,pcP)}
+        ${pf('cats','События',fEv,pEv,pcE)}
+        ${pf('cats','Места',fPl,pPl,pcP)}
         ${stat('cats',C?`${shF}<span style="font-size:13px;font-weight:400;color:var(--fg-muted)"> из ${shN}</span>`:W,'полок заполнено','6 и больше карточек')}
       </div>
       <table data-k="cats" style="border-collapse:collapse;width:100%;margin-top:6px;cursor:pointer">
@@ -6393,9 +6393,9 @@ function renderAfishaDash(panel, slug){
     // база: события по периодам и места
     const bs=(k,v,l,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:21px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11px;color:var(--fg-muted);line-height:1.2">${l}</div></div>`;
     const baseCard = `<div data-k="events" style="${CARD};cursor:pointer;overflow:hidden">
-      ${H3('В базе: события и места','')}
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px">${bs('events',C?fm(C.ev_week):W,'событий<br>на этой неделе')}${bs('events',C?fm(C.ev_month):W,'событий<br>в этом месяце')}${bs('events',C?fm(C.ev_3m):W,'событий<br>на 3 месяца')}${bs('places',C?fm(C.places):W,'мест<br>всего')}</div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-top:7px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,90,70),pP+'%','с<br>постером')}${mini('quality',pR,lvl(pR,90,70),pR+'%','с<br>ценой')}${bs('places',C?fm(C.owner):W,'мест подтвердил<br>владелец (цель 20)',C&&C.owner<20)}</div>
+      ${H3('В базе','')}
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px">${bs('events',C?fm(C.ev_week):W,'событий<br>эта неделя')}${bs('events',C?fm(C.ev_month):W,'событий<br>этот месяц')}${bs('events',C?fm(C.ev_3m):W,'событий<br>3 месяца')}${bs('places',C?fm(C.places):W,'мест<br>всего')}</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-top:7px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,90,70),pP+'%','с<br>постером')}${mini('quality',pR,lvl(pR,90,70),pR+'%','с<br>ценой')}<div data-k="places" style="cursor:pointer;display:flex;align-items:center;gap:6px"><span style="font-size:21px;font-weight:700;${C&&C.owner<20?'color:var(--bad)':''}">${C?fm(C.owner):W}</span><span style="font-size:11px;color:var(--fg-muted);line-height:1.2">подтвердил<br>владелец</span></div></div>
     </div>`;
     if(C) M.events = { t:'События и места в базе', c:tbl(['',''],[['Событий на этой неделе',fm(C.ev_week)],['Событий в этом месяце',fm(C.ev_month)],['Событий на 3 месяца',fm(C.ev_3m)],['Всего действующих событий',fm(C.events)],['Мест',fm(C.places)],['Мест подтвердил владелец',fm(C.owner)]])+'<div style="height:10px"></div>'+tbl(['Категория','События','Места'], cats.map(c=>[lrnEsc(c.name), c.events?fm(c.events):red(0), c.places?fm(c.places):red(0)]))+scSrc };
     // Reels и переходы
@@ -6406,13 +6406,13 @@ function renderAfishaDash(panel, slug){
     const reelsCard = `<div data-k="reels" style="${CARD};cursor:pointer">
       ${H3('Хит-парад Reels','30 дней · '+since)}
       <div style="display:flex;gap:14px;margin-bottom:6px">${stat('reels',K?fm(K.reel_views):W,'показов','')}${stat('reels',K?fm(K.reel_clicks):W,'переходов','')}${stat('reels',K?conv(K.reel_clicks,K.reel_views):W,'конверсия','')}</div>
-      ${reelList.length?`<table style="border-collapse:collapse;width:100%">${reelList.map((r,i)=>`<tr><td style="${TDc};width:16px;color:var(--fg-muted)">${i+1}</td><td style="${TDc};max-width:150px;overflow:hidden;text-overflow:ellipsis">${lrnEsc(r.title)}</td><td style="${TDc};text-align:right">${fm(r.views)}</td><td style="${TDc};text-align:right">${fm(r.clicks)}</td><td style="${TDc};text-align:right;font-weight:600">${conv(r.clicks,r.views)}</td></tr>`).join('')}</table>`:`<div style="font-size:12px;color:var(--fg-muted)">Данных пока нет: показы и переходы начнут копиться после выкладки учёта в приложение.</div>`}
+      ${reelList.length?`<table style="border-collapse:collapse;width:100%">${reelList.map((r,i)=>`<tr><td style="${TDc};width:16px;color:var(--fg-muted)">${i+1}</td><td style="${TDc};max-width:150px;overflow:hidden;text-overflow:ellipsis">${lrnEsc(r.title)}</td><td style="${TDc};text-align:right">${fm(r.views)}</td><td style="${TDc};text-align:right">${fm(r.clicks)}</td><td style="${TDc};text-align:right;font-weight:600">${conv(r.clicks,r.views)}</td></tr>`).join('')}</table>`:`<div style="font-size:12px;color:var(--fg-muted)">Данных пока нет — учёт ещё не в приложении.</div>`}
     </div>`;
     const outBy = K&&K.out_by||[];
     const outCard = `<div data-k="clicks" style="${CARD};cursor:pointer">
       ${H3('Переходы к партнёрам','30 дней')}
       <div style="display:flex;gap:14px;margin-bottom:6px">${stat('clicks',K?fm(K.out30):W,'за 30 дней','')}${stat('clicks',K?fm(K.out7):W,'за 7 дней','')}${stat('clicks',K?fm(K.people30):W,'людей','')}</div>
-      ${outBy.length?outBy.map(o=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-top:1px solid var(--border)"><span>${lrnEsc(o.kind)}</span><b>${fm(o.n)}</b></div>`).join(''):`<div style="font-size:12px;color:var(--fg-muted)">Билеты, бронь, сайты партнёров — по каждому событию и месту.</div>`}
+      ${outBy.length?outBy.map(o=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-top:1px solid var(--border)"><span>${lrnEsc(o.kind)}</span><b>${fm(o.n)}</b></div>`).join(''):`<div style="font-size:12px;color:var(--fg-muted)">Билеты, бронь, сайты партнёров.</div>`}
     </div>`;
     const adsCard = `<div data-k="ads" style="${CARD};cursor:pointer;opacity:.75">
       ${H3('Таргет','скоро')}
@@ -6437,11 +6437,14 @@ function renderAfishaDash(panel, slug){
     const pfTile=(k,l,planV,factV)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);cursor:pointer;padding:9px 13px">${lab(l)}<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:2px"><div><div style="font-size:26px;font-weight:700;line-height:1.1">${fm(planV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">план</div></div><div style="text-align:right"><div style="font-size:26px;font-weight:700;line-height:1.1;color:${factV>=planV?'var(--good)':'var(--fg)'}">${fm(factV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">факт</div></div></div></div>`;
     const rp = pct==null?0:pct;
     panel.innerHTML = `<div>
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px">
-        ${topT('start','Старт рекламы',start,open.length?`стоп-факторов открыто: ${open.length}`:'')}
-        ${topT('ready','Готовность к запуску',`${doneN}${sm(rows.length)}`,'пунктов чек-листа закрыто',ring(rp,lvl(pct,85,50),48,rp+'%',6))}
-        ${pfTile('users','Пользователи 2027',G.users[0],0)}
-        ${pfTile('biz','Партнёры 2027',G.biz[0],0)}
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px">
+        <div style="${CARD};border:2px solid var(--accent);padding:8px 13px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center">
+          <div data-k="start" style="cursor:pointer;min-width:0">${lab('Старт рекламы')}<div style="font-size:22px;font-weight:700;line-height:1.15">${start}</div><div style="font-size:11.5px;color:var(--fg-muted);white-space:nowrap">${open.length?'стоп-факторов: '+open.length:''}</div></div>
+          <div data-k="ready" style="cursor:pointer;display:flex;align-items:center;gap:9px;min-width:0;border-left:1px solid var(--border);padding-left:12px">${ring(rp,lvl(pct,85,50),44,rp+'%',6)}<div>${lab('Готовность к запуску')}<div style="font-size:12px;color:var(--fg-muted)">закрыто ${doneN} из ${rows.length}</div></div></div>
+        </div>
+        <div style="${CARD};border:2px solid var(--accent);padding:8px 13px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center">
+          ${[['users','Пользователи 2027',G.users[0],0],['biz','Партнёры 2027',G.biz[0],0]].map(([k,l,pv,fv],i)=>`<div data-k="${k}" style="cursor:pointer;min-width:0;${i?'border-left:1px solid var(--border);padding-left:12px':''}">${lab(l)}<div style="display:flex;gap:16px;align-items:flex-end"><div><div style="font-size:22px;font-weight:700;line-height:1.15">${fm(pv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">план</div></div><div><div style="font-size:22px;font-weight:700;line-height:1.15;color:var(--good)">${fm(fv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">факт</div></div></div></div>`).join('')}
+        </div>
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr) minmax(230px,.85fr);gap:10px;align-items:start">
         ${vitrina}
@@ -8184,7 +8187,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070923';
+const APP_VERSION = '202612070930';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
