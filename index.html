@@ -6295,7 +6295,7 @@ const EDB_SC_URL='https://drdbpnqagecenidbyidz.supabase.co', EDB_SC_KEY='eyJhbGc
 const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitdaUsd:[-0.2,1.2,2.8], costM:200 };
 function renderAfishaDash(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
-  const S = { tasks:[], launch:[], roles:[], depts:[], sc:null, scErr:'' };
+  const S = { tasks:[], launch:[], roles:[], depts:[], subs:[], sc:null, scErr:'' };
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
   const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
   const short = n=> n>=1e6 ? (n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн' : n>=1e3 ? Math.round(n/1e3)+' тыс.' : fm(n);
@@ -6432,11 +6432,23 @@ function renderAfishaDash(panel, slug){
     const side=(k,title,body)=>`<div data-k="${k}" style="${CARD};cursor:pointer">${lab(title)}${body}</div>`;
     const staffP = aT?Math.round(fT/aT*100):0;
     const bars3=(arr,title)=>{ const mx=Math.max(...arr); return `<div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:600;margin-bottom:2px">${title}</div><div style="display:flex;align-items:flex-end;gap:5px;height:50px">${arr.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;justify-content:flex-end;height:100%"><span style="font-size:10.5px;font-weight:700;white-space:nowrap">${short(v)}</span><span style="width:100%;border-radius:3px 3px 0 0;background:var(--accent);opacity:${.45+i*.25};height:${Math.max(4,Math.round(v/mx*24))}px;display:block"></span><span style="font-size:9.5px;color:var(--fg-muted)">${2027+i}</span></div>`).join('')}</div></div>`; };
+    // подписки и сервисы (07.12.2026): реестр в Workspace, collection 'subscriptions'
+    const SUB_ST={paid:['оплачено','var(--good)'],soon:['скоро оплата','var(--warn)'],overdue:['просрочено','var(--bad)'],empty:['баланс закончился','var(--bad)'],low:['баланс на исходе','var(--warn)'],nodata:['нет данных','var(--fg-muted)']};
+    const subSt = d=>{ if(d.status==='empty'||d.status==='low') return d.status; if(d.next_pay){ const t=new Date(d.next_pay+'T00:00:00').getTime(); if(t<today) return d.status==='paid'&&d.paid_for===d.next_pay?'paid':'overdue'; if(t-today<=7*DAY) return 'soon'; return 'paid'; } return d.status==='paid'?'paid':'nodata'; };
+    const subs = S.subs.map(r=>({id:r.id,...r.data,st:subSt(r.data)})).sort((x,y)=>{ const w=k=>({empty:0,overdue:1,low:2,soon:3,paid:4,nodata:5})[k]; return w(x.st)-w(y.st) || (x.next_pay||'9').localeCompare(y.next_pay||'9') || (x.order||0)-(y.order||0); });
+    const money2 = v=>v==null||v===''?'—':(+v).toLocaleString('ru-RU')+' '+({USD:'$',KZT:'₸',EUR:'€'}[subs.currency]||'');
+    const subAmt = d=> d.amount==null||d.amount===''?'—':(+d.amount).toLocaleString('ru-RU')+' '+({USD:'$',KZT:'₸',EUR:'€'}[d.currency]||d.currency||'');
+    const subDate = d=> d.next_pay? new Date(d.next_pay+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.',''):'';
+    const subsCard = `<div style="${CARD}">${H3('Подписки',subs.filter(x=>x.st==='nodata').length?'нет данных: '+subs.filter(x=>x.st==='nodata').length:'')}
+      ${subs.map(d=>`<div data-sub="${lrnEsc(d.id)}" style="display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;gap:6px;align-items:center;font-size:12px;padding:3px 0;border-top:1px solid var(--border);cursor:pointer" title="${lrnEsc(SUB_ST[d.st][0]+(d.note?' · '+d.note:''))}"><span style="width:8px;height:8px;border-radius:50%;background:${SUB_ST[d.st][1]}"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lrnEsc(d.name)}</span><span style="color:var(--fg-muted);white-space:nowrap">${subAmt(d)}</span><span style="white-space:nowrap;min-width:44px;text-align:right;color:${SUB_ST[d.st][1]}">${d.st==='empty'?'баланс 0':d.st==='nodata'?'—':subDate(d)}</span></div>`).join('')||'<div style="font-size:12px;color:var(--fg-muted)">Загружаю…</div>'}
+    </div>`;
     const right = `<div style="display:grid;gap:10px;align-content:start">
-      ${side('money','Деньги 2027',`<div style="display:flex;gap:10px;align-items:center;margin-top:5px">${ring(50,'#2E5E9E',52,'',12,'#1F8A6E')}<div style="min-width:0"><div style="font-size:21px;font-weight:700;line-height:1.1">${G.costM} М ₸</div><div style="font-size:11px;color:var(--fg-muted)"><span style="color:#2E5E9E">●</span> команда ${G.costM/2} М · <span style="color:#1F8A6E">●</span> маркетинг ${G.costM/2} М</div><div style="font-size:11px;color:var(--fg-muted)">результат: <b style="color:var(--bad)">${String(G.ebitdaUsd[0]).replace('.',',')} М $</b></div></div></div>`)}
-      ${side('staff','Сотрудники',`<div style="display:flex;gap:10px;align-items:center;margin-top:5px">${ring(staffP,'var(--accent)',52,fT+'/'+aT,7)}<div style="font-size:11.5px;color:var(--fg-muted)">занято мест<br>живых <b style="color:var(--fg)">${hT}</b> · цифровых <b style="color:var(--fg)">${gT}</b></div></div>`)}
-      ${side('goals','Цели на 3 года',[[G.users,'Пользователи'],[G.biz,'Партнёры']].map(([arr,t])=>{ const mx=Math.max(...arr); return `<div style="margin-top:6px"><div style="font-size:11px;font-weight:600">${t}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-items:end">${arr.map((v,i)=>`<div><div style="font-size:11.5px;font-weight:700;white-space:nowrap">${short(v)}</div><div style="height:6px;border-radius:3px;background:var(--accent);opacity:${.45+i*.25};width:${Math.max(12,Math.round(v/mx*100))}%"></div><div style="font-size:9.5px;color:var(--fg-muted)">${2027+i}</div></div>`).join('')}</div></div>`; }).join(''))}
-      ${adsCard}
+      <div style="${CARD};display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div data-k="money" style="cursor:pointer;min-width:0">${lab('Деньги 2027')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(50,'#2E5E9E',38,'',9,'#1F8A6E')}<div><div style="font-size:16px;font-weight:700;line-height:1.1;white-space:nowrap">${G.costM} М ₸</div><div style="font-size:10.5px;color:var(--bad)">${String(G.ebitdaUsd[0]).replace('.',',')} М $</div></div></div></div>
+        <div data-k="staff" style="cursor:pointer;min-width:0;border-left:1px solid var(--border);padding-left:8px">${lab('Сотрудники')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(staffP,'var(--accent)',38,'',6)}<div><div style="font-size:17px;font-weight:700;line-height:1.1">${fT}/${aT}</div><div style="font-size:10.5px;color:var(--fg-muted)">занято</div></div></div></div>
+      </div>
+      <div data-k="ads" style="${CARD};cursor:pointer;opacity:.75;display:flex;justify-content:space-between;align-items:center;padding:8px 13px"><b style="font-size:13.5px">Таргет</b><span style="font-size:11.5px;color:var(--fg-muted)">CPL · охват · расход — скоро</span></div>
+      ${subsCard}
     </div>`;
     const pfTile=(k,l,planV,factV)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);cursor:pointer;padding:9px 13px">${lab(l)}<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:2px"><div><div style="font-size:26px;font-weight:700;line-height:1.1">${fm(planV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">план</div></div><div style="text-align:right"><div style="font-size:26px;font-weight:700;line-height:1.1;color:${factV>=planV?'var(--good)':'var(--fg)'}">${fm(factV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">факт</div></div></div></div>`;
     const rp = pct==null?0:pct;
@@ -6449,7 +6461,7 @@ function renderAfishaDash(panel, slug){
           <div data-k="ready" style="cursor:pointer;display:flex;align-items:center;gap:9px;min-width:0;border-left:1px solid var(--border);padding-left:12px">${ring(rp,lvl(pct,85,50),44,rp+'%',6)}<div>${lab('Готовность к запуску')}<div style="font-size:12px;color:var(--fg-muted)">закрыто ${doneN} из ${rows.length}</div></div></div>
         </div>
         <div style="${CARD};border:2px solid var(--accent);padding:8px 13px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center">
-          ${[['users','Пользователи 2027',G.users[0],0],['biz','Партнёры 2027',G.biz[0],0]].map(([k,l,pv,fv],i)=>`<div data-k="${k}" style="cursor:pointer;min-width:0;${i?'border-left:1px solid var(--border);padding-left:12px':''}">${lab(l)}<div style="display:flex;gap:16px;align-items:flex-end"><div><div style="font-size:22px;font-weight:700;line-height:1.15">${fm(pv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">план</div></div><div><div style="font-size:22px;font-weight:700;line-height:1.15;color:var(--good)">${fm(fv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">факт</div></div></div></div>`).join('')}
+          ${[['users','Пользователи 2027',G.users[0],0],['biz','Партнёры 2027',G.biz[0],0]].map(([k,l,pv,fv],i)=>`<div data-k="${k}" style="cursor:pointer;min-width:0;${i?'border-left:1px solid var(--border);padding-left:12px':''}">${lab(l)}<div style="display:flex;gap:16px;align-items:flex-end"><div><div style="font-size:22px;font-weight:700;line-height:1.15">${fm(pv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">план</div></div><div><div style="font-size:22px;font-weight:700;line-height:1.15;color:var(--good)">${fm(fv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">факт</div></div><div style="font-size:11px;color:var(--fg-muted);line-height:1.3;margin-left:auto">2028 · <b style="color:var(--fg)">${short(k==='users'?G.users[1]:G.biz[1])}</b><br>2029 · <b style="color:var(--fg)">${short(k==='users'?G.users[2]:G.biz[2])}</b></div></div></div>`).join('')}
         </div>
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.05fr) minmax(220px,.85fr);gap:10px;align-items:start">
@@ -6459,9 +6471,27 @@ function renderAfishaDash(panel, slug){
       </div>
     </div>`;
     panel.querySelectorAll('[data-k]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); modal(el.dataset.k); });
+    panel.querySelectorAll('[data-sub]').forEach(el=>el.onclick=()=>{ const r=S.subs.find(x=>x.id===el.dataset.sub); if(r) subEdit(r); });
+  };
+  // Карточка подписки: сумма, валюта, период, дата следующей оплаты, статус, заметка
+  const subEdit = r=>{ const d=r.data||{};
+    const ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    const inp='width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--bg,#fff);color:var(--fg);font:inherit';
+    const row=(l,h)=>`<label style="display:block;margin-top:10px"><div style="font-size:12px;color:var(--fg-muted);margin-bottom:3px">${l}</div>${h}</label>`;
+    ov.innerHTML=`<div style="background:var(--bg,#fff);color:var(--fg,#111);border-radius:16px;padding:20px 22px;width:440px;max-width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35)"><h3 style="margin:0 0 2px">${lrnEsc(d.name||'')}</h3><div style="font-size:12.5px;color:var(--fg-muted)">${lrnEsc(d.purpose||'')}</div>
+      <div style="display:grid;grid-template-columns:1fr 90px 1fr;gap:8px">${row('Сумма',`<input data-f="amount" type="number" step="any" value="${d.amount??''}" style="${inp}">`)}${row('Валюта',`<select data-f="currency" style="${inp}">${['USD','KZT','EUR'].map(c=>`<option ${d.currency===c?'selected':''}>${c}</option>`).join('')}</select>`)}${row('Период',`<select data-f="period" style="${inp}">${['месяц','год','по балансу'].map(c=>`<option ${d.period===c?'selected':''}>${c}</option>`).join('')}</select>`)}</div>
+      ${row('Следующая оплата',`<input data-f="next_pay" type="date" value="${d.next_pay||''}" style="${inp}">`)}
+      ${row('Статус',`<select data-f="status" style="${inp}">${[['paid','оплачено'],['low','баланс на исходе'],['empty','баланс закончился'],['nodata','нет данных']].map(([k,l])=>`<option value="${k}" ${d.status===k?'selected':''}>${l}</option>`).join('')}</select>`)}
+      ${row('Заметка (карта, аккаунт, кто платит)',`<input data-f="note" value="${lrnEsc(d.note||'')}" style="${inp}">`)}
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-x>Отмена</button><button class="btn" data-save>Сохранить</button></div></div>`;
+    document.body.appendChild(ov); const cl=()=>ov.remove(); ov.querySelector('[data-x]').onclick=cl; ov.onclick=e=>{ if(e.target===ov) cl(); };
+    ov.querySelector('[data-save]').onclick=()=>{ const v={}; ov.querySelectorAll('[data-f]').forEach(el=>v[el.dataset.f]=el.value);
+      const amount = v.amount===''?null:+v.amount;
+      const next = Object.assign({}, d, v, { amount, ts: Date.now(), paid_for: v.status==='paid' ? v.next_pay : (d.paid_for||null) });
+      db.collection('subscriptions').doc(r.id).set(next).then(cl).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
   };
   const sub=(key,col,fn)=>{ unsubs['fdash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
-  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x);
+  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x); sub('s','subscriptions',x=>S.subs=x);
   const scLoad=n=>fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_showcase_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
     .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ if(!j) throw 0; S.sc=j; S.scErr=''; draw(); })
     .catch(()=>{ if(n<2){ S.scErr='Витрина загружается…'; draw(); setTimeout(()=>scLoad(n+1),2500); } else { S.scErr='Витрина не загрузилась — обнови страницу'; draw(); } });
@@ -8301,7 +8331,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070953';
+const APP_VERSION = '202612070959';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
