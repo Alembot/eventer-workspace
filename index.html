@@ -6199,7 +6199,7 @@ const lrnEsc = s=> String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;',
 // ---- Дашборд Академии (Кайрат, 07.12.2026): один экран из живых данных — старт рекламы, курс, студенты, выручка, цены, сотрудники ----
 function renderAcademyDash(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
-  const S = { tasks:[], launch:[], learn:[], pay:[], roles:[], depts:[], plan:null, planErr:'' };
+  const S = { tasks:[], launch:[], learn:[], pay:[], roles:[], depts:[], plan:null, planErr:'', bud:null, budErr:'', ops:[], fdoc:null };
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
   const mln = n=>{ const x=(+n||0)/1e6; return (x>=100?Math.round(x):x.toFixed(1).replace('.',','))+' М'; };
   const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
@@ -6238,7 +6238,24 @@ function renderAcademyDash(panel, slug){
     const hT=dRows.reduce((t,r)=>t+r.h,0), gT=dRows.reduce((t,r)=>t+r.g,0), fT=dRows.reduce((t,r)=>t+r.f,0), aT=dRows.reduce((t,r)=>t+r.all,0);
     const TD='padding:6px 8px;border-top:1px solid var(--border);font-size:13px';
     const pr = P ? P.price : {};
-    panel.innerHTML = `<div style="max-width:1200px">
+
+    const money = (()=>{
+      const B=S.bud; if(!B) return `<div style="${CARD}">${H('Деньги 2027')}<div style="color:var(--fg-muted);font-size:13px">${S.budErr||'Загружаю финмодель…'}</div></div>`;
+      const sm12=a=>a.reduce((q,v)=>q+(+v||0),0);
+      const incM=[...Array(12).keys()].map(i=>B.income.reduce((q,x)=>q+(+x.plan[i]||0),0)), expM=[...Array(12).keys()].map(i=>B.expenses.reduce((q,x)=>q+(+x.plan[i]||0),0));
+      const ebM=incM.map((v,i)=>v-expM[i]);
+      let fI=0, fE=0; try{ const fc=budCalcFact(B, S.ops||[], (S.fdoc&&S.fdoc.manual)||{}, S.pay); fI=sm12(fc.income); fE=Object.values(fc.by).reduce((q,a)=>q+sm12(a),0)+sm12(fc.other); }catch(e){}
+      const pI=sm12(incM), pE=sm12(expM), pB=pI-pE, fB=fI-fE;
+      const row=(lab,p,f,cl)=>`<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap"><span style="font-size:26px;font-weight:700;${cl||''}">${mln(p)}</span><span style="font-size:12px;color:var(--fg-muted)">план, ₸</span></div><div style="font-size:12.5px;color:var(--fg-muted)">факт: <b style="color:var(--fg)">${mln(f)}</b>${p?' · '+Math.round(f/p*100)+'%':''}</div></div>`;
+      const mx=Math.max(1,...ebM.map(Math.abs));
+      const bars=`<div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:6px">${ebM.map((v,i)=>`<div title="${['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'][i]}: ${mln(v)} ₸" style="flex:1;height:${Math.max(3,Math.abs(v)/mx*70)}px;background:${v>=0?'var(--good)':'var(--bad)'};border-radius:2px 2px 0 0;opacity:.85"></div>`).join('')}</div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--fg-muted);margin-top:2px"><span>янв</span><span>июн</span><span>дек</span></div>`;
+      return `<div data-go="finance" style="${CARD};cursor:pointer">${H('Деньги 2027')}
+        ${row('Доходы',pI,fI)}${row('Расходы',pE,fE)}${row('EBITDA',pB,fB,pB>=0?'color:var(--good)':'color:var(--bad)')}
+        <div style="font-size:12px;color:var(--fg-muted)">Рентабельность по плану: <b style="color:var(--fg)">${pI?Math.round(pB/pI*100):0}%</b></div>
+        <div style="margin-top:12px;font-size:12px;color:var(--fg-muted);font-weight:600">EBITDA по месяцам, план</div>${bars}
+        <div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">План — P&L 2027 финмодели. Факт доходов — «Продажи», расходов — учёт Alem.</div></div>`;
+    })();
+    panel.innerHTML = `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 640px;min-width:0;max-width:1100px">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px">
         ${bg('home','Старт рекламы',L.txt,L.n?`стоп-факторов открыто: ${L.n}`:'')}
         ${bg('learning','Готовность курса',`<span style="${cpCol}">${L.cp==null?'—':L.cp+'%'}</span>`,'цель 85%')}
@@ -6259,12 +6276,15 @@ function renderAcademyDash(panel, slug){
           <table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Отдел</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Живые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Цифровые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Занято</th></tr>
           ${dRows.map(r=>`<tr><td style="${TD}">${lrnEsc(r.n||'')}</td><td style="${TD};text-align:right">${r.h}</td><td style="${TD};text-align:right">${r.g}</td><td style="${TD};text-align:right">${r.f}/${r.all}</td></tr>`).join('')}
           <tr><td style="${TD};font-weight:700">Всего</td><td style="${TD};text-align:right;font-weight:700">${hT}</td><td style="${TD};text-align:right;font-weight:700">${gT}</td><td style="${TD};text-align:right;font-weight:700">${fT}/${aT}</td></tr></table></div>
-      </div></div>`;
+      </div></div><div style="flex:0 1 300px;min-width:260px">${money}</div></div>`;
     panel.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ location.hash='#'+slug+'/'+el.dataset.go; });
   };
   const sub=(key,col,fn)=>{ unsubs['adash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
   sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('lr','learning',x=>S.learn=x);
   sub('p','sales_payments',x=>S.pay=x.map(d=>d.data)); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x);
+  unsubs['adash_ops']=db.collection('fin_operations').onSnapshot(snap=>{ S.ops=snap.docs.map(d=>({...d.data(),id:d.id})); draw(); }, ()=>{});
+  unsubs['adash_fb']=db.collection('fin_budget').onSnapshot(snap=>{ const d=snap.docs.find(x=>x.id==='academy_2027'); S.fdoc=d?d.data():null; draw(); }, ()=>{});
+  budFetchPlan(2027).then(b=>{ S.bud=b; draw(); }).catch(e=>{ S.budErr='Финмодель не загрузилась'; draw(); });
   salesFetchPlan(2027).then(p=>{ S.plan=p; draw(); }).catch(e=>{ S.planErr='План не загрузился ('+(e.code||'ошибка')+')'; draw(); });
 }
 // ---- Потоки Академии (Кайрат, 07.12.2026): лента года — онлайн-потоки (~13 недель), очные группы (4 мес. центр + 2 мес. практика), Bootcamp; план из «Плана выручки», факт из «Продаж» ----
@@ -7993,7 +8013,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070835';
+const APP_VERSION = '202612070850';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
