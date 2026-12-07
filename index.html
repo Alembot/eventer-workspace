@@ -7377,10 +7377,9 @@ function fpCards(body, slug){
       box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ lu.splice(+b.dataset.del,1); wr(); card(); });
       box.querySelectorAll('[data-r]').forEach(i=>i.onchange=()=>{ const r=lu[+i.dataset.r], f=i.dataset.f; r[f]=(f==='n'||f==='fee'||f==='day')?(+i.value||0):i.value; wr(); card(); });
     } else {
-      const hint=sec==='exp'?'Гонорары артистов берутся из лайнапа. Перелёты, отели и прочее по артисту, техника, декор, маркетинг и персонал — нажми на цифру, чтобы расписать по статьям.':(sec==='inc'?'Билеты, спонсорство и коммерция этого события. Нажми на цифру, чтобы изменить.':'Прибыль события: все доходы минус все расходы, включая себестоимость и персонал точек. Нажми на цифру, чтобы увидеть расшифровку.');
-      box.innerHTML=`<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">${hint}${ap?'':' Пока карточка в черновике, эти цифры видны только здесь; в общие таблицы они попадут после «Утвердить».'}</div><div id="cdM1"></div>${sec==='inc'?'<div id="cdM2"></div>':''}`;
+      const hint=sec==='exp'?'Гонорары артистов берутся из лайнапа. Перелёты, отели и прочее по артисту, техника, декор, маркетинг и персонал — нажми на цифру, чтобы расписать по статьям.':(sec==='inc'?'Доходы события: билеты и спонсорство. Нажми на цифру, чтобы изменить. Еда, торговля и активности — во вкладке «Коммерция».':'Прибыль события: все доходы минус все расходы, включая себестоимость и персонал точек. Нажми на цифру, чтобы увидеть расшифровку.');
+      box.innerHTML=`<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">${hint}${ap?'':' Пока карточка в черновике, эти цифры видны только здесь; в общие таблицы они попадут после «Утвердить».'}</div><div id="cdM1"></div>`;
       fpMoney(box.querySelector('#cdM1'), slug, sec==='inc'?'inc':(sec==='exp'?'exp':'pl'), cur);
-      if(sec==='inc') fpMoney(box.querySelector('#cdM2'), slug, 'com', cur);
     }
     body.querySelector('#cdBack').onclick=()=>{ cur=null; list(); };
     body.querySelector('#cdAp').onclick=()=>{ save(cur,{st:ap?'draft':'appr'}).then(card); card(); };
@@ -8589,7 +8588,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612071700';
+const APP_VERSION = '202612071655';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
