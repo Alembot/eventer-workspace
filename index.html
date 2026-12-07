@@ -6256,7 +6256,7 @@ function renderAcademyDash(panel, slug){
         <div style="${CARD}">${H('Что сколько приносит в 2027, ₸')}${donut()}</div>
         <div data-go="team" style="${CARD};cursor:pointer">${H(`Сотрудники · живых ${hT}, цифровых ${gT}`)}
           <table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Отдел</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Живые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Цифровые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Занято</th></tr>
-          ${dRows.map(r=>`<tr><td style="${TD}">${esc(r.n||'')}</td><td style="${TD};text-align:right">${r.h}</td><td style="${TD};text-align:right">${r.g}</td><td style="${TD};text-align:right">${r.f}/${r.all}</td></tr>`).join('')}
+          ${dRows.map(r=>`<tr><td style="${TD}">${lrnEsc(r.n||'')}</td><td style="${TD};text-align:right">${r.h}</td><td style="${TD};text-align:right">${r.g}</td><td style="${TD};text-align:right">${r.f}/${r.all}</td></tr>`).join('')}
           <tr><td style="${TD};font-weight:700">Всего</td><td style="${TD};text-align:right;font-weight:700">${hT}</td><td style="${TD};text-align:right;font-weight:700">${gT}</td><td style="${TD};text-align:right;font-weight:700">${fT}/${aT}</td></tr></table></div>
       </div></div>`;
     panel.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ location.hash='#'+slug+'/'+el.dataset.go; });
@@ -7949,7 +7949,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070800';
+const APP_VERSION = '202612070810';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
