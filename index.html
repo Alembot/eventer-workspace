@@ -6290,10 +6290,12 @@ function renderAcademyDash(panel, slug){
 }
 // ---- Дашборд Афиши (Кайрат, 07.12.2026): по образцу дашборда Академии. Старт рекламы и готовность — из чек-листа запуска (launch_items + задачи);
 // цели и деньги — из решения afisha_dec_20261206_focus_two_cities (3 года, Алматы и Астана, 200 М ₸ в год); сотрудники — из HR.
+// Публичный (anon) ключ Eventer Data Base — только для чтения сводки витрины.
+const EDB_SC_URL='https://drdbpnqagecenidbyidz.supabase.co', EDB_SC_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyZGJwbnFhZ2VjZW5pZGJ5aWR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NzgyNjEsImV4cCI6MjExMDE1NDI2MX0.Fb7f5fBm68jLRdauCjdzSA9LHkZ1IKcvWgTu9_0gEMQ';
 const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitdaUsd:[-0.2,1.2,2.8], costM:200 };
 function renderAfishaDash(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
-  const S = { tasks:[], launch:[], roles:[], depts:[] };
+  const S = { tasks:[], launch:[], roles:[], depts:[], sc:null, scErr:'' };
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
   const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
   const short = n=> n>=1e6 ? (n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн' : n>=1e3 ? Math.round(n/1e3)+' тыс.' : fm(n);
@@ -6316,12 +6318,16 @@ function renderAfishaDash(panel, slug){
     const bar = (d,t)=>{ const p=t?Math.round(d/t*100):0; return `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:6px;border-radius:3px;background:var(--border)"><div style="height:6px;border-radius:3px;width:${p}%;background:var(--accent)"></div></div><span style="font-size:12px;color:var(--fg-muted);width:38px;text-align:right">${d}/${t}</span></div>`; };
     const deptHtml = depts.map(dp=>{ const R=rows.filter(r=>(r.dept||'Общие')===dp); const st=R.filter(r=>r.stop&&!r.done).length, ov=R.filter(r=>r.over).length;
       return `<div style="padding:7px 0;border-top:1px solid var(--border)"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><b>${lrnEsc(dp)}</b><span style="color:var(--fg-muted);font-size:12px">${st?`<span style="color:var(--bad)">стоп-факторов: ${st}</span>`:''}${ov?` · просрочено: ${ov}`:''}</span></div>${bar(R.filter(r=>r.done).length,R.length)}</div>`; }).join('');
-    // задачи по проектам
-    const act = S.tasks.map(d=>d.data).filter(t=>t.status!=='done' && t.status!=='postponed' && t.done!==true && !t.parentId);
-    const pr = projectNamesFor(slug, act.map(t=>t.project||'Без проекта'));
-    const prHtml = pr.map(p=>{ const L=act.filter(t=>(t.project||'Без проекта')===p); const ov=L.filter(t=>t.due&&t.due<today).length; const hi=L.filter(t=>t.priority==='high').length;
-      return `<tr><td style="${TD}">${lrnEsc(p)}</td><td style="${TD};text-align:right">${L.length}</td><td style="${TD};text-align:right">${hi}</td><td style="${TD};text-align:right;${ov?'color:var(--bad);font-weight:600':''}">${ov}</td></tr>`; }).join('');
-    const ovT = act.filter(t=>t.due&&t.due<today).length;
+    // витрина (Eventer Data Base, функция workspace_showcase_stats)
+    const C=S.sc, pc=(v,t)=>t?Math.round(v/t*100)+'%':'—';
+    const scNum=(v,lab,sub,warn)=>`<div style="flex:1 1 110px;min-width:110px;border:1px solid var(--border);border-radius:10px;padding:9px 11px"><div style="font-size:24px;font-weight:700;line-height:1.1;${warn?'color:var(--bad)':''}">${v}</div><div style="font-size:11px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;margin-top:2px">${lab}</div>${sub?`<div style="font-size:11.5px;color:var(--fg-muted)">${sub}</div>`:''}</div>`;
+    const scNow = !C ? `<div style="color:var(--fg-muted);font-size:13px">${S.scErr||'Загружаю витрину…'}</div>` :
+      `<div style="display:flex;gap:10px;flex-wrap:wrap">${scNum(fm(C.events),'событий','на 7 дней: '+fm(C.events7))}${scNum(pc(C.poster,C.events),'с постером',fm(C.poster)+' из '+fm(C.events),C.poster/C.events<.9)}${scNum(pc(C.price,C.events),'с ценой',fm(C.price)+' из '+fm(C.events),C.price/C.events<.9)}</div>
+       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${scNum(fm(C.places),'мест','')}${scNum(fm(C.owner),'подтверждено владельцем','цель к запуску: 20',C.owner<20)}${scNum(fm(C.reels),'Reels','')}</div>
+       <div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Из Eventer Data Base, обновлено ${new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}. Цель запуска: события на 2 недели во всех категориях, у 90% фото и цена.</div>`;
+    const cats = C&&C.cats||[], emptyN = cats.filter(c=>!c.events&&!c.places).length, noEv = cats.filter(c=>!c.events).length;
+    const catHtml = !C ? '' : `<table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Категория</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">События</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Места</th></tr>
+      ${cats.map(c=>`<tr><td style="${TD}">${lrnEsc(c.name)}</td><td style="${TD};text-align:right;${c.events?'font-weight:600':'color:var(--bad)'}">${c.events}</td><td style="${TD};text-align:right;${c.places?'':'color:var(--bad)'}">${fm(c.places)}</td></tr>`).join('')}</table>`;
     // сотрудники
     const dRows = S.depts.slice().sort((x,y)=>(x.data.order||0)-(y.data.order||0)).map(d=>{ const R=S.roles.filter(r=>r.data.dept===d.id).map(r=>r.data); const q=k=>R.filter(r=>r.kind===k).reduce((t,r)=>t+(+r.qty||0),0); return { n:d.data.name, h:q('human'), g:q('digital'), f:R.reduce((t,r)=>t+(+r.filled||0),0), all:R.reduce((t,r)=>t+(+r.qty||0),0) }; });
     const top = S.roles.filter(r=>!r.data.dept).map(r=>r.data); if(top.length) dRows.unshift({ n:'Руководство', h:top.filter(r=>r.kind==='human').reduce((t,r)=>t+(+r.qty||0),0), g:top.filter(r=>r.kind==='digital').reduce((t,r)=>t+(+r.qty||0),0), f:top.reduce((t,r)=>t+(+r.filled||0),0), all:top.reduce((t,r)=>t+(+r.qty||0),0) });
@@ -6345,11 +6351,11 @@ function renderAfishaDash(panel, slug){
         ${bg('sales','Бизнес и специалисты',`0${of(short(G.biz[0]))}`,'факт / план')}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:14px">
-        <div data-go="home" style="${CARD};cursor:pointer">${H('Готовность к запуску по отделам')}${deptHtml||'<div style="color:var(--fg-muted);font-size:13px">Чек-лист запуска пуст</div>'}</div>
-        <div data-go="tasks" style="${CARD};cursor:pointer">${H(`Задачи · в работе ${act.length}${ovT?`, <span style="color:var(--bad)">просрочено ${ovT}</span>`:''}`)}
-          <table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Проект</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">В работе</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Важные</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Просрочено</th></tr>${prHtml}</table></div>
+        <div style="${CARD}">${H('Витрина сейчас')}${scNow}</div>
+        <div style="${CARD}">${H(`Витрина по категориям${C?` · без событий ${noEv} из ${cats.length}`:''}`)}${catHtml}</div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:14px">
+        <div data-go="home" style="${CARD};cursor:pointer">${H('Готовность к запуску по отделам')}${deptHtml||'<div style="color:var(--fg-muted);font-size:13px">Чек-лист запуска пуст</div>'}</div>
         <div data-go="decisions" style="${CARD};cursor:pointer">${H('Цели на 3 года')}${goals}</div>
         <div data-go="team" style="${CARD};cursor:pointer">${H(`Сотрудники · живых ${hT}, цифровых ${gT}`)}
           <table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Отдел</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Живые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Цифровые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Занято</th></tr>
@@ -6360,6 +6366,8 @@ function renderAfishaDash(panel, slug){
   };
   const sub=(key,col,fn)=>{ unsubs['fdash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
   sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x);
+  fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_showcase_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
+    .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ S.sc=j; draw(); }).catch(()=>{ S.scErr='Витрина не загрузилась'; draw(); });
 }
 // ---- Потоки Академии (Кайрат, 07.12.2026): лента года — онлайн-потоки (~13 недель), очные группы (4 мес. центр + 2 мес. практика), Bootcamp; план из «Плана выручки», факт из «Продаж» ----
 function renderAcademyFlows(panel, slug){
