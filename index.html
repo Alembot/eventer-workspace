@@ -6361,11 +6361,11 @@ function renderAfishaDash(panel, slug){
     const H3=(t,r)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px"><h3 style="margin:0;font-size:15px">${t}</h3><span style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${r||''}</span></div>`;
     // витрина: план / факт по категориям — отдельно события и места (07.12.2026)
     const sumK=k=>cats.reduce((q,c)=>q+(+c[k]||0),0);
-    const pEv=sumK('plan_ev'), pPl=sumK('plan_pl'), fEv=sumK('ev'), fPl=sumK('pl'), shN=sumK('shelves'), shF=sumK('full');
+    const pEv=C&&C.plan_total_ev||sumK('plan_ev'), pPl=C&&C.plan_total_pl||sumK('plan_pl'), fEv=sumK('ev'), fPl=sumK('pl');
     const pcE=pEv?Math.round(fEv/pEv*100):0, pcP=pPl?Math.round(fPl/pPl*100):0;
     const pP=C?pc(C.poster,C.events):0, pR=C?pc(C.price,C.events):0;
     const stat=(k,v,l,s,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:22px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11.5px;font-weight:600;white-space:nowrap">${l}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${s||''}</div></div>`;
-    const mini=(k,p,col,inner,l)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:6px;cursor:pointer">${ring(p,col,44,inner,6)}<div style="font-size:11.5px;font-weight:600;line-height:1.2">${l}</div></div>`;
+    const mini=(k,p,col,inner,l)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:5px;cursor:pointer">${ring(p,col,38,inner,5)}<div style="font-size:11px;font-weight:600;line-height:1.2">${l}</div></div>`;
     const pf=(k,title,f,p,pct_)=>`<div data-k="${k}" style="display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0">${ring(pct_,lvl(pct_,85,40),52,pct_+'%',7)}<div style="min-width:0"><div style="font-size:12.5px;font-weight:600;margin-bottom:1px">${title}</div><div style="display:flex;gap:14px">${[[C?fm(p):W,'план','var(--fg)'],[C?fm(f):W,'факт','var(--good)'],[C?(f-p>0?'+':'')+fm(f-p):W,'откл.',f<p?'var(--bad)':'var(--good)']].map(([v,l,c])=>`<div><div style="font-size:19px;font-weight:700;line-height:1.1;color:${c}">${v}</div><div style="font-size:10.5px;color:var(--fg-muted)">${l}</div></div>`).join('')}</div></div></div>`;
     const TDc='padding:3px 6px;font-size:12.5px;border-top:1px solid var(--border);white-space:nowrap';
     const dv=(f,p)=>{ const d=f-p; return `<td style="${TDc};text-align:right;font-weight:600;color:${d<0?'var(--bad)':'var(--good)'}">${d>0?'+':''}${d}</td>`; };
@@ -6373,31 +6373,32 @@ function renderAfishaDash(panel, slug){
     const SEP='border-left:1px solid var(--border)';
     const catRows = cats.map(c=>`<tr><td style="${TDc};max-width:190px;overflow:hidden;text-overflow:ellipsis;${(c.ev||c.pl)?'':'color:var(--bad)'}">${lrnEsc(c.name)}</td>
       <td style="${TDc};text-align:right;color:var(--fg-muted);${SEP}">${c.plan_ev}</td><td style="${TDc};text-align:right">${zf(c.ev)}</td>${dv(+c.ev||0,+c.plan_ev||0)}
-      <td style="${TDc};text-align:right;color:var(--fg-muted);${SEP}">${c.plan_pl}</td><td style="${TDc};text-align:right">${zf(c.pl)}</td>${dv(+c.pl||0,+c.plan_pl||0)}
-      <td style="${TDc};text-align:right;${SEP};color:${c.full<c.shelves?'var(--fg)':'var(--good)'}">${c.full}<span style="color:var(--fg-muted)"> / ${c.shelves}</span></td></tr>`).join('');
+      <td style="${TDc};text-align:right;color:var(--fg-muted);${SEP}">${c.plan_pl}</td><td style="${TDc};text-align:right">${zf(c.pl)}</td>${dv(+c.pl||0,+c.plan_pl||0)}</tr>`).join('');
     const TH2='padding:2px 6px;font-size:10.5px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600;white-space:nowrap';
     const vitrina = `<div style="${CARD};padding:12px 14px">
       ${H3('Витрина',C?'Eventer Data Base · '+new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):(S.scErr||'Загружаю…'))}
       <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:center;padding-bottom:9px;border-bottom:1px solid var(--border)">
         ${pf('cats','События',fEv,pEv,pcE)}
         ${pf('cats','Места',fPl,pPl,pcP)}
-        ${stat('cats',C?`${shF}<span style="font-size:13px;font-weight:400;color:var(--fg-muted)"> из ${shN}</span>`:W,'полок заполнено','6 и больше карточек')}
+        <div style="font-size:11px;color:var(--fg-muted);line-height:1.35;max-width:150px">разные события и места на полках категорий; план — решение 13.11</div>
       </div>
       <table data-k="cats" style="border-collapse:collapse;width:100%;margin-top:6px;cursor:pointer">
-        <tr><th></th><th colspan="3" style="${TH2};text-align:center;${SEP}">События</th><th colspan="3" style="${TH2};text-align:center;${SEP}">Места</th><th style="${TH2};text-align:right;${SEP}">Полки</th></tr>
-        <tr><th style="${TH2};text-align:left">Категория</th><th style="${TH2};text-align:right;${SEP}">План</th><th style="${TH2};text-align:right">Факт</th><th style="${TH2};text-align:right">Откл.</th><th style="${TH2};text-align:right;${SEP}">План</th><th style="${TH2};text-align:right">Факт</th><th style="${TH2};text-align:right">Откл.</th><th style="${TH2};text-align:right;${SEP}">полных</th></tr>
+        <tr><th></th><th colspan="3" style="${TH2};text-align:center;${SEP}">События</th><th colspan="3" style="${TH2};text-align:center;${SEP}">Места</th></tr>
+        <tr><th style="${TH2};text-align:left">Категория</th><th style="${TH2};text-align:right;${SEP}">План</th><th style="${TH2};text-align:right">Факт</th><th style="${TH2};text-align:right">Откл.</th><th style="${TH2};text-align:right;${SEP}">План</th><th style="${TH2};text-align:right">Факт</th><th style="${TH2};text-align:right">Откл.</th></tr>
         ${catRows}
-        <tr><td style="${TDc};font-weight:700">Всего</td><td style="${TDc};text-align:right;font-weight:700;${SEP}">${pEv}</td><td style="${TDc};text-align:right;font-weight:700">${fEv}</td>${dv(fEv,pEv)}<td style="${TDc};text-align:right;font-weight:700;${SEP}">${pPl}</td><td style="${TDc};text-align:right;font-weight:700">${fPl}</td>${dv(fPl,pPl)}<td style="${TDc};text-align:right;font-weight:700;${SEP}">${shF} / ${shN}</td></tr>
+        <tr><td style="${TDc};font-weight:700">Всего</td><td style="${TDc};text-align:right;font-weight:700;${SEP}">${pEv}</td><td style="${TDc};text-align:right;font-weight:700">${fEv}</td>${dv(fEv,pEv)}<td style="${TDc};text-align:right;font-weight:700;${SEP}">${pPl}</td><td style="${TDc};text-align:right;font-weight:700">${fPl}</td>${dv(fPl,pPl)}</tr>
       </table>
     </div>`;
     // база: события по периодам и места
     const bs=(k,v,l,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:21px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11px;color:var(--fg-muted);line-height:1.2">${l}</div></div>`;
     const baseCard = `<div data-k="events" style="${CARD};cursor:pointer;overflow:hidden">
       ${H3('В базе','')}
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px">${bs('events',C?fm(C.ev_week):W,'событий<br>эта неделя')}${bs('events',C?fm(C.ev_month):W,'событий<br>этот месяц')}${bs('events',C?fm(C.ev_3m):W,'событий<br>3 месяца')}${bs('places',C?fm(C.places):W,'мест<br>всего')}</div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-top:7px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,90,70),pP+'%','с<br>постером')}${mini('quality',pR,lvl(pR,90,70),pR+'%','с<br>ценой')}<div data-k="places" style="cursor:pointer;display:flex;align-items:center;gap:6px"><span style="font-size:21px;font-weight:700;${C&&C.owner<20?'color:var(--bad)':''}">${C?fm(C.owner):W}</span><span style="font-size:11px;color:var(--fg-muted);line-height:1.2">подтвердил<br>владелец</span></div></div>
+      <div style="font-size:11px;font-weight:600;color:var(--fg-muted);margin-bottom:2px">События с ближайшей датой</div>
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:8px">${bs('events',C?fm(C.ev_week):W,'эта<br>неделя')}${bs('events',C?fm(C.ev_month):W,'этот<br>месяц')}${bs('events',C?fm(C.ev_3m):W,'до 3<br>месяцев')}${bs('events',C?fm(C.ev_later):W,'позже<br>3 месяцев')}${bs('events',C?fm(C.events):W,'всего<br>событий')}</div>
+      <div style="display:flex;gap:14px;align-items:center;padding-top:7px;border-top:1px solid var(--border)">${mini('quality',pP,lvl(pP,90,70),pP+'%','событий<br>с постером')}${mini('quality',pR,lvl(pR,90,70),pR+'%','событий<br>с ценой')}</div>
+      <div data-k="places" style="cursor:pointer;display:flex;gap:16px;align-items:baseline;padding-top:6px;margin-top:6px;border-top:1px solid var(--border)"><span><b style="font-size:19px">${C?fm(C.places):W}</b> <span style="font-size:11.5px;color:var(--fg-muted)">мест</span></span><span><b style="font-size:19px;${C&&C.owner<20?'color:var(--bad)':''}">${C?fm(C.owner):W}</b> <span style="font-size:11.5px;color:var(--fg-muted)">подтвердил владелец (цель 20)</span></span></div>
     </div>`;
-    if(C) M.events = { t:'События и места в базе', c:tbl(['',''],[['Событий на этой неделе',fm(C.ev_week)],['Событий в этом месяце',fm(C.ev_month)],['Событий на 3 месяца',fm(C.ev_3m)],['Всего действующих событий',fm(C.events)],['Мест',fm(C.places)],['Мест подтвердил владелец',fm(C.owner)]])+'<div style="height:10px"></div>'+tbl(['Категория','События','Места'], cats.map(c=>[lrnEsc(c.name), c.events?fm(c.events):red(0), c.places?fm(c.places):red(0)]))+scSrc };
+    if(C) M.events = { t:'События и места в базе', c:tbl(['',''],[['Событий на этой неделе',fm(C.ev_week)],['Событий в этом месяце',fm(C.ev_month)],['Событий до 3 месяцев',fm(C.ev_3m)],['Событий позже 3 месяцев',fm(C.ev_later)],['Всего действующих событий',fm(C.events)],['Мест',fm(C.places)],['Мест подтвердил владелец',fm(C.owner)]])+'<div style="height:10px"></div>'+tbl(['Категория','События','Места'], cats.map(c=>[lrnEsc(c.name), c.events?fm(c.events):red(0), c.places?fm(c.places):red(0)]))+scSrc };
     // Reels и переходы
     const K = C&&C.clicks || null;
     const since = K&&K.since ? 'с '+fmtD(new Date(K.since).getTime()) : 'учёт включён 07.12';
@@ -6422,8 +6423,8 @@ function renderAfishaDash(panel, slug){
     M.reels = { t:'Хит-парад Reels · 30 дней', go:['factory','Контент-фабрика'], c: (K&&K.reels&&K.reels.length? tbl(['Ролик','Показы','Переходы','Конверсия'], K.reels.map(r=>[lrnEsc(r.title),fm(r.views),fm(r.clicks),conv(r.clicks,r.views)])) : note('Данных пока нет.'))+note('Показ — ролик хотя бы наполовину попал в кадр (один раз за сессию). Переход — нажатие на ролик, он ведёт на полку или секцию.')+(C&&C.authors&&C.authors.length?'<div style="height:10px"></div>'+tbl(['Автор','Роликов'],C.authors.map(a=>[lrnEsc(a.author),a.reels])):'') };
     M.clicks = { t:'Переходы к партнёрам · 30 дней', c: (K? tbl(['Куда','Переходов'], outBy.map(o=>[lrnEsc(o.kind),fm(o.n)]), ['Всего',fm(K.out30)]) + (K.out_top&&K.out_top.length?'<div style="height:10px"></div>'+tbl(['Событие или место','Переходов'],K.out_top.map(o=>[lrnEsc(o.ref),fm(o.n)])):'') : note('Загружаю…'))+note('Считаем нажатия «Купить билет», «Забронировать», переходы на сайты партнёров и ссылки ассистента. Учёт включён 07.12.2026.') };
     M.ads = { t:'Таргет', c: note('Здесь будут расход, охваты, клики и CPL (цена заявки) по кампаниям. Нужно подключить рекламный кабинет Meta.') };
-    M.cats = { t:'Витрина: карточки на полках', c: tbl(['Категория','События: план','факт','откл.','Места: план','факт','откл.','Полных полок'], cats.map(c=>[lrnEsc(c.name),c.plan_ev,c.ev,(c.ev-c.plan_ev),c.plan_pl,c.pl,(c.pl-c.plan_pl),c.full+' / '+c.shelves]), ['Всего',pEv,fEv,fEv-pEv,pPl,fPl,fPl-pPl,shF+' / '+shN])
-      + note('План: каждая полка страницы категории — минимум 6 карточек (решение 08.11.2026). Полки: «Афиша рекомендует», «Премьеры», полки по направлениям справочника, «С детьми», «Бесплатно». План событий — 6 на каждую полку; план мест — 6 на каждую полку, куда встают места (полки направлений и «С детьми»). Факт — сколько карточек реально встаёт на полку, но не больше 6. Полная полка — 6 и больше карточек.')+scSrc };
+    M.cats = { t:'Витрина: события и места', c: tbl(['Категория','События: план','факт','откл.','Места: план','факт','откл.'], cats.map(c=>[lrnEsc(c.name),c.plan_ev,c.ev,(c.ev-c.plan_ev),c.plan_pl,c.pl,(c.pl-c.plan_pl)]), ['Всего',pEv,fEv,fEv-pEv,pPl,fPl,fPl-pPl])
+      + note('Факт — сколько разных событий и мест стоит хотя бы на одной полке своей категории (одно событие на нескольких полках считается один раз). Места — до 12 лучших на каждой полке. План — решение 13.11.2026: на витрине одновременно около 350 событий и 300–400 мест (берём 350); по категориям план разложен пропорционально числу полок.')+scSrc };
     // правая колонка — компактно
     const side=(k,title,body)=>`<div data-k="${k}" style="${CARD};cursor:pointer">${lab(title)}${body}</div>`;
     const staffP = aT?Math.round(fT/aT*100):0;
@@ -8246,7 +8247,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612070930';
+const APP_VERSION = '202612070939';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
