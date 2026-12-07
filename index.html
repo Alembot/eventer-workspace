@@ -6202,7 +6202,7 @@ function renderAcademyDash(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
   const S = { tasks:[], launch:[], learn:[], pay:[], roles:[], depts:[], plan:null, planErr:'', bud:null, budErr:'', ops:[], fdoc:null };
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
-  const mln = n=>{ const x=(+n||0)/1e6; return (x>=100?Math.round(x):x.toFixed(1).replace('.',','))+' М'; };
+  const mln = n=>fm(n);
   const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
   const CARD='background:var(--card,rgba(128,128,128,.06));border:1px solid var(--border);border-radius:12px;padding:14px 16px';
   const BIG='border:2px solid var(--accent);border-radius:16px;padding:14px 16px;cursor:pointer;background:var(--card,rgba(128,128,128,.06))';
@@ -6229,11 +6229,12 @@ function renderAcademyDash(panel, slug){
     const yr = S.pay.filter(p=>String(p.date||'').slice(0,4)==='2027');
     const factRev = yr.reduce((q,p)=>q+(+p.amount||0),0), factCnt = yr.reduce((q,p)=>q+(+p.qty||1),0);
     const bg=(k,lab,val,sub)=>`<div data-go="${k}" style="${BIG}"><div style="font-size:13px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="font-size:34px;font-weight:700;margin-top:4px;white-space:nowrap">${val}</div><div style="font-size:12px;color:var(--fg-muted);min-height:15px">${sub||''}</div></div>`;
+    const pf=(k,lab,pl,fa,u)=>`<div data-go="${k}" style="${BIG}"><div style="font-size:13px;color:var(--fg-muted);font-weight:600">${lab}, ${u}</div><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:6px"><div><div style="font-size:11px;color:var(--fg-muted)">план</div><div style="font-size:22px;font-weight:700;white-space:nowrap">${pl}</div></div><div style="text-align:right"><div style="font-size:11px;color:var(--fg-muted)">факт</div><div style="font-size:22px;font-weight:700;white-space:nowrap">${fa}</div></div></div></div>`;
     const cpCol = L.cp==null?'':(L.cp>=85?'color:var(--good)':L.cp>=60?'color:var(--warn)':'color:var(--bad)');
     const num=(v,of,lab)=>`<div style="flex:1 1 90px;min-width:90px"><div style="font-size:26px;font-weight:700;line-height:1.1">${v}${of!=null?`<span style="font-size:13px;font-weight:400;color:var(--fg-muted)"> /${of}</span>`:''}</div><div style="font-size:11px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;margin-top:2px">${lab}</div></div>`;
     const price=(lab,v,sub)=>`<div style="flex:1 1 140px;min-width:140px;border:1px solid var(--border);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="font-size:20px;font-weight:700;margin-top:2px;white-space:nowrap">${v}</div><div style="font-size:11.5px;color:var(--fg-muted)">${sub||''}</div></div>`;
     const donut = ()=>{ if(!P) return `<div style="color:var(--fg-muted);font-size:13px">${S.planErr||'Загружаю план…'}</div>`; const R=F.map(f=>[NM[f],sm(P.rev[f])]).filter(r=>r[1]>0), T=R.reduce((q,r)=>q+r[1],0); if(!T) return '<div style="color:var(--fg-muted)">Нет данных</div>'; let a=0; const st=R.map((r,k)=>{ const f0=a/T*100; a+=r[1]; return PAL[k]+' '+f0+'% '+(a/T*100)+'%'; }).join(',');
-      return `<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div style="width:120px;height:120px;border-radius:50%;background:conic-gradient(${st});-webkit-mask:radial-gradient(circle,transparent 36px,#000 37px);mask:radial-gradient(circle,transparent 36px,#000 37px);flex:none"></div><div style="flex:1;min-width:170px">${R.map((r,k)=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:6px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PAL[k]};margin-right:6px"></span>${r[0]}</span><b>${mln(r[1])} ₸ · ${Math.round(r[1]/T*100)}%</b></div>`).join('')}</div></div>`; };
+      return `<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div style="width:120px;height:120px;border-radius:50%;background:conic-gradient(${st});-webkit-mask:radial-gradient(circle,transparent 36px,#000 37px);mask:radial-gradient(circle,transparent 36px,#000 37px);flex:none"></div><div style="flex:1;min-width:170px">${R.map((r,k)=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:6px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PAL[k]};margin-right:6px"></span>${r[0]}</span><b>${fm(r[1])} ₸ · ${Math.round(r[1]/T*100)}%</b></div>`).join('')}</div></div>`; };
     const dRows = S.depts.slice().sort((x,y)=>(x.data.order||0)-(y.data.order||0)).map(d=>{ const R=S.roles.filter(r=>r.data.dept===d.id).map(r=>r.data); const q=k=>R.filter(r=>r.kind===k).reduce((t,r)=>t+(+r.qty||0),0); return { n:d.data.name, h:q('human'), g:q('digital'), f:R.reduce((t,r)=>t+(+r.filled||0),0), all:R.reduce((t,r)=>t+(+r.qty||0),0) }; });
     const top = S.roles.filter(r=>!r.data.dept).map(r=>r.data); if(top.length) dRows.unshift({ n:'Руководство', h:top.filter(r=>r.kind==='human').reduce((t,r)=>t+(+r.qty||0),0), g:top.filter(r=>r.kind==='digital').reduce((t,r)=>t+(+r.qty||0),0), f:top.reduce((t,r)=>t+(+r.filled||0),0), all:top.reduce((t,r)=>t+(+r.qty||0),0) });
     const hT=dRows.reduce((t,r)=>t+r.h,0), gT=dRows.reduce((t,r)=>t+r.g,0), fT=dRows.reduce((t,r)=>t+r.f,0), aT=dRows.reduce((t,r)=>t+r.all,0);
@@ -6247,7 +6248,7 @@ function renderAcademyDash(panel, slug){
       const ebM=incM.map((v,i)=>v-expM[i]);
       let fI=0, fE=0; try{ const fc=budCalcFact(B, S.ops||[], (S.fdoc&&S.fdoc.manual)||{}, S.pay); fI=sm12(fc.income); fE=Object.values(fc.by).reduce((q,a)=>q+sm12(a),0)+sm12(fc.other); }catch(e){}
       const pI=sm12(incM), pE=sm12(expM), pB=pI-pE, fB=fI-fE;
-      const row=(lab,p,f,cl)=>`<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap"><span style="font-size:26px;font-weight:700;${cl||''}">${mln(p)}</span><span style="font-size:12px;color:var(--fg-muted)">план, ₸</span></div><div style="font-size:12.5px;color:var(--fg-muted)">факт: <b style="color:var(--fg)">${mln(f)}</b>${p?' · '+Math.round(f/p*100)+'%':''}</div></div>`;
+      const row=(lab,p,f,cl)=>`<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}, ₸</div><div style="display:flex;justify-content:space-between;gap:8px;margin-top:2px"><div><div style="font-size:10.5px;color:var(--fg-muted)">план</div><div style="font-size:18px;font-weight:700;white-space:nowrap;${cl||''}">${fm(p)}</div></div><div style="text-align:right"><div style="font-size:10.5px;color:var(--fg-muted)">факт</div><div style="font-size:18px;font-weight:700;white-space:nowrap">${fm(f)}</div></div></div></div>`;
       const mx=Math.max(1,...ebM.map(Math.abs));
       const bars=`<div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:6px">${ebM.map((v,i)=>`<div title="${['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'][i]}: ${mln(v)} ₸" style="flex:1;height:${Math.max(3,Math.abs(v)/mx*70)}px;background:${v>=0?'var(--good)':'var(--bad)'};border-radius:2px 2px 0 0;opacity:.85"></div>`).join('')}</div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--fg-muted);margin-top:2px"><span>янв</span><span>июн</span><span>дек</span></div>`;
       return `<div data-go="finance" style="${CARD};cursor:pointer">${H('Деньги 2027')}
@@ -6260,8 +6261,8 @@ function renderAcademyDash(panel, slug){
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px">
         ${bg('home','Старт рекламы',L.txt,L.n?`стоп-факторов открыто: ${L.n}`:'')}
         ${bg('learning','Готовность курса',`<span style="${cpCol}">${L.cp==null?'—':L.cp+'%'}</span>`,'цель 85%')}
-        ${bg('sales','Студенты 2027',`${fm(factCnt)}<span style="font-size:16px;font-weight:400;color:var(--fg-muted)"> / ${P?fm(planCnt):'…'}</span>`,'факт / план')}
-        ${bg('sales','Выручка 2027',`${mln(factRev)}<span style="font-size:16px;font-weight:400;color:var(--fg-muted)"> / ${P?mln(planRev):'…'}</span>`,'факт / план, ₸')}
+        ${pf('sales','Студенты 2027',P?fm(planCnt):'…',fm(factCnt),'чел.')}
+        ${pf('sales','Выручка 2027',P?fm(planRev):'…',fm(factRev),'₸')}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:14px">
         <div data-go="learning" style="${CARD};cursor:pointer">${H('Обучение · Event Producer онлайн')}
@@ -6273,8 +6274,8 @@ function renderAcademyDash(panel, slug){
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:14px">
         <div style="${CARD}">${H('Что сколько приносит в 2027, ₸')}${donut()}</div>
-        <div data-go="team" style="${CARD};cursor:pointer">${H(`Сотрудники · живых ${hT}, цифровых ${gT}`)}
-          <table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Отдел</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Живые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Цифровые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Занято</th></tr>
+        <div data-go="team" style="${CARD};cursor:pointer">${H('Сотрудники')}
+          <table style="border-collapse:collapse;width:100%"><tr><th style="${TD};text-align:left;color:var(--fg-muted);font-weight:600;border-top:none">Отдел</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Физические</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Цифровые</th><th style="${TD};text-align:right;color:var(--fg-muted);font-weight:600;border-top:none">Наняты</th></tr>
           ${dRows.map(r=>`<tr><td style="${TD}">${lrnEsc(r.n||'')}</td><td style="${TD};text-align:right">${r.h}</td><td style="${TD};text-align:right">${r.g}</td><td style="${TD};text-align:right">${r.f}/${r.all}</td></tr>`).join('')}
           <tr><td style="${TD};font-weight:700">Всего</td><td style="${TD};text-align:right;font-weight:700">${hT}</td><td style="${TD};text-align:right;font-weight:700">${gT}</td><td style="${TD};text-align:right;font-weight:700">${fT}/${aT}</td></tr></table></div>
       </div></div><div style="flex:0 1 300px;min-width:260px">${money}</div></div>`;
@@ -8361,7 +8362,7 @@ boot();
 
 // Автообновление (13.11.2026): установленное на iPhone приложение держит старую версию страницы.
 // При каждом возврате в приложение сверяем версию с сервером и перезагружаемся, если вышла новая.
-const APP_VERSION = '202612071024';
+const APP_VERSION = '202612071035';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
