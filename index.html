@@ -7588,8 +7588,11 @@ function fpCalendar(body, slug){
     const totEv = real.reduce((a,x)=>a+by(x[0]).length,0), totDays = real.reduce((a,x)=>a+sd(x[0]),0), totB = real.reduce((a,x)=>a+sb(x[0]),0);
     const tile=(lab,val,big)=>`<div style="padding:10px 16px;border-radius:12px;background:rgba(128,128,128,.08)"><div style="font-size:12.5px;color:var(--fg-muted)">${lab}</div><div style="font-size:${big?'30px':'22px'};font-weight:700;line-height:1.15">${val}</div></div>`;
     body.innerHTML = `<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:stretch">
-      <div style="padding:14px 24px;border-radius:14px;background:rgba(70,140,230,.14)"><div style="font-size:13px;color:var(--fg-muted)">Всего гостей за год</div><div style="font-size:46px;font-weight:800;line-height:1.1">${fm(totB)}</div><div style="font-size:12.5px;color:var(--fg-muted)">${totEv} событий · ${totDays} дней с мероприятиями</div></div>
-      ${real.map(x=>tile(x[1].split(' · ')[0]+', гостей',fm(sb(x[0])))).join('')}</div></div>
+      ${(()=>{ const cnt=list=>{ const n=t=>list.filter(e=>e.type===t&&!e.series).length, w=list.filter(e=>e.series).reduce((a,e)=>a+fpSerN(e),0); return `Фестивалей ${n('Фестиваль')} · Церемоний ${n('Церемония')} · Уикендов ${w}`; };
+        const T=(per,val,list,big)=>`<div style="padding:${big?'14px 24px':'12px 18px'};border-radius:14px;background:${big?'rgba(70,140,230,.14)':'rgba(128,128,128,.08)'}"><div style="font-size:13px;color:var(--fg-muted)">Всего гостей</div><div style="font-size:${big?'46px':'30px'};font-weight:800;line-height:1.1">${fm(val)}</div><div style="font-size:14px;font-weight:600;margin-top:2px">${per}</div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:2px">${cnt(list)}</div></div>`;
+        const all=real.reduce((a,x)=>a.concat(by(x[0])),[]);
+        return T('2028–2029',totB,all,true)+real.map(x=>T(x[1].split(' · ')[0],sb(x[0]),by(x[0]))).join(''); })()}</div></div>
+
       ${SEAS.map(([k,l])=>{ const list=by(k); return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="display:flex;gap:22px;align-items:baseline;flex-wrap:wrap">${admin?`<button class="btn ghost" data-add="${k}" style="padding:4px 10px;font-size:12.5px">+ Событие</button>`:''}<span style="font-size:14px">Событий: <b style="font-size:20px">${list.length}</b></span><span style="font-size:14px">Дней с мероприятиями: <b style="font-size:20px">${sd(k)}</b></span><span style="font-size:14px">Гостей: <b style="font-size:26px">${fm(sb(k))}</b></span></span></div>
         ${list.length?`<div style="overflow-x:auto;width:100%"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">№</th><th style="${TD}">Тип</th><th style="${TD}">Название</th><th style="${TD}">Даты</th><th style="${TD}">Дней</th><th style="${TD}">Гостей, день 1</th><th style="${TD}">День 2</th><th style="${TD}">День 3</th><th style="${TD}">Всего гостей</th>${admin?`<th style="${TD}"></th>`:''}</tr>
         ${list.map((e,n)=>{ const dcell = (e.start||!admin) ? (days(e)||'—') : `<input type="number" min="0" data-id="${e.id}" data-f="dplan" data-num="1" value="${+e.dplan||''}" style="${IN};width:56px;text-align:center"/>`;
@@ -8778,7 +8781,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612081215';
+const APP_VERSION = '202612081225';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
