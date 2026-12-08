@@ -7320,7 +7320,7 @@ const FP_ITEMS = { art:[['fee','Гонорар артиста'],['fly','Пере
     tech:[['sound','Звук: добор по райдерам'],['light','Свет: добор по райдерам'],['video','Видео и LED: добор'],['bl','Backline: добор'],['sfx','Спецэффекты: пиро, CO2, конфетти, лазеры'],['rig','Спецконструкции и подвес'],['lift','Подъёмники и погрузчики'],['stage','Сценическая крыша: аренда'],['crew','Доп. монтажники и техники'],['power','Генераторы и топливо'],['stream','Трансляция и съёмка']],
     decor:[['portal','Портал сцены и брендинг'],['vcont','Видеоконтент для LED'],['gate','Входная группа'],['artobj','Арт-объекты'],['photo','Фотозоны'],['nav','Навигация'],['brand','Брендирование зон'],['unif','Униформа'],['rfid','RFID-браслеты'],['print','Печать']],
     mkt:[['content','Контент-фабрика (Reels)'],['tgt','Таргет'],['blog','Блогеры'],['out','Наружная реклама'],['media','Медиа (ТВ, радио)'],['pr','PR'],['land','Лендинг'],['btl','BTL-акции'],['promo','Партнёрские промо: авиа, отели, такси'],['raff','Розыгрыши']],
-    hr:[['dress','Гримёрки: шатры, мебель, кондиционеры'],['cater','Кейтеринг за кулисами'],['water','Вода, напитки, полотенца'],['asec','Охрана артистов'],['gtr','Наземный транспорт'],['amed','Медицина для артистов'],['guest','Гостевой список и meet & greet'],['oth','Прочее по бытовому райдеру']],
+    hr:[['dress','Наполнение гримёрок по райдеру: еда, фрукты, цветы'],['cater','Кейтеринг за кулисами'],['water','Вода, напитки, полотенца'],['asec','Охрана артистов'],['gtr','Наземный транспорт'],['amed','Медицина для артистов'],['guest','Гостевой список и meet & greet'],['oth','Прочее по бытовому райдеру']],
     ins:[['canc','Отмена и непогода'],['nonapp','Неявка артиста'],['liab','Гражданская ответственность перед зрителями'],['equip','Оборудование и груз']],
     evo:[['hosp','Hospitality: гости, VIP-сервис'],['sec','Охрана (ЧОП)'],['med','Медицина: скорая, медпункт'],['clean','Клининг и вывоз мусора'],['perm','Разрешения и согласования'],['misc','Прочее']],
     staff:[['coord','Координаторы ивента'],['zcoord','Координаторы зон'],['intern','Стажёры'],['stew','Стюарды и ушеры'],['ctrl','Контролёры билетов'],['vol','Волонтёры'],['meal','Питание персонала']],
@@ -8254,7 +8254,7 @@ function fpMoney(body, slug, mode, only){
 }
 
 function renderDesignSchemes(panel){
-  const S=[['summer','Festival Park · Лето',960],['winter','Festival Park · Зима',960],['spring','Festival Park · Весна',960],['sound','Festival Park · Звук',960],['ads','Festival Park · Реклама',960]];
+  const S=[['summer','Festival Park · Лето',960],['winter','Festival Park · Зима',960],['spring','Festival Park · Весна',960],['sound','Festival Park · Звук',960],['ads','Festival Park · Реклама',960],['backstage','Festival Park · Backstage',960]];
   let cur=window.__schemeCur; if(!S.some(x=>x[0]===cur)) cur='summer';
   panel.innerHTML='<div class="card"><div style="font-weight:700;margin-bottom:10px">Festival Park · схемы</div><div id="schemeTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div><div id="schemeBox" style="width:100%;overflow:hidden;position:relative"><iframe id="schemeFrame" style="border:0;position:absolute;left:0;top:0;transform-origin:0 0;background:#fff" title="Схема генплана"></iframe></div><div style="margin-top:10px;font-size:12px"><a href="https://claude.ai/artifact/ENqqvNcGoPhWh9v9UfEJKs" target="_blank" rel="noopener">Баланс площадей 24 га</a> · <a href="https://claude.ai/artifact/VQadnnG3keb5bjC5mT4C3e" target="_blank" rel="noopener">Открыть в Claude</a></div></div>';
   const tabs=panel.querySelector('#schemeTabs'), box=panel.querySelector('#schemeBox'), fr=panel.querySelector('#schemeFrame');
@@ -8937,7 +8937,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082210';
+const APP_VERSION = '202612082230';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
