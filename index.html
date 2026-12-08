@@ -7291,6 +7291,10 @@ const FP_NT_DEF={ tech:{
   'Церемония':{portal:1500000,vcont:1000000,gate:500000,artobj:2000000,photo:500000,nav:300000,brand:1000000,unif:300000,rfid:0,print:300000},
   'Ивент':{portal:0,vcont:200000,gate:0,artobj:500000,photo:300000,nav:100000,brand:200000,unif:0,rfid:0,print:100000} } };
 const FP_NT_UNIT={tech:'day',decor:'event'};
+const FP_FLAG=['fp_ev_summer_05','fp_ev_summer_13'];
+const FP_MK_DEF={pf:10,pp:7,cer:5000000,ivt:1000000,fest0:3000000,sp:{content:15,tgt:30,blog:20,out:10,media:5,pr:5,land:3,btl:2,promo:5,raff:5}};
+function fpMk(asm){ const o=(asm&&asm.mk)||{}; const g=k=>(o[k]!=null&&o[k]!=='')?+o[k]:FP_MK_DEF[k]; return {pf:g('pf'),pp:g('pp'),cer:g('cer'),ivt:g('ivt'),fest0:g('fest0'),sp:Object.assign({},FP_MK_DEF.sp,o.sp||{})}; }
+function fpMkItems(asm,e,tk){ const M=fpMk(asm); let tot; if(tk>0) tot=tk*(FP_FLAG.includes(e.id)?M.pf:M.pp)/100; else if(e.type==='Церемония') tot=M.cer; else if(e.type==='Ивент') tot=M.ivt; else tot=M.fest0; const ss=Object.values(M.sp).reduce((a,v)=>a+(+v||0),0)||1; const r={}; Object.entries(M.sp).forEach(([k,v])=>{ const x=tot*(+v||0)/ss; if(x) r[k]=Math.round(x); }); return r; }
 function fpDays(e){ if(e.series) return fpSerN(e)*2; if(e.start){ if(!e.end) return 1; const d=Math.round((new Date(e.end)-new Date(e.start))/86400000)+1; return d>0?d:1; } return +e.dplan||0; }
 function fpNormDay(asm,k,type){ const t=FP_NT_TYPES.includes(type)?type:'Фестиваль'; const d=(FP_NT_DEF[k]||{})[t]||{}; const o=(asm&&asm.nt&&asm.nt[k]&&asm.nt[k][t])||{}; const r={}; Object.keys(Object.assign({},d,o)).forEach(q=>{ const v=(o[q]!=null&&o[q]!=='')?+o[q]:+(d[q]||0); if(v) r[q]=v; }); return r; }
 const FP_HR_DEF={ 'H|int':{dress:300000,cater:500000,water:50000,asec:300000,gtr:200000,amed:50000,guest:200000,oth:100000},
@@ -7349,7 +7353,8 @@ const FP_CX=[
   ['e05','Уборочная и коммунальная техника',['Уборочная техника','Снегоуборочная техника','Контейнеры и сортировка отходов']],
   ['e06','Транспорт',['Гольф-кары и электрокары','Грузовой транспорт']],
   ['e07','Безопасность и вход',['Турникеты','RFID','Видеонаблюдение','Досмотровое оборудование']],
-  ['e08','IT и связь',['Сеть Wi-Fi','Серверное оборудование','Радиосвязь']]]],
+  ['e08','IT и связь',['Сеть Wi-Fi','Серверное оборудование','Радиосвязь']],
+  ['e09','Рекламные конструкции',['Придорожный LED на пилоне 15–20 м у трассы Алматы — Конаев (двусторонний)','Медиаборды и цифровые тотемы по парку','LED над входами и экран на площади','Билборды на парковках']]]],
  ['III','Мебель, инвентарь, оснащение',[
   ['f01','Мебель (FF&E)',['Мебель лаунджей','Мебель фуд-кортов','Мебель офиса']],
   ['f02','Операционный инвентарь (OS&E)',['Униформа','Посуда и инвентарь','Навигация','Брендирование территории']]]],
@@ -7451,8 +7456,14 @@ function fpAsm(body, slug, mode){
       const TR=[['H','Headliner'],['S','Sub'],['W','Warm-up']];
       const hrT=`<table style="border-collapse:collapse;font-size:12.5px;width:100%"><tr><th style="${th}" rowspan="2">На артиста, ₸ за день</th><th style="${th}" colspan="3">Международный</th><th style="${th}" colspan="3">Местный</th></tr><tr>${FP_HR_COLS.map(([,l])=>`<th style="${th}">${l}</th>`).join('')}</tr>${FP_ITEMS.hr.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td>${FP_HR_COLS.map(([c])=>`<td style="${TD}"><input type="number" min="0" data-hrn="${c}#${k}" value="${fpHrRate(A,c,k)}" style="${IN};width:100%;min-width:62px"/></td>`).join('')}</tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого в день</td>${FP_HR_COLS.map(([c])=>`<td style="${TD};text-align:right;font-weight:700">${fm0(FP_ITEMS.hr.reduce((q,[k])=>q+fpHrRate(A,c,k),0))}</td>`).join('')}</tr></table>
         <div style="font-weight:600;font-size:13px;margin:12px 0 6px">Местных артистов в день, если в паспорте нет лайнапа</div><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Уровень</th>${FP_NT_TYPES.map(t=>`<th style="${th}">${t}</th>`).join('')}</tr>${TR.map(([t,l])=>`<tr><td style="${TD}">${l}</td>${FP_NT_TYPES.map(ty=>`<td style="${TD}"><input type="number" min="0" data-lut="${ty}|${t}" value="${fpLut(A,ty,t)}" style="${IN};width:100%;min-width:60px"/></td>`).join('')}</tr>`).join('')}</table>`;
-      return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Технический райдер</h3>${nt('tech')}</div><div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Бытовой райдер</h3>${hrT}</div><div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Декор и оформление</h3>${nt('decor')}<div style="font-size:12px;color:var(--fg-muted);margin-top:6px">Ивент — за один уикенд. Доплата за тему уикенда задаётся в паспорте серии.</div></div>`; })()+
+      return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Технический райдер</h3>${nt('tech')}</div><div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Бытовой райдер</h3>${hrT}</div><div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Декор и оформление</h3>${nt('decor')}<div style="font-size:12px;color:var(--fg-muted);margin-top:6px">Ивент — за один уикенд. Доплата за тему уикенда задаётся в паспорте серии.</div></div>`+
+      (()=>{ const M=fpMk(A); const mi=(k,v,w)=>`<input type="number" step="any" data-mk="${k}" value="${v}" style="${IN};width:${w||110}px"/>`;
+        return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Маркетинг событий</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>${R('Флагманы, % от билетов',mi('pf',M.pf,70))}${R('Платные события, % от билетов',mi('pp',M.pp,70))}${R('Фестиваль без билетов, ₸',mi('fest0',M.fest0))}${R('Церемония, ₸',mi('cer',M.cer))}${R('Ивент, ₸ за уикенд',mi('ivt',M.ivt))}</div>
+        <div><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Канал</th><th style="${th}">Доля, %</th></tr>${FP_ITEMS.mkt.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td><td style="${TD}"><input type="number" step="any" data-mks="${k}" value="${M.sp[k]||0}" style="${IN};width:100%;min-width:56px"/></td></tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${Object.values(M.sp).reduce((q,v)=>q+(+v||0),0)}%</td></tr></table></div></div></div>`; })(); })()+
     `</div>`;
+    body.querySelectorAll('[data-mk]').forEach(i=>i.onchange=()=>saveAsm({mk:Object.assign({},a().mk||{},{[i.dataset.mk]:+i.value||0})}));
+    body.querySelectorAll('[data-mks]').forEach(i=>i.onchange=()=>{ const x=Object.assign({},a().mk||{}); x.sp=Object.assign({},(x.sp||FP_MK_DEF.sp),{[i.dataset.mks]:+i.value||0}); saveAsm({mk:x}); });
     body.querySelectorAll('[data-hrn]').forEach(i=>i.onchange=()=>{ const [t,k]=i.dataset.hrn.split('#'); const x=JSON.parse(JSON.stringify(a().hrn||{})); x[t]=x[t]||{}; x[t][k]=+i.value||0; saveAsm({hrn:x}); });
     body.querySelectorAll('[data-lut]').forEach(i=>i.onchange=()=>{ const [ty,t]=i.dataset.lut.split('|'); const x=JSON.parse(JSON.stringify(a().lut||{})); x[ty]=x[ty]||{}; x[ty][t]=+i.value||0; saveAsm({lut:x}); });
     body.querySelectorAll('[data-nt]').forEach(i=>i.onchange=()=>{ const [g,t,k]=i.dataset.nt.split('|'); const x=JSON.parse(JSON.stringify(a().nt||{})); x[g]=x[g]||{}; x[g][t]=x[g][t]||{}; x[g][t][k]=+i.value||0; saveAsm({nt:x}); });
@@ -7603,6 +7614,7 @@ function fpCards(body, slug){
       const row=(l,inner)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--border)"><span>${l}</span><span>${inner}</span></div>`;
       const xi0=JSON.parse(JSON.stringify((fins[cur]||{}).xi||{})), xd0=JSON.parse(JSON.stringify((fins[cur]||{}).xd||{}));
       const xiD=JSON.parse(JSON.stringify(xi0)); Object.keys(FP_NT_DEF).concat(['hr']).forEach(g=>{ if(!xiD[g]||!Object.keys(xiD[g]).length){ const nm=fpNormItems(asmD,e,g,c); if(nm) xiD[g]=nm; } });
+      if(!xiD.mkt||!Object.keys(xiD.mkt).length){ const ff=fins[cur]||{}; let tk0=0; if(ff.tmode==='fest'&&ff.tf&&Array.isArray(ff.tf.z)) tk0=fpTfCalc(ff.tf,nd).rev; else if(ff.tg&&Array.isArray(ff.tg.cats)) tk0=ff.tg.cats.reduce((q,x)=>q+(+x.pq||0)*(+x.pp||0)+(x.caps||[]).reduce((a2,y)=>a2+(+y||0),0)*(+x.pct||0)/100*(+x.pr||0),0); xiD.mkt=fpMkItems(asmD,e,tk0); }
       const EG=[['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['evo','Прочие расходы']];
       const gsum=g=>Object.values(xiD[g]||{}).reduce((a,v)=>a+(+v||0),0);
       const op=window.__asmOpen||'';
@@ -7791,17 +7803,19 @@ function fpMoney(body, slug, mode, only){
   const tshOf = (e,f)=> (f.tsh!=null&&f.tsh!=='') ? +f.tsh : (e.entry==='Платный'?100:0);
   const xown = (e,a)=>{ const f=fin[e.id]||{}; const xi=f.xi&&f.xi[a]; return !!(xi&&Object.keys(xi).length); };
   const xval = (e,a)=>{ const v=xval1(e,a); return e.series?v*fpSerN(e)+(a==='decor'?fpSerAdd(e):0):v; };
-  const xval1 = (e,a)=>{ const f=fin[e.id]||{}; if(a==='art'){ const lf=luFees(e); if(lf!=null) return lf; } if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); const nm=fpNormItems(asm,e,a,cards[e.id]); if(nm) return Object.values(nm).reduce((q,v)=>q+v,0); return 0; };
+  const xval1 = (e,a)=>{ const f=fin[e.id]||{}; if(a==='art'){ const lf=luFees(e); if(lf!=null) return lf; } if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); if(a==='mkt') return Object.values(fpMkItems(asm,e,tix(e).tk||0)).reduce((q,v)=>q+v,0); const nm=fpNormItems(asm,e,a,cards[e.id]); if(nm) return Object.values(nm).reduce((q,v)=>q+v,0); return 0; };
   const cgOf = (e,k)=>{ const f=fin[e.id]||{}; const v=f.cg&&f.cg[k]; return (v!=null&&v!=='')?+v:CG(k); };
   const isCg = e=>{ const f=fin[e.id]||{}; return !!(f.cg&&Object.keys(f.cg).length); };
   const cpOf = e=>{ const f=fin[e.id]||{}; if(f.cp!=null&&f.cp!=='') return +f.cp; return asm&&asm.cp!=null?+asm.cp:5; };
-  function inc(e){ const f=fin[e.id]||{}, v=vis(e), r={};
+  function tix(e){ const f=fin[e.id]||{}, v=vis(e), r={};
     const tcl=Array.isArray(f.tc)?f.tc:[];
     const sdn=c=>(c.cap!=null&&c.cap!=='')?(+c.cap||0)*((c.pct===''||c.pct==null)?100:(+c.pct||0))/100:(+c.qty||0);
     if(f.tmode==='fest'&&f.tf&&Array.isArray(f.tf.z)){ const T=fpTfCalc(f.tf,nd(e)); r.tq=T.pq+T.dsum; r.tk=T.rev; }
     else if(f.tg&&Array.isArray(f.tg.cats)&&f.tg.cats.length){ const cs=f.tg.cats; r.tq=cs.reduce((q,c)=>q+(+c.pq||0)+(c.caps||[]).reduce((a,x)=>a+(+x||0),0)*(+c.pct||0)/100,0); r.tk=cs.reduce((q,c)=>q+(+c.pq||0)*(+c.pp||0)+(c.caps||[]).reduce((a,x)=>a+(+x||0),0)*(+c.pct||0)/100*(+c.pr||0),0); }
     else if(Array.isArray(f.td)||Array.isArray(f.tz)){ const dd=Array.isArray(f.td)?f.td:DDAYS, zz=(Array.isArray(f.tz)&&f.tz.length)?f.tz:DZONES; r.tq=dd.reduce((q,d)=>q+(+d.cap||0)*(d.pct===''||d.pct==null?100:(+d.pct||0))/100,0); const ws=zz.reduce((q,z)=>q+(+z.sh||0),0); r.tk=r.tq*(ws?zz.reduce((q,z)=>q+(+z.sh||0)*(+z.pr||0),0)/ws:0); }
     else if(tcl.some(c=>sdn(c)>0)){ r.tq=tcl.reduce((q,c)=>q+sdn(c),0); r.tk=tcl.reduce((q,c)=>q+sdn(c)*(+c.pr||0),0); } else { r.tq=v*tshOf(e,f)/100; r.tk=r.tq*(+f.tp||0); }
+    return r; }
+  function inc(e){ const f=fin[e.id]||{}, v=vis(e), r=tix(e);
     STR.forEach(([k])=>{ if(k==='act') return; const [sh,ck]=Ao(e,k); r[k]=v*sh/100*ck; });
     r.act=0; r.actcg=0; actList(e).forEach(a=>{ const q=v*a.sh/100*a.ck; r.act+=q; r.actcg+=q*a.cg/100; });
     r.spbase=ART.reduce((q,a)=>q+xval(e,a[0]),0)*(1+cpOf(e)/100); r.spcov=false;
@@ -7899,7 +7913,7 @@ function fpMoney(body, slug, mode, only){
     const BI=IN+';width:150px;font-size:15px;padding:6px 8px';
     const {ov,close}=mkOv();
     let base=0; if(cont){ const x=exp(e); base=ART.reduce((q,[a])=>q+x[a],0); }
-    const cur={}; let fromNorm=false; if(!cont){ Object.entries((f.xi&&f.xi[k])||{}).forEach(([q,v])=>cur[q]=v); if(!Object.keys(cur).length){ const nm=fpNormItems(asm,e,k,cards[e.id]); if(nm&&Object.keys(nm).length){ Object.assign(cur,nm); fromNorm=true; } } }
+    const cur={}; let fromNorm=false; if(!cont){ Object.entries((f.xi&&f.xi[k])||{}).forEach(([q,v])=>cur[q]=v); if(!Object.keys(cur).length){ const nm=k==='mkt'?fpMkItems(asm,e,tix(e).tk||0):fpNormItems(asm,e,k,cards[e.id]); if(nm&&Object.keys(nm).length){ Object.assign(cur,nm); fromNorm=true; } } }
     const snap=()=>{ ov.querySelectorAll('[data-ik]').forEach(i=>{ cur[i.dataset.ik]=i.value===''?'':(+i.value||0); }); };
     const tt=tpl&&tpl.t&&tpl.t[e.type]&&+tpl.t[e.type][k];
     const total=()=>Object.values(cur).reduce((q,v)=>q+(+v||0),0);
@@ -8937,7 +8951,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082230';
+const APP_VERSION = '202612082250';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
