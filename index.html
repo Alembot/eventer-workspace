@@ -8216,9 +8216,9 @@ function fpMoney(body, slug, mode, only){
 }
 
 function renderDesignSchemes(panel){
-  const S=[['general','Общая 24 га',1190],['summer','Festival Park · лето',720],['winter','Зима',720],['spring','Весна (Наурыз)',720],['sound','Звук и LED',720]];
-  let cur=window.__schemeCur||'general';
-  panel.innerHTML='<div class="card"><div style="font-weight:700;margin-bottom:10px">Схема генплана 24 га</div><div id="schemeTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div><div id="schemeBox" style="width:100%;overflow:hidden;position:relative"><iframe id="schemeFrame" style="border:0;position:absolute;left:0;top:0;transform-origin:0 0;background:#fff" title="Схема генплана"></iframe></div><div style="margin-top:10px;font-size:12px"><a href="https://claude.ai/artifact/ENqqvNcGoPhWh9v9UfEJKs" target="_blank" rel="noopener">Баланс площадей 24 га</a> · <a href="https://claude.ai/artifact/VQadnnG3keb5bjC5mT4C3e" target="_blank" rel="noopener">Открыть в Claude</a></div></div>';
+  const S=[['summer','Festival Park · Лето',960],['winter','Festival Park · Зима',960],['spring','Festival Park · Весна',960],['sound','Festival Park · Звук',960],['ads','Festival Park · Реклама',960]];
+  let cur=window.__schemeCur; if(!S.some(x=>x[0]===cur)) cur='summer';
+  panel.innerHTML='<div class="card"><div style="font-weight:700;margin-bottom:10px">Festival Park · схемы</div><div id="schemeTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div><div id="schemeBox" style="width:100%;overflow:hidden;position:relative"><iframe id="schemeFrame" style="border:0;position:absolute;left:0;top:0;transform-origin:0 0;background:#fff" title="Схема генплана"></iframe></div><div style="margin-top:10px;font-size:12px"><a href="https://claude.ai/artifact/ENqqvNcGoPhWh9v9UfEJKs" target="_blank" rel="noopener">Баланс площадей 24 га</a> · <a href="https://claude.ai/artifact/VQadnnG3keb5bjC5mT4C3e" target="_blank" rel="noopener">Открыть в Claude</a></div></div>';
   const tabs=panel.querySelector('#schemeTabs'), box=panel.querySelector('#schemeBox'), fr=panel.querySelector('#schemeFrame');
   function fit(){
     const it=S.find(x=>x[0]===cur)||S[0];
@@ -8899,7 +8899,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082015';
+const APP_VERSION = '202612082040';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
