@@ -7367,7 +7367,8 @@ function fpCards(body, slug){
   const luCnt = c=>((c&&c.lu)||[]).reduce((a,r)=>a+(+r.n||0),0);
   async function save(id, patch){ const c=Object.assign({}, cards[id]||{}, patch); cards[id]=c;
     try{ await db.collection('fin_fp').doc('fpcard_'+id).set(Object.assign({}, c, {direction:'finance',dir:slug,kind:'card',ev:id,ts:Date.now()})); }catch(e){ alert('Не сохранилось'); } }
-  function list(){
+  const topNav=(on)=>{ const b=body.parentElement&&body.parentElement.querySelector('[data-s]'); if(b&&b.parentElement) b.parentElement.style.display=on?'':'none'; };
+  function list(){ topNav(true);
     const by = k=>evs.filter(e=>e.season===k).sort((a,b)=>(a.start||'9999').localeCompare(b.start||'9999')||(a.order||0)-(b.order||0));
     const nAp = evs.filter(e=>(cards[e.id]||{}).st==='appr').length;
     body.innerHTML = `<div class="card" style="margin-bottom:12px"><div style="font-size:14px">Событий: <b style="font-size:20px">${evs.length}</b> · утверждено: <b style="font-size:20px">${nAp}</b></div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">В таблицы Доходы, Расходы и P&amp;L попадают только утверждённые паспорта.</div></div>`+
@@ -7380,6 +7381,7 @@ function fpCards(body, slug){
   document.addEventListener('fp-open-lu',window.__fpOpenLu);
   function card(){
     const e=evs.find(x=>x.id===cur); if(!e){ cur=null; return list(); }
+    topNav(false);
     const c=cards[cur]||{}, ap=c.st==='appr', con=c.c||{}, lu=Array.isArray(c.lu)?c.lu:[];
     const nd=Math.max(1,Math.min(3,days(e)||1));
     const SB=[['con','Концепция'],['lu','Line-up'],['inc','Доходы'],['exp','Расходы'],['pl','P&L события'],['asm','Допущения'],['risk','Карта рисков']];
@@ -8744,7 +8746,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612081015';
+const APP_VERSION = '202612081025';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
