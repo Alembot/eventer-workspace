@@ -8074,8 +8074,8 @@ function fpMoney(body, slug, mode, only){
     const mkB=sx('mkt');
     const mktCard=`<div style="${CARD};min-width:0"><h4 style="margin:0 0 2px;font-size:15px">Маркетинг</h4><div style="font-size:12px;color:var(--fg-muted)">цель к открытию</div>${kv('Подписчики в соцсетях','— / 1 000 000')}${kv('Охват в месяц','—')}${kv('Reels в месяц','—')}${kv('Бюджет маркетинга',fmM(mkB))}${kv('Стоимость привлечения гостя',viewers&&mkB?fm(mkB/viewers)+' ₸':'—')}</div>`;
     return `<div style="display:grid;grid-template-columns:0.8fr 1fr 1fr 1fr;grid-template-rows:auto auto;gap:8px 12px;margin-bottom:12px">
-      ${small('capex','CAPEX','$'+fm(CAPU/1e6)+' М')}${tile('Всего гостей',fm(viewers))}${tile('Всего билетов',fm(seatsAll),'продано 0')}${tile('Средняя стоимость билета',tq?fm(tk/tq)+' ₸':'—')}
-      ${small('roi','Окупаемость',pay==null?'—':pay.toFixed(1).replace('.',',')+' года')}${tile('Доходы',fmM(totI),'','inc')}${tile('Расходы',fmM(totE),'','exp')}${tile('Валовая прибыль',fmM(prof))}</div>
+      ${small('capex','CAPEX','$'+fm(CAPU/1e6)+' М')}${tile('Валовая прибыль',fmM(prof))}${tile('Доходы',fmM(totI),'','inc')}${tile('Расходы',fmM(totE),'','exp')}
+      ${small('roi','Окупаемость',pay==null?'—':pay.toFixed(1).replace('.',',')+' года')}${tile('Всего гостей',fm(viewers))}${tile('Всего билетов',fm(seatsAll),'продано 0')}${tile('Средняя стоимость билета',tq?fm(tk/tq)+' ₸':'—')}</div>
       <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px">${evCard}${seaCards}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">${staffCard}${mktCard}</div>`;
   }
@@ -8883,7 +8883,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612081930';
+const APP_VERSION = '202612081935';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
