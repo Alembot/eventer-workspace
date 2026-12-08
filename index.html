@@ -7574,11 +7574,13 @@ function fpCards(body, slug){
   function list(){ topNav(true);
     const by = k=>evs.filter(e=>e.season===k).sort((a,b)=>fpRank(a)-fpRank(b)||(a.start||'9999').localeCompare(b.start||'9999')||(a.order||0)-(b.order||0));
     const nAp = evs.filter(e=>(cards[e.id]||{}).st==='appr').length;
-    body.innerHTML = `<div class="card" style="margin-bottom:12px"><div style="font-size:14px">Событий: <b style="font-size:20px">${evs.length}</b> · утверждено: <b style="font-size:20px">${nAp}</b></div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:4px">В таблицы Доходы, Расходы и P&amp;L попадают только утверждённые паспорта.</div></div>`+
-    SEAS.map(([k,l])=>{ const L=by(k); if(!L.length) return ''; return `<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px">${l}</h3><table style="border-collapse:collapse;font-size:13px;width:100%"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">№</th><th style="${TD};text-align:left">Название</th><th style="${TD}">Тип</th><th style="${TD}">Дней</th><th style="${TD}">Артистов</th><th style="${TD}">Line-up, ₸</th><th style="${TD}">Статус</th></tr>`+
-      L.map((e,n)=>{ const c=cards[e.id]||{}; const ap=c.st==='appr'; return `<tr data-open="${e.id}" style="cursor:pointer"><td style="${TD};text-align:center">${n+1}</td><td style="${TD};color:#2f6fd0">${esc(e.name||'без названия')}${e.series?` · ${fpSerN(e)} уикендов`:''}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD};text-align:center">${days(e)||'—'}</td><td style="${TD};text-align:center">${luCnt(c)||'—'}</td><td style="${TD};text-align:right">${luSum(c)?fm(luSum(c)):'—'}</td><td style="${TD};text-align:center;font-weight:600;color:${ap?'#2a9d55':'var(--fg-muted)'}">${ap?'утверждено':'черновик'}</td></tr>`; }).join('')+`</table></div>`; }).join('');
+    body.innerHTML = `<div class="card" style="margin-bottom:12px"><div style="font-size:14px">Событий: <b style="font-size:20px">${evs.length}</b> · утверждено: <b style="font-size:20px">${nAp}</b></div></div><div id="fpPl"></div>`;
+    fpMoney(body.querySelector('#fpPl'), slug, 'plist');
     body.querySelectorAll('[data-open]').forEach(r=>r.onclick=()=>{ cur=r.dataset.open; card(); });
   }
+  if(window.__fpOpenCard) document.removeEventListener('fp-open-card',window.__fpOpenCard);
+  window.__fpOpenCard=ev=>{ if(!body.isConnected) return; cur=ev.detail; card(); };
+  document.addEventListener('fp-open-card',window.__fpOpenCard);
   if(window.__fpOpenLu) document.removeEventListener('fp-open-lu',window.__fpOpenLu);
   window.__fpOpenLu=ev=>{ if(!body.isConnected) return; cur=ev.detail; sec='lu'; card(); const t=body.querySelector('#cdLuTot'); if(t){ t.scrollIntoView({block:'center',behavior:'smooth'}); t.style.transition='background .3s'; t.style.background='rgba(255,200,0,.35)'; setTimeout(()=>{ t.style.background=''; },1600); } };
   document.addEventListener('fp-open-lu',window.__fpOpenLu);
@@ -8226,6 +8228,17 @@ function fpMoney(body, slug, mode, only){
     const totI=sum(allEv,e=>inc(e).total), totE=sum(allEv,e=>exp(e).total), totP=totI-totE;
     let h='';
     if(mode==='dash'){ body.innerHTML=dashHtml(allEv,totI,totE); body.querySelectorAll('[data-dk]').forEach(el=>el.onclick=()=>dashModal(el.dataset.dk)); body.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ const g=el.dataset.go; if(g==='team') location.hash='#'+slug+'/team'; else { window.__fpSub=g; location.hash='#'+slug+'/festival'; } }); return; }
+    if(mode==='plist'){
+      const PT=`${TD};background:rgba(128,128,128,.08);font-weight:600;white-space:nowrap`;
+      body.innerHTML=SEAS.map(([k,l])=>{ const L=by(k); if(!L.length) return '';
+        const rows=L.map((e,n)=>{ const i=inc(e), x=exp(e), p=i.total-x.total, ap=(cards[e.id]||{}).st==='appr';
+          return `<tr data-pop="${e.id}" style="cursor:pointer"><td style="${TD};text-align:center">${n+1}</td><td style="${TD};color:#2f6fd0;max-width:230px">${esc(e.name||'без названия')}${e.series?` <span style="color:var(--fg-muted)">· ${fpSerN(e)} уик.</span>`:''}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD};text-align:center">${days(e)||'—'}</td><td style="${TD};text-align:right">${fm(vis(e))}</td><td style="${TD};text-align:right">${fm(i.total)}</td><td style="${TD};text-align:right">${fm(x.total)}</td><td style="${TD};text-align:right;font-weight:700;color:${p<0?'#d9534f':'inherit'}">${fm(p)}</td><td style="${TD};text-align:center;font-weight:600;color:${ap?'#2a9d55':'var(--fg-muted)'}">${ap?'утверждён':'черновик'}</td></tr>`; }).join('');
+        const si=sum(L,e=>inc(e).total), se=sum(L,e=>exp(e).total);
+        return `<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px">${l}</h3><table style="border-collapse:collapse;font-size:13px;table-layout:fixed;width:980px;max-width:100%"><colgroup>${[34,240,100,52,90,120,120,120,104].map(w=>`<col style="width:${w}px">`).join('')}</colgroup><tr><th style="${PT}">№</th><th style="${PT};text-align:left">Название</th><th style="${PT}">Тип</th><th style="${PT}">Дней</th><th style="${PT}">Гостей</th><th style="${PT}">Доходы, ₸</th><th style="${PT}">Расходы, ₸</th><th style="${PT}">Прибыль, ₸</th><th style="${PT}">Паспорт</th></tr>${rows}
+        <tr><td ${TL} colspan="4">Итого</td><td ${TT}>${fm(sum(L,vis))}</td><td ${TT}>${fm(si)}</td><td ${TT}>${fm(se)}</td><td ${TT}>${fm(si-se)}</td><td ${TT}></td></tr></table></div>`; }).join('');
+      body.querySelectorAll('[data-pop]').forEach(r=>r.onclick=()=>document.dispatchEvent(new CustomEvent('fp-open-card',{detail:r.dataset.pop})));
+      return;
+    }
     if(mode==='inc'){
       const SRC=[['tk','Билеты'],['sp','Спонсорство'],['fb','Еда и напитки'],['tr','Торговля и мерч'],['act','Платные активности'],['adv','Реклама'],['pk','Парковка']];
       const EVL=only?allEv.filter(e=>e.id===only):allEv;
@@ -8326,7 +8339,7 @@ function fpMoney(body, slug, mode, only){
   }
   body.innerHTML='<div class="empty">Загрузка…</div>';
   if(mode==='dash'){ unsubs['fp-hrr']=db.collection('hr_roles').where('direction','==',slug).onSnapshot(sn=>{ hrR=sn.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{}); unsubs['fp-hrd']=db.collection('hr_depts').where('direction','==',slug).onSnapshot(sn=>{ hrD=sn.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{}); }
-  const UK=only?('fpc-'+mode+'-'):'fp-'; if(only) [UK+'events',UK+'fin'].forEach(k=>{ if(unsubs[k]){ try{unsubs[k]()}catch(e){} } });
+  const UK=(only||mode==='plist')?('fpc-'+mode+'-'):'fp-'; if(only||mode==='plist') [UK+'events',UK+'fin'].forEach(k=>{ if(unsubs[k]){ try{unsubs[k]()}catch(e){} } });
   unsubs[UK+'events']=db.collection('fp_events').where('direction','==',slug).onSnapshot(s=>{ evs=s.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{});
   unsubs[UK+'fin']=db.collection('fin_fp').where('direction','==','finance').onSnapshot(s=>{ fin={}; cards={}; asm=null; tpl=null; dirDoc=null; adsDoc=null; s.docs.forEach(d=>{ const x=d.data(); if(x.dir!==slug) return; if(x.kind==='dir') dirDoc=x; else if(x.kind==='ads') adsDoc=x; else if(x.kind==='asm') asm=x; else if(x.kind==='tpl') tpl=x; else if(x.kind==='card') cards[x.ev]=x; else if(x.ev) fin[x.ev]=x; }); draw(); },()=>{});
 }
@@ -9015,7 +9028,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612090025';
+const APP_VERSION = '202612090040';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
