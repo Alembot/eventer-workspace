@@ -7312,10 +7312,18 @@ function fpArtistDays(asm,e,card){ const L=card&&Array.isArray(card.lu)?card.lu:
 const FP_INS_DEF={canc:3,nonapp:3,liab:[300000,150000,50000],equip:[200000,100000,30000]};
 function fpIns(asm){ const o=(asm&&asm.ins)||{}; const d=FP_INS_DEF; const arr=(k)=>d[k].map((v,i)=>(o[k]&&o[k][i]!=null&&o[k][i]!=='')?+o[k][i]:v); return {canc:(o.canc!=null&&o.canc!=='')?+o.canc:d.canc, nonapp:(o.nonapp!=null&&o.nonapp!=='')?+o.nonapp:d.nonapp, liab:arr('liab'), equip:arr('equip')}; }
 function fpInsItems(asm,e,base,art){ const I=fpIns(asm); const ti=Math.max(0,FP_NT_TYPES.indexOf(e.type)); const dd=e.series?2:fpDays(e); const r={}; const c=base*I.canc/100, n=art*I.nonapp/100, l=I.liab[ti]*dd, q=I.equip[ti]*dd; if(c) r.canc=Math.round(c); if(n) r.nonapp=Math.round(n); if(l) r.liab=l; if(q) r.equip=q; return r; }
+const FP_EVO_DEF={ secF:[10,6,4], secK:4, secR:20000, medB:10000, medR:150000, medP:[100000,60000,30000], clnG:150, clnF:[200000,100000,50000], hosp:[1000000,500000,100000], perm:[500000,300000,50000], misc:[300000,150000,50000] };
+function fpEvoP(asm){ const o=(asm&&asm.evn)||{}; const r={}; Object.entries(FP_EVO_DEF).forEach(([k,d])=>{ if(Array.isArray(d)) r[k]=d.map((v,i)=>(o[k]&&o[k][i]!=null&&o[k][i]!=='')?+o[k][i]:v); else r[k]=(o[k]!=null&&o[k]!=='')?+o[k]:d; }); return r; }
+function fpEvoItems(asm,e){ const P=fpEvoP(asm); const ti=Math.max(0,FP_NT_TYPES.indexOf(e.type)); const dd=e.series?2:fpDays(e); const g=fpGuestsDay(e); const r={};
+  r.sec=Math.ceil(P.secF[ti]+P.secK*g/1000)*P.secR*dd;
+  r.med=(Math.max(1,Math.ceil(g/(P.medB||1)))*P.medR+P.medP[ti])*dd;
+  r.clean=Math.round((g*P.clnG+P.clnF[ti])*dd);
+  r.hosp=P.hosp[ti]*dd; r.perm=P.perm[ti]; r.misc=P.misc[ti]*dd;
+  Object.keys(r).forEach(k=>{ if(!r[k]) delete r[k]; }); return r; }
 const FP_ST_DEF={ coord:{f:[3,2,1],k:0,r:40000}, zcoord:{f:[8,4,2],k:0,r:25000}, intern:{f:[4,2,1],k:0,r:10000}, stew:{f:[0,0,0],k:8,r:15000}, ctrl:{f:[0,0,0],k:4,r:15000}, vol:{f:[0,0,0],k:3,r:5000}, meal:{r:3000} };
 function fpSt(asm,q){ const d=FP_ST_DEF[q]||{}; const o=(asm&&asm.stn&&asm.stn[q])||{}; const f=(d.f||[0,0,0]).map((v,i)=>(o.f&&o.f[i]!=null&&o.f[i]!=='')?+o.f[i]:v); return {f, k:(o.k!=null&&o.k!=='')?+o.k:(d.k||0), r:(o.r!=null&&o.r!=='')?+o.r:(d.r||0)}; }
 function fpGuestsDay(e){ if(e.series) return fpSerBase(e)/2; const n=Math.max(1,Math.min(3,fpDays(e)||1)); return [1,2,3].slice(0,n).reduce((a,k)=>a+(+e['d'+k]||0),0)/n; }
-function fpNormItems(asm,e,k,card){ if(k==='staff'){ const ti=Math.max(0,FP_NT_TYPES.indexOf(e.type)); const dd=e.series?2:fpDays(e); const g=fpGuestsDay(e)/1000; const r={}; let ppl=0; FP_ITEMS.staff.forEach(([q])=>{ if(q==='meal'||(q==='ctrl'&&e.entry==='Бесплатный')) return; const S=fpSt(asm,q); const n=Math.ceil(S.f[ti]+S.k*g); ppl+=n; const v=n*S.r*dd; if(v) r[q]=v; }); const m=ppl*fpSt(asm,'meal').r*dd; if(m) r.meal=m; return r; }
+function fpNormItems(asm,e,k,card){ if(k==='evo') return fpEvoItems(asm,e); if(k==='staff'){ const ti=Math.max(0,FP_NT_TYPES.indexOf(e.type)); const dd=e.series?2:fpDays(e); const g=fpGuestsDay(e)/1000; const r={}; let ppl=0; FP_ITEMS.staff.forEach(([q])=>{ if(q==='meal'||(q==='ctrl'&&e.entry==='Бесплатный')) return; const S=fpSt(asm,q); const n=Math.ceil(S.f[ti]+S.k*g); ppl+=n; const v=n*S.r*dd; if(v) r[q]=v; }); const m=ppl*fpSt(asm,'meal').r*dd; if(m) r.meal=m; return r; }
   if(k==='hr'){ const ad=fpArtistDays(asm,e,card); const r={}; FP_ITEMS.hr.forEach(([q])=>{ const v=FP_HR_COLS.reduce((a,[c])=>a+ad[c]*fpHrRate(asm,c,q),0); if(v) r[q]=v; }); return r; }
   if(!FP_NT_DEF[k]) return null; const dd=FP_NT_UNIT[k]==='event'?1:(e.series?2:fpDays(e)); const D=fpNormDay(asm,k,e.type); const r={}; Object.entries(D).forEach(([q,v])=>r[q]=v*dd); return r; }
 function fpRank(e){ return ({'Церемония':0,'Фестиваль':1,'Ивент':2})[e.type]??1; }
@@ -7469,6 +7477,10 @@ function fpAsm(body, slug, mode){
         return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Дополнительный персонал</h3><table style="border-collapse:collapse;font-size:12.5px;width:100%"><tr><th style="${th}" rowspan="2">Роль</th><th style="${th}" colspan="3">Людей в день</th><th style="${th}" rowspan="2">+ на 1 000 гостей</th><th style="${th}" rowspan="2">Ставка за смену, ₸</th></tr><tr>${TT.map(t=>`<th style="${th}">${t}</th>`).join('')}</tr>
         ${FP_ITEMS.staff.filter(([q])=>q!=='meal').map(([q,l])=>{ const S=fpSt(A,q); return `<tr><td style="${TD}">${esc(l)}</td>${[0,1,2].map(i=>`<td style="${TD}">${si(`data-st="${q}|f|${i}"`,S.f[i])}</td>`).join('')}<td style="${TD}">${si(`data-st="${q}|k"`,S.k)}</td><td style="${TD}">${si(`data-st="${q}|r"`,S.r,80)}</td></tr>`; }).join('')}
         <tr><td style="${TD}">Питание персонала, ₸ на человека в смену</td><td style="${TD}" colspan="4"></td><td style="${TD}">${si('data-st="meal|r"',fpSt(A,'meal').r,80)}</td></tr></table></div>`; })()+
+      (()=>{ const P=fpEvoP(A); const ei=(a2,v,w)=>`<input type="number" step="any" ${a2} value="${v}" style="${IN};width:${w||90}px"/>`; const row3=(k,l)=>`<tr><td style="${TD}">${l}</td>${[0,1,2].map(i=>`<td style="${TD}">${ei(`data-ev="${k}|${i}"`,P[k][i])}</td>`).join('')}</tr>`;
+        return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Прочие расходы</h3><div style="display:grid;grid-template-columns:1fr;gap:10px"><div style="display:grid;grid-template-columns:1fr 1fr;column-gap:16px">
+        ${R('Охрана: человек на 1 000 гостей',ei('data-ev="secK"',P.secK,70))}${R('Охрана: ставка за смену, ₸',ei('data-ev="secR"',P.secR))}${R('Скорая: бригада на N гостей',ei('data-ev="medB"',P.medB))}${R('Скорая: бригада в день, ₸',ei('data-ev="medR"',P.medR))}${R('Клининг: ₸ на гостя',ei('data-ev="clnG"',P.clnG,70))}</div>
+        <div><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}"></th>${FP_NT_TYPES.map(t=>`<th style="${th}">${t}</th>`).join('')}</tr>${row3('secF','Охрана: базовый пост, чел. в день')}${row3('medP','Медпункт, ₸ в день')}${row3('clnF','Клининг: база, ₸ в день')}${row3('hosp','Hospitality, VIP-сервис, ₸ в день')}${row3('perm','Разрешения, ₸ за событие')}${row3('misc','Прочее, ₸ в день')}</table></div></div></div>`; })()+
       (()=>{ const I=fpIns(A); const ii=(a2,v,w)=>`<input type="number" step="any" ${a2} value="${v}" style="${IN};width:${w||90}px"/>`;
         return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Страхование</h3>${R('Отмена и непогода, % от бюджета события',ii('data-in="canc"',I.canc,70))}${R('Неявка артиста, % от гонораров артистов',ii('data-in="nonapp"',I.nonapp,70))}
         <table style="border-collapse:collapse;font-size:13px;width:100%;margin-top:8px"><tr><th style="${th}">₸ за день</th>${FP_NT_TYPES.map(t=>`<th style="${th}">${t}</th>`).join('')}</tr>${[['liab','Гражданская ответственность перед гостями'],['equip','Оборудование и груз']].map(([k,l])=>`<tr><td style="${TD}">${l}</td>${[0,1,2].map(i=>`<td style="${TD}">${ii(`data-in="${k}|${i}"`,I[k][i])}</td>`).join('')}</tr>`).join('')}</table></div>`; })()+
@@ -7486,6 +7498,7 @@ function fpAsm(body, slug, mode){
     body.querySelectorAll('[data-au]').forEach(i=>i.onchange=()=>{ const [n,k]=i.dataset.au.split('|'); const L=audL(); L[+n][k]=k==='sh'?(+i.value||0):i.value; saveAsm({aud:L}); });
     body.querySelectorAll('[data-audel]').forEach(b=>b.onclick=()=>{ const L=audL(); L.splice(+b.dataset.audel,1); saveAsm({aud:L}); });
     { const ab=body.querySelector('#audAdd'); if(ab) ab.onclick=()=>{ const L=audL(); L.push({n:'',sh:0,ch:''}); saveAsm({aud:L}); }; }
+    body.querySelectorAll('[data-ev]').forEach(i=>i.onchange=()=>{ const [k,ix]=i.dataset.ev.split('|'); const x=JSON.parse(JSON.stringify(a().evn||{})); if(ix!=null){ x[k]=(x[k]||fpEvoP(a())[k]).slice(); x[k][+ix]=+i.value||0; } else x[k]=+i.value||0; saveAsm({evn:x}); });
     body.querySelectorAll('[data-in]').forEach(i=>i.onchange=()=>{ const [k,ix]=i.dataset.in.split('|'); const x=JSON.parse(JSON.stringify(a().ins||{})); if(ix!=null){ x[k]=(x[k]||fpIns(a())[k]).slice(); x[k][+ix]=+i.value||0; } else x[k]=+i.value||0; saveAsm({ins:x}); });
     body.querySelectorAll('[data-st]').forEach(i=>i.onchange=()=>{ const [q,k,ix]=i.dataset.st.split('|'); const x=JSON.parse(JSON.stringify(a().stn||{})); x[q]=x[q]||{}; if(k==='f'){ const S=fpSt(a(),q); x[q].f=(x[q].f||S.f).slice(); x[q].f[+ix]=+i.value||0; } else x[q][k]=+i.value||0; saveAsm({stn:x}); });
     body.querySelectorAll('[data-mk]').forEach(i=>i.onchange=()=>saveAsm({mk:Object.assign({},a().mk||{},{[i.dataset.mk]:+i.value||0})}));
@@ -7639,7 +7652,7 @@ function fpCards(body, slug){
       const NI=(a,v,w,ph)=>`<input type="number" min="0" ${a} value="${v===''||v==null?'':v}" ${ph!=null?`placeholder="${ph}"`:''} style="${IN};width:${w}px;text-align:right"/>`;
       const row=(l,inner)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--border)"><span>${l}</span><span>${inner}</span></div>`;
       const xi0=JSON.parse(JSON.stringify((fins[cur]||{}).xi||{})), xd0=JSON.parse(JSON.stringify((fins[cur]||{}).xd||{}));
-      const xiD=JSON.parse(JSON.stringify(xi0)); Object.keys(FP_NT_DEF).concat(['hr','staff']).forEach(g=>{ if(!xiD[g]||!Object.keys(xiD[g]).length){ const nm=fpNormItems(asmD,e,g,c); if(nm) xiD[g]=nm; } });
+      const xiD=JSON.parse(JSON.stringify(xi0)); Object.keys(FP_NT_DEF).concat(['hr','staff','evo']).forEach(g=>{ if(!xiD[g]||!Object.keys(xiD[g]).length){ const nm=fpNormItems(asmD,e,g,c); if(nm) xiD[g]=nm; } });
       if(!xiD.mkt||!Object.keys(xiD.mkt).length){ const ff=fins[cur]||{}; let tk0=0; if(ff.tmode==='fest'&&ff.tf&&Array.isArray(ff.tf.z)) tk0=fpTfCalc(ff.tf,nd).rev; else if(ff.tg&&Array.isArray(ff.tg.cats)) tk0=ff.tg.cats.reduce((q,x)=>q+(+x.pq||0)*(+x.pp||0)+(x.caps||[]).reduce((a2,y)=>a2+(+y||0),0)*(+x.pct||0)/100*(+x.pr||0),0); xiD.mkt=fpMkItems(asmD,e,tk0); }
       if(!xiD.ins||!Object.keys(xiD.ins).length){ const art0=lu.reduce((q,r)=>q+(+r.n||0)*feeOf(r),0); const bs0=art0+['tech','hr','decor','mkt','staff','evo'].reduce((q,g)=>q+Object.values(xiD[g]||{}).reduce((a2,v)=>a2+(+v||0),0),0); xiD.ins=fpInsItems(asmD,e,bs0,art0); }
       const EG=[['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['evo','Прочие расходы']];
@@ -8978,7 +8991,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082330';
+const APP_VERSION = '202612082345';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
