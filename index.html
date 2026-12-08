@@ -7285,7 +7285,12 @@ const FP_NT_TYPES=['Фестиваль','Церемония','Ивент'];
 const FP_NT_DEF={ tech:{
   'Фестиваль':{sound:2000000,light:2000000,video:1500000,bl:500000,sfx:2000000,rig:1000000,lift:300000,stage:3000000,crew:1500000,power:1500000,stream:1000000},
   'Церемония':{sound:500000,light:800000,video:500000,bl:0,sfx:3000000,rig:300000,lift:150000,stage:1500000,crew:700000,power:600000,stream:500000},
-  'Ивент':{sound:0,light:100000,video:0,bl:100000,sfx:0,rig:0,lift:50000,stage:0,crew:300000,power:300000,stream:0} } };
+  'Ивент':{sound:0,light:100000,video:0,bl:100000,sfx:0,rig:0,lift:50000,stage:0,crew:300000,power:300000,stream:0} },
+ decor:{
+  'Фестиваль':{portal:5000000,vcont:2000000,gate:3000000,artobj:4000000,photo:1500000,nav:1500000,brand:3000000,unif:2000000,rfid:6000000,print:1000000},
+  'Церемония':{portal:1500000,vcont:1000000,gate:500000,artobj:2000000,photo:500000,nav:300000,brand:1000000,unif:300000,rfid:0,print:300000},
+  'Ивент':{portal:0,vcont:200000,gate:0,artobj:500000,photo:300000,nav:100000,brand:200000,unif:0,rfid:0,print:100000} } };
+const FP_NT_UNIT={tech:'day',decor:'event'};
 function fpDays(e){ if(e.series) return fpSerN(e)*2; if(e.start){ if(!e.end) return 1; const d=Math.round((new Date(e.end)-new Date(e.start))/86400000)+1; return d>0?d:1; } return +e.dplan||0; }
 function fpNormDay(asm,k,type){ const t=FP_NT_TYPES.includes(type)?type:'Фестиваль'; const d=(FP_NT_DEF[k]||{})[t]||{}; const o=(asm&&asm.nt&&asm.nt[k]&&asm.nt[k][t])||{}; const r={}; Object.keys(Object.assign({},d,o)).forEach(q=>{ const v=(o[q]!=null&&o[q]!=='')?+o[q]:+(d[q]||0); if(v) r[q]=v; }); return r; }
 const FP_HR_DEF={ 'H|int':{dress:300000,cater:500000,water:50000,asec:300000,gtr:200000,amed:50000,guest:200000,oth:100000},
@@ -7300,7 +7305,7 @@ function fpHrRate(asm,t,k){ const o=asm&&asm.hrn&&asm.hrn[t]; return (o&&o[k]!=n
 function fpLut(asm,type,t){ const ty=FP_NT_TYPES.includes(type)?type:'Фестиваль'; const o=asm&&asm.lut&&asm.lut[ty]; return (o&&o[t]!=null&&o[t]!=='')?+o[t]:FP_LUT_DEF[ty][t]; }
 function fpArtistDays(asm,e,card){ const L=card&&Array.isArray(card.lu)?card.lu:[]; const r={}; FP_HR_COLS.forEach(([c])=>r[c]=0); if(L.length){ L.forEach(x=>{ const c=x.tier+'|'+(x.o==='int'?'int':'loc'); if(r[c]!=null) r[c]+=(+x.n||0); }); return r; } const dd=e.series?2:fpDays(e); ['H','S','W'].forEach(t=>r[t+'|loc']=fpLut(asm,e.type,t)*dd); return r; }
 function fpNormItems(asm,e,k,card){ if(k==='hr'){ const ad=fpArtistDays(asm,e,card); const r={}; FP_ITEMS.hr.forEach(([q])=>{ const v=FP_HR_COLS.reduce((a,[c])=>a+ad[c]*fpHrRate(asm,c,q),0); if(v) r[q]=v; }); return r; }
-  if(!FP_NT_DEF[k]) return null; const dd=e.series?2:fpDays(e); const D=fpNormDay(asm,k,e.type); const r={}; Object.entries(D).forEach(([q,v])=>r[q]=v*dd); return r; }
+  if(!FP_NT_DEF[k]) return null; const dd=FP_NT_UNIT[k]==='event'?1:(e.series?2:fpDays(e)); const D=fpNormDay(asm,k,e.type); const r={}; Object.entries(D).forEach(([q,v])=>r[q]=v*dd); return r; }
 function fpRank(e){ return ({'Церемония':0,'Фестиваль':1,'Ивент':2})[e.type]??1; }
 function fpSerW(e){ return Array.isArray(e.wk)?e.wk:[]; }
 function fpSerN(e){ const W=fpSerW(e); return W.length||(+e.cnt||0); }
@@ -7442,11 +7447,11 @@ function fpAsm(body, slug, mode){
     `</div>`+
     `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px">`+
     (()=>{ const nt=g=>{ const TT=FP_NT_TYPES; const its=FP_ITEMS[g]; const sumT=t=>Object.values(fpNormDay(A,g,t)).reduce((q,v)=>q+v,0);
-      return `<table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Статья, ₸ за день</th>${TT.map(t=>`<th style="${th}">${t}</th>`).join('')}</tr>${its.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td>${TT.map(t=>{ const D=(FP_NT_DEF[g]||{})[t]||{}, O=(A.nt&&A.nt[g]&&A.nt[g][t])||{}; const v=(O[k]!=null&&O[k]!=='')?O[k]:(D[k]||0); return `<td style="${TD}"><input type="number" min="0" data-nt="${g}|${t}|${k}" value="${v}" style="${IN};width:100%;min-width:90px"/></td>`; }).join('')}</tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого за день</td>${TT.map(t=>`<td style="${TD};text-align:right;font-weight:700">${fm0(sumT(t))}</td>`).join('')}</tr></table>`; };
+      return `<table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Статья, ₸ ${FP_NT_UNIT[g]==='event'?'за событие':'за день'}</th>${TT.map(t=>`<th style="${th}">${t}</th>`).join('')}</tr>${its.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td>${TT.map(t=>{ const D=(FP_NT_DEF[g]||{})[t]||{}, O=(A.nt&&A.nt[g]&&A.nt[g][t])||{}; const v=(O[k]!=null&&O[k]!=='')?O[k]:(D[k]||0); return `<td style="${TD}"><input type="number" min="0" data-nt="${g}|${t}|${k}" value="${v}" style="${IN};width:100%;min-width:90px"/></td>`; }).join('')}</tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого ${FP_NT_UNIT[g]==='event'?'за событие':'за день'}</td>${TT.map(t=>`<td style="${TD};text-align:right;font-weight:700">${fm0(sumT(t))}</td>`).join('')}</tr></table>`; };
       const TR=[['H','Headliner'],['S','Sub'],['W','Warm-up']];
       const hrT=`<table style="border-collapse:collapse;font-size:12.5px;width:100%"><tr><th style="${th}" rowspan="2">На артиста, ₸ за день</th><th style="${th}" colspan="3">Международный</th><th style="${th}" colspan="3">Местный</th></tr><tr>${FP_HR_COLS.map(([,l])=>`<th style="${th}">${l}</th>`).join('')}</tr>${FP_ITEMS.hr.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td>${FP_HR_COLS.map(([c])=>`<td style="${TD}"><input type="number" min="0" data-hrn="${c}#${k}" value="${fpHrRate(A,c,k)}" style="${IN};width:100%;min-width:62px"/></td>`).join('')}</tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого в день</td>${FP_HR_COLS.map(([c])=>`<td style="${TD};text-align:right;font-weight:700">${fm0(FP_ITEMS.hr.reduce((q,[k])=>q+fpHrRate(A,c,k),0))}</td>`).join('')}</tr></table>
         <div style="font-weight:600;font-size:13px;margin:12px 0 6px">Местных артистов в день, если в паспорте нет лайнапа</div><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Уровень</th>${FP_NT_TYPES.map(t=>`<th style="${th}">${t}</th>`).join('')}</tr>${TR.map(([t,l])=>`<tr><td style="${TD}">${l}</td>${FP_NT_TYPES.map(ty=>`<td style="${TD}"><input type="number" min="0" data-lut="${ty}|${t}" value="${fpLut(A,ty,t)}" style="${IN};width:100%;min-width:60px"/></td>`).join('')}</tr>`).join('')}</table>`;
-      return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Технический райдер</h3>${nt('tech')}</div><div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Бытовой райдер</h3>${hrT}</div>`; })()+
+      return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Технический райдер</h3>${nt('tech')}</div><div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Бытовой райдер</h3>${hrT}</div><div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Декор и оформление</h3>${nt('decor')}<div style="font-size:12px;color:var(--fg-muted);margin-top:6px">Ивент — за один уикенд. Доплата за тему уикенда задаётся в паспорте серии.</div></div>`; })()+
     `</div>`;
     body.querySelectorAll('[data-hrn]').forEach(i=>i.onchange=()=>{ const [t,k]=i.dataset.hrn.split('#'); const x=JSON.parse(JSON.stringify(a().hrn||{})); x[t]=x[t]||{}; x[t][k]=+i.value||0; saveAsm({hrn:x}); });
     body.querySelectorAll('[data-lut]').forEach(i=>i.onchange=()=>{ const [ty,t]=i.dataset.lut.split('|'); const x=JSON.parse(JSON.stringify(a().lut||{})); x[ty]=x[ty]||{}; x[ty][t]=+i.value||0; saveAsm({lut:x}); });
@@ -8932,7 +8937,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082200';
+const APP_VERSION = '202612082210';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
