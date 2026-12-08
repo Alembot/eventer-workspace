@@ -8159,19 +8159,19 @@ function fpMoney(body, slug, mode, only){
         <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th><th style="${TH}">Гостей</th>${hdr}<th style="${TH}">Маржа, ₸</th><th style="${TH}">Рент.</th></tr>${rows}
         <tr><td ${TL} colspan="3">Итого</td><td ${TT}>${T(vis)}</td>${tot}<td ${TT}>${fm(sm)}</td><td ${TT}>${sr?Math.round(sm/sr*100)+'%':'—'}</td></tr></table></div></div>`; }).join('');
     } else if(mode==='exp'){
-      h+=`<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap">${tile('Расходы на события за год, ₸',fm(sum(allEv,e=>exp(e).ev)),true,'rgba(230,120,70,.14)')}${only?'':real.map(x=>tile(x[1].split(' · ')[0]+', ₸',fm(sum(by(x[0]),e=>exp(e).ev)))).join('')}</div>
-      <div style="margin-top:12px"><button class="btn" id="fpdirb">Справочник статей</button></div>
-      <details style="margin-top:12px;${only?'display:none':''}"><summary style="cursor:pointer;font-weight:600">Непредвиденные расходы</summary>
-      <div style="margin-top:10px;font-size:14px">Непредвиденные расходы по умолчанию: <input type="number" min="0" step="any" data-cp value="${asm&&asm.cp!=null?asm.cp:5}" style="${IN};width:60px"/> % от суммы статей</div></details></div>`;
+      const EVL=only?allEv.filter(e=>e.id===only):allEv, tot=sum(EVL,e=>exp(e).total);
+      const XS=ART.concat([['cont','Непредвиденные'],['cogs','Себестоимость продаж'],['cs','Персонал точек']]);
+      const mt=(l,v,big)=>`<div style="min-width:0;padding:10px 14px;border-radius:12px;background:${big?'rgba(230,120,70,.16)':'rgba(128,128,128,.08)'}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${l}</div><div style="font-size:${big?22:18}px;font-weight:800;white-space:nowrap">${fm(v)} ₸</div><div style="font-size:12px;color:var(--fg-muted)">${big?'за год':(tot?Math.round(v/tot*100)+'%':'—')}</div></div>`;
+      h+=`<div class="card" style="margin-bottom:12px"><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px">${mt('Расходы всего',tot,true)}${XS.map(([k,l])=>mt(l,sum(EVL,e=>exp(e)[k]||0))).join('')}</div></div>`;
       h+=SEAS.map(([k,l])=>{ const list=by(k); if(!list.length) return '';
         const rows=list.map((e,n)=>{ const f=fin[e.id]||{}, x=exp(e), tt=tpl&&tpl.t&&tpl.t[e.type]||{};
-          return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}${e.start?`<div style="font-size:11.5px;color:var(--fg-muted)">${esc(e.start)}</div>`:''}</td>
-          ${ART.map(([a])=>FXE(e.id,a,x[a],xown(e,a)?'own':(x[a]?'tpl':''))).join('')}${FXE(e.id,'cont',x.cont,(f.cp!=null&&f.cp!=='')?'own':'')}
-          <td style="${TD};text-align:right;font-weight:700">${fm(x.ev)}</td></tr>`; }).join('');
+          return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}</td>
+          ${ART.map(([a])=>FXE(e.id,a,x[a],xown(e,a)?'own':(x[a]?'tpl':''))).join('')}${FXE(e.id,'cont',x.cont,(f.cp!=null&&f.cp!=='')?'own':'')}<td style="${TD};text-align:right">${fm(x.cogs)}</td><td style="${TD};text-align:right">${fm(x.cs)}</td>
+          <td style="${TD};text-align:right;font-weight:700">${fm(x.total)}</td></tr>`; }).join('');
         const T=fn=>fm(sum(list,fn));
-        return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="font-size:14px">Расходы: <b style="font-size:24px">${fm(sum(list,e=>exp(e).ev))} ₸</b></span></div>
-        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th>${ART.map(([,l2])=>`<th style="${TH}">${l2}</th>`).join('')}<th style="${TH}">Непредвиденные расходы</th><th style="${TH}">Итого, ₸</th></tr>${rows}
-        <tr><td ${TL} colspan="3">Итого</td>${ART.map(([a])=>`<td ${TT}>${T(e=>exp(e)[a])}</td>`).join('')}<td ${TT}>${T(e=>exp(e).cont)}</td><td ${TT}>${T(e=>exp(e).ev)}</td></tr></table></div></div>`; }).join('');
+        return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="font-size:14px">Расходы: <b style="font-size:24px">${fm(sum(list,e=>exp(e).total))} ₸</b></span></div>
+        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th>${ART.map(([,l2])=>`<th style="${TH}">${l2}</th>`).join('')}<th style="${TH}">Непредвиденные расходы</th><th style="${TH}">Себестоимость продаж</th><th style="${TH}">Персонал точек</th><th style="${TH}">Итого, ₸</th></tr>${rows}
+        <tr><td ${TL} colspan="3">Итого</td>${ART.map(([a])=>`<td ${TT}>${T(e=>exp(e)[a])}</td>`).join('')}<td ${TT}>${T(e=>exp(e).cont)}</td><td ${TT}>${T(e=>exp(e).cogs)}</td><td ${TT}>${T(e=>exp(e).cs)}</td><td ${TT}>${T(e=>exp(e).total)}</td></tr></table></div></div>`; }).join('');
     } else {
       h+=`<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:stretch">${tile('Прибыль событий за год, ₸',fm(totP),true,totP>=0?'rgba(70,170,110,.16)':'rgba(230,80,70,.16)')}${tile('Доходы, ₸',fm(totI))}${tile('Расходы, ₸',fm(totE))}${tile('Рентабельность',totI?Math.round(totP/totI*100)+'%':'—')}</div>
       <div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">Без ФОТ и постоянных расходов парка: они считаются в «Финансах». Коммерция берётся из вкладки «Коммерция». Нажми на доходы, расходы или прибыль события, чтобы увидеть расшифровку.</div></div>`;
@@ -8899,7 +8899,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082040';
+const APP_VERSION = '202612082100';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
