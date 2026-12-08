@@ -7259,12 +7259,12 @@ function renderHR(panel, slug){
 function renderFestivalPark(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   let sub = window.__fpSub || 'cal'; if(sub==='tasks') sub='cal';
-  panel.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost" data-s="cal" style="padding:6px 14px">Календарь сезонов</button><button class="btn ghost" data-s="cards" style="padding:6px 14px">Паспорта событий</button><button class="btn ghost" data-s="inc" style="padding:6px 14px">Доходы</button><button class="btn ghost" data-s="exp" style="padding:6px 14px">Расходы</button><button class="btn ghost" data-s="pl" style="padding:6px 14px">P&amp;L</button><button class="btn ghost" data-s="asm" style="padding:6px 14px">Допущения</button><button class="btn ghost" data-s="dir" style="padding:6px 14px">Справочники</button></div><div id="fpBody"></div>`;
+  panel.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost" data-s="cal" style="padding:6px 14px">Календарь сезонов</button><button class="btn ghost" data-s="cards" style="padding:6px 14px">Паспорта событий</button><button class="btn ghost" data-s="inc" style="padding:6px 14px">Доходы</button><button class="btn ghost" data-s="exp" style="padding:6px 14px">Расходы</button><button class="btn ghost" data-s="pl" style="padding:6px 14px">P&amp;L</button><button class="btn ghost" data-s="asm" style="padding:6px 14px">Допущения</button><button class="btn ghost" data-s="capex" style="padding:6px 14px">CAPEX</button><button class="btn ghost" data-s="dir" style="padding:6px 14px">Справочники</button></div><div id="fpBody"></div>`;
   const body = panel.querySelector('#fpBody');
   const show = ()=>{
     panel.querySelectorAll('[data-s]').forEach(b=>b.style.borderColor = b.dataset.s===sub ? 'var(--accent)' : '');
     clearUnsubs();
-    if(sub==='inc'||sub==='exp'||sub==='pl') fpMoney(body, slug, sub); else if(sub==='cards') fpCards(body, slug); else if(sub==='asm'||sub==='dir') fpAsm(body, slug, sub); else fpCalendar(body, slug);
+    if(sub==='inc'||sub==='exp'||sub==='pl') fpMoney(body, slug, sub); else if(sub==='cards') fpCards(body, slug); else if(sub==='asm'||sub==='dir') fpAsm(body, slug, sub); else if(sub==='capex') fpCapex(body, slug); else fpCalendar(body, slug);
   };
   panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; window.__fpSub=sub; show(); });
   show();
@@ -7298,6 +7298,85 @@ const FP_ITEMS = { art:[['fee','Гонорар артиста'],['fly','Пере
     csfb:[['bar','Бармены'],['cook','Повара и помощники'],['cash','Кассиры'],['meal','Питание персонала'],['oth','Прочие работники']],
     cstr:[['sell','Продавцы киосков'],['cash','Кассиры'],['meal','Питание персонала'],['oth','Прочие работники']],
     csact:[['oper','Операторы и инструкторы'],['cash','Кассиры'],['meal','Питание персонала'],['oth','Прочие работники']] };
+const FP_CX=[
+ ['I','Строительство',[
+  ['c01','Подготовка территории',['Земляные работы','Вертикальная планировка','Снос и расчистка территории','Вынос и переустройство сетей','Геодезическая разбивка']],
+  ['c02','Основные объекты',['Сценические площадки и фундаменты','Павильоны','Фуд-корты','VIP и Platinum лаунджи','Санузлы']],
+  ['c03','Подсобные и обслуживающие объекты',['Склады','Бэкстейдж и гримёрные','Административный блок','КПП и зоны досмотра','Медпункт']],
+  ['c04','Энергетика',['Трансформаторная подстанция','Наружные электросети','Освещение территории','Резервное питание (ДГУ)']],
+  ['c05','Транспорт и связь',['Внутренние дороги и проезды','Парковка','Пешеходные зоны','Наружные сети связи и оптоволокно']],
+  ['c06','Наружные сети водоснабжения, водоотведения, тепла',['Водопровод','Канализация','Ливневая канализация','Теплоснабжение']],
+  ['c07','Благоустройство и озеленение',['Покрытия','Малые архитектурные формы','Газон и деревья','Ограждение территории','Полив']],
+  ['c08','Временные здания и сооружения',['Временные сооружения на период стройки']],
+  ['c09','Прочие работы и затраты',['Прочие работы']],
+  ['c10','Служба заказчика и технический надзор',['Служба заказчика','Технический надзор']],
+  ['c11','Подготовка эксплуатационного персонала',['Обучение эксплуатационного персонала']],
+  ['c12','Проектные и изыскательские работы',['Инженерные изыскания','Концепция и генплан','Проектная документация','Рабочая документация']]]],
+ ['II','Оборудование',[
+  ['e01','Техническое сценическое',['Звук','Свет','LED-экраны','Сценические конструкции и фермы']],
+  ['e02','Кухонное и F&B',['Кухонное оборудование','Барное оборудование','Холодильное оборудование']],
+  ['e03','Торговое',['Торговые домики','Витрины','Кассовое оборудование']],
+  ['e04','Аттракционы и зимний парк',['Ледовые трассы','Горка и тюбинг','Карусели','Прокат коньков и лыж']],
+  ['e05','Уборочная и коммунальная техника',['Уборочная техника','Снегоуборочная техника','Контейнеры и сортировка отходов']],
+  ['e06','Транспорт',['Гольф-кары и электрокары','Грузовой транспорт']],
+  ['e07','Безопасность и вход',['Турникеты','RFID','Видеонаблюдение','Досмотровое оборудование']],
+  ['e08','IT и связь',['Сеть Wi-Fi','Серверное оборудование','Радиосвязь']]]],
+ ['III','Мебель, инвентарь, оснащение',[
+  ['f01','Мебель (FF&E)',['Мебель лаунджей','Мебель фуд-кортов','Мебель офиса']],
+  ['f02','Операционный инвентарь (OS&E)',['Униформа','Посуда и инвентарь','Навигация','Брендирование территории']]]],
+ ['IV','Разрешения и сопровождение',[
+  ['s01','Разрешения и экспертиза',['Государственная экспертиза','Разрешения и согласования']],
+  ['s02','Сопровождение',['Авторский надзор','Юридическое сопровождение','Страхование строительства']]]],
+ ['V','Расходы до открытия',[
+  ['p01','Подготовка к открытию',['Набор и обучение команды','Маркетинг до открытия','Тестовые запуски']]]],
+ ['VI','Резерв и налоги',[
+  ['r01','Резерв на непредвиденные расходы',['Резерв']],
+  ['r02','НДС',['НДС']]]]];
+function fpCapex(body, slug){
+  const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  if(!isAdmin()){ body.innerHTML='<div class="card"><div class="empty">Раздел доступен только владельцу</div></div>'; return; }
+  const fm=n=>Math.round(+n||0).toLocaleString('ru-RU').replace(/ /g,' ');
+  const fmM=n=>{ const a=Math.abs(n); return a>=1e9?(n/1e9).toFixed(2).replace('.',',')+' млрд ₸':a>=1e6?(n/1e6).toFixed(1).replace('.',',')+' млн ₸':fm(n)+' ₸'; };
+  const IN='padding:4px 7px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;font:inherit;box-sizing:border-box';
+  const TD='padding:5px 8px;border:1px solid var(--border)';
+  const ST=['План','Заказано','Оплачено','Поставлено'];
+  let doc=null, asm=null;
+  const OPEN=window.__cxOpen||(window.__cxOpen={});
+  const seed=()=>{ const L=[]; FP_CX.forEach(([,,ch])=>ch.forEach(([g,,arts])=>arts.forEach((n,i)=>L.push({id:g+'_'+i,g,name:n,qty:'',pr:'',fact:'',sup:'',st:'План'})))); return L; };
+  const items=()=>(doc&&Array.isArray(doc.items))?doc.items:seed();
+  const sumI=r=>{ const pr=+r.pr||0; if(!pr) return 0; const q=(r.qty===''||r.qty==null)?1:(+r.qty||0); return q*pr; };
+  async function save(L){ doc=Object.assign({direction:'finance',dir:slug,kind:'capex'},doc||{},{items:L,ts:Date.now()}); draw(); try{ await db.collection('fin_fp').doc('fpcapex_'+slug).set(doc); }catch(e){ alert('Не сохранилось'); } }
+  function draw(){
+    const FX=(asm&&+asm.fx)||500, BU=((asm&&asm.capex!=null)?+asm.capex:15e6)*FX, WC=((asm&&asm.wc!=null)?+asm.wc:5e6)*FX;
+    const L=items(); const plan=L.reduce((a,r)=>a+sumI(r),0), fact=L.reduce((a,r)=>a+(+r.fact||0),0);
+    const usd=n=>'$'+fm(n/FX);
+    const tl=(l,v,sub,cl)=>`<div style="flex:1 1 0;min-width:0;padding:10px 14px;border-radius:12px;background:${cl||'rgba(128,128,128,.08)'}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${l}</div><div style="font-size:20px;font-weight:800;white-space:nowrap">${v}</div><div style="font-size:12px;color:var(--fg-muted)">${sub||''}</div></div>`;
+    const gs=g=>L.filter(r=>r.g===g);
+    const gsum=g=>gs(g).reduce((a,r)=>a+sumI(r),0), gfact=g=>gs(g).reduce((a,r)=>a+(+r.fact||0),0);
+    const TH=`${TD};background:rgba(128,128,128,.08);font-weight:600;white-space:nowrap`;
+    let rows='';
+    FP_CX.forEach(([rn,sn,ch])=>{ const sS=ch.reduce((a,c)=>a+gsum(c[0]),0), sF=ch.reduce((a,c)=>a+gfact(c[0]),0);
+      rows+=`<tr style="background:rgba(70,140,230,.12);font-weight:800"><td style="${TD}" colspan="3">${rn}. ${esc(sn)}</td><td style="${TD};text-align:right">${fm(sS)}</td><td style="${TD};text-align:right">${usd(sS)}</td><td style="${TD};text-align:right">${fm(sF)}</td><td style="${TD}" colspan="3"></td></tr>`;
+      ch.forEach(([g,cn],ci)=>{ const op=!!OPEN[g]; const A=gs(g);
+        rows+=`<tr data-tg="${g}" style="cursor:pointer;background:rgba(128,128,128,.05);font-weight:700"><td style="${TD}" colspan="3"><span style="display:inline-block;width:14px">${op?'▾':'▸'}</span>${rn==='I'?(ci+1)+'. ':''}${esc(cn)} <span style="font-weight:400;color:var(--fg-muted);font-size:12px">· ${A.length}</span></td><td style="${TD};text-align:right">${fm(gsum(g))}</td><td style="${TD};text-align:right">${usd(gsum(g))}</td><td style="${TD};text-align:right">${fm(gfact(g))}</td><td style="${TD}" colspan="3"></td></tr>`;
+        if(op){ rows+=A.map(r=>`<tr><td style="${TD};padding-left:28px"><input data-r="${r.id}|name" value="${esc(r.name)}" style="${IN};width:100%;min-width:220px"/></td><td style="${TD}"><input type="number" min="0" data-r="${r.id}|qty" value="${esc(r.qty)}" placeholder="1" style="${IN};width:70px;text-align:right"/></td><td style="${TD}"><input type="number" min="0" data-r="${r.id}|pr" value="${esc(r.pr)}" style="${IN};width:130px;text-align:right"/></td><td style="${TD};text-align:right">${fm(sumI(r))}</td><td style="${TD};text-align:right">${usd(sumI(r))}</td><td style="${TD}"><input type="number" min="0" data-r="${r.id}|fact" value="${esc(r.fact)}" style="${IN};width:130px;text-align:right"/></td><td style="${TD}"><input data-r="${r.id}|sup" value="${esc(r.sup)}" style="${IN};width:150px"/></td><td style="${TD}"><select data-r="${r.id}|st" style="${IN}">${ST.map(x=>`<option ${r.st===x?'selected':''}>${x}</option>`).join('')}</select></td><td style="${TD}"><button class="btn ghost" data-del="${r.id}" style="padding:2px 8px">×</button></td></tr>`).join('')
+          +`<tr><td style="${TD};padding-left:28px" colspan="9"><button class="btn ghost" data-add="${g}" style="padding:3px 10px;font-size:12.5px">+ Статья</button></td></tr>`; }
+      }); });
+    body.innerHTML=`<div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">${tl('Бюджет CAPEX',usd(BU),fmM(BU),'rgba(70,140,230,.14)')}${tl('План по статьям',fmM(plan),usd(plan))}${tl('Факт',fmM(fact),usd(fact))}${tl('Остаток бюджета',fmM(BU-plan),usd(BU-plan))}${tl('Оборотный капитал',usd(WC),fmM(WC))}${tl('Итого инвестиций',usd(BU+WC),fmM(BU+WC))}</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn ghost" id="cxAll" style="padding:4px 10px">Раскрыть все</button><button class="btn ghost" id="cxNone" style="padding:4px 10px">Свернуть все</button></div>
+      <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">Статья</th><th style="${TH}">Кол-во</th><th style="${TH}">Цена, ₸</th><th style="${TH}">Сумма, ₸</th><th style="${TH}">Сумма, $</th><th style="${TH}">Факт, ₸</th><th style="${TH}">Поставщик</th><th style="${TH}">Статус</th><th style="${TH}"></th></tr>${rows}
+      <tr style="font-weight:800;background:rgba(70,140,230,.12)"><td style="${TD}" colspan="3">Итого CAPEX</td><td style="${TD};text-align:right">${fm(plan)}</td><td style="${TD};text-align:right">${usd(plan)}</td><td style="${TD};text-align:right">${fm(fact)}</td><td style="${TD}" colspan="3"></td></tr>
+      <tr style="font-weight:700"><td style="${TD}" colspan="3">Оборотный капитал (вне CAPEX)</td><td style="${TD};text-align:right">${fm(WC)}</td><td style="${TD};text-align:right">${usd(WC)}</td><td style="${TD}" colspan="4"></td></tr></table></div>`;
+    body.querySelectorAll('[data-tg]').forEach(el=>el.onclick=()=>{ OPEN[el.dataset.tg]=!OPEN[el.dataset.tg]; draw(); });
+    body.querySelector('#cxAll').onclick=()=>{ FP_CX.forEach(s=>s[2].forEach(c=>OPEN[c[0]]=true)); draw(); };
+    body.querySelector('#cxNone').onclick=()=>{ Object.keys(OPEN).forEach(k=>OPEN[k]=false); draw(); };
+    body.querySelectorAll('[data-r]').forEach(el=>el.onchange=()=>{ const [id,k]=el.dataset.r.split('|'); const L2=items().map(r=>Object.assign({},r)); const r=L2.find(x=>x.id===id); if(!r) return; r[k]=(k==='qty'||k==='pr'||k==='fact')?(el.value===''?'':(+String(el.value).replace(/\s/g,'')||0)):el.value; save(L2); });
+    body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ save(items().filter(r=>r.id!==b.dataset.del)); });
+    body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ const L2=items().slice(); L2.push({id:b.dataset.add+'_'+Date.now().toString(36),g:b.dataset.add,name:'',qty:'',pr:'',fact:'',sup:'',st:'План'}); save(L2); });
+  }
+  unsubs['fp-capex']=db.collection('fin_fp').where('direction','==','finance').onSnapshot(sn=>{ sn.docs.forEach(d=>{ if(d.id==='fpcapex_'+slug) doc=d.data(); if(d.id==='fpasm_'+slug) asm=d.data(); }); const ae=document.activeElement; if(ae&&body.contains(ae)&&ae.matches('input,select')) return; draw(); },()=>draw());
+  draw();
+}
 function fpAsm(body, slug, mode){
   let asmEvs=[], asmFin={};
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -7978,7 +8057,7 @@ function fpMoney(body, slug, mode, only){
     const fmM=n=>{ const a=Math.abs(n); return a>=1e9?(n/1e9).toFixed(1).replace('.',',')+' млрд ₸':a>=1e6?(n/1e6).toFixed(1).replace('.',',')+' млн ₸':fm(n)+' ₸'; };
     const LK='cursor:pointer;border:2px solid var(--accent)';
     const tile=(lab,val,extra,go)=>`<div ${go?`data-go="${go}"`:''} style="${CARD};padding:12px 14px;min-width:0;${go?LK:''}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="font-size:20px;font-weight:700;margin-top:4px;white-space:nowrap">${val}${extra?` <span style="font-size:12px;color:var(--fg-muted);font-weight:600">${extra}</span>`:''}</div></div>`;
-    const small=(k,lab,val)=>`<div data-dk="${k}" style="${CARD};padding:8px 12px;${LK}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="font-size:18px;font-weight:700;margin-top:2px;white-space:nowrap">${val}</div></div>`;
+    const small=(k,lab,val)=>`<div ${k==='capex'?'data-go="capex"':`data-dk="${k}"`} style="${CARD};padding:8px 12px;${LK}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="font-size:18px;font-weight:700;margin-top:2px;white-space:nowrap">${val}</div></div>`;
     const nT=(L,t)=>L.filter(e=>e.type===t&&!e.series).length, nW=L=>L.filter(e=>e.series).reduce((q,e)=>q+fpSerN(e),0);
     const EV=[['Фестивали',nT(allEv,'Фестиваль'),'#1F8A6E'],['Церемонии',nT(allEv,'Церемония'),'#C0592F'],['Ивенты (уикенды)',nW(allEv),'#2E5E9E']], EVT=EV.reduce((q,r)=>q+r[1],0);
     let acc=0; const cg=EV.map(r=>{ const f=acc; acc+=r[1]; return `${r[2]} ${EVT?f/EVT*100:0}% ${EVT?acc/EVT*100:0}%`; }).join(',');
@@ -8804,7 +8883,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612081330';
+const APP_VERSION = '202612081930';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
