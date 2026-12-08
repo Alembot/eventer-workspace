@@ -7298,7 +7298,7 @@ function fpAsm(body, slug, mode){
   if(!isAdmin()){ body.innerHTML='<div class="card"><div class="empty">Раздел доступен только владельцу</div></div>'; return; }
   const SEAS=[['spring','Весна'],['summer','Лето'],['winter','Зима']];
   const TIERS=[['H','Headliner'],['S','Sub-Headliner'],['W','Warm-up']];
-  const GN={art:'Line-up (landed)',tech:'Обеспечение технического райдера',hr:'Обеспечение бытового райдера',decor:'Декор и оформление',mkt:'Маркетинг',staff:'Дополнительный персонал',csfb:'Персонал: еда и напитки',cstr:'Персонал: торговля и мерч',csact:'Персонал: платные активности',ins:'Страхование',evo:'Прочие расходы'};
+  const GN={art:'Line-up (landed)',tech:'Технический райдер',hr:'Бытовой райдер',decor:'Декор и оформление',mkt:'Маркетинг',staff:'Дополнительный персонал',csfb:'Персонал: еда и напитки',cstr:'Персонал: торговля и мерч',csact:'Персонал: платные активности',ins:'Страхование',evo:'Прочие расходы'};
   const DEF={ spring:{fb:[40,5000],tr:[14,5900]}, summer:{fb:[50,7500],tr:[16,7600]}, winter:{fb:[60,5000],tr:[24,11750]} };
   const IN='padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;font:inherit;box-sizing:border-box;text-align:right';
   const TD='padding:5px 8px;border:1px solid var(--border)';
@@ -7375,6 +7375,9 @@ function fpCards(body, slug){
       L.map((e,n)=>{ const c=cards[e.id]||{}; const ap=c.st==='appr'; return `<tr data-open="${e.id}" style="cursor:pointer"><td style="${TD};text-align:center">${n+1}</td><td style="${TD};color:#2f6fd0">${esc(e.name||'без названия')}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD};text-align:center">${days(e)||'—'}</td><td style="${TD};text-align:center">${luCnt(c)||'—'}</td><td style="${TD};text-align:right">${luSum(c)?fm(luSum(c)):'—'}</td><td style="${TD};text-align:center;font-weight:600;color:${ap?'#2a9d55':'var(--fg-muted)'}">${ap?'утверждено':'черновик'}</td></tr>`; }).join('')+`</table></div>`; }).join('');
     body.querySelectorAll('[data-open]').forEach(r=>r.onclick=()=>{ cur=r.dataset.open; card(); });
   }
+  if(window.__fpOpenLu) document.removeEventListener('fp-open-lu',window.__fpOpenLu);
+  window.__fpOpenLu=ev=>{ if(!body.isConnected) return; cur=ev.detail; sec='lu'; card(); const t=body.querySelector('#cdLuTot'); if(t){ t.scrollIntoView({block:'center',behavior:'smooth'}); t.style.transition='background .3s'; t.style.background='rgba(255,200,0,.35)'; setTimeout(()=>{ t.style.background=''; },1600); } };
+  document.addEventListener('fp-open-lu',window.__fpOpenLu);
   function card(){
     const e=evs.find(x=>x.id===cur); if(!e){ cur=null; return list(); }
     const c=cards[cur]||{}, ap=c.st==='appr', con=c.c||{}, lu=Array.isArray(c.lu)?c.lu:[];
@@ -7405,7 +7408,7 @@ function fpCards(body, slug){
       const rows=lu.map((r,i)=>`<tr><td style="${TD}"><select data-r="${i}" data-f="day" style="${IN}">${Array.from({length:nd},(_,d)=>`<option value="${d+1}" ${+r.day===d+1?'selected':''}>День ${d+1}</option>`).join('')}</select></td><td style="${TD}"><select data-r="${i}" data-f="tier" style="${IN}">${TIERS.map(([k,l])=>`<option value="${k}" ${r.tier===k?'selected':''}>${l}</option>`).join('')}</select></td><td style="${TD}"><select data-r="${i}" data-f="o" style="${IN}">${ORIG.map(([k,l])=>`<option value="${k}" ${r.o===k?'selected':''}>${l}</option>`).join('')}</select></td><td style="${TD}"><input data-r="${i}" data-f="name" value="${esc(r.name||'')}" placeholder="Имя артиста" style="${IN};width:160px"/></td><td style="${TD}"><input type="number" min="0" data-r="${i}" data-f="n" value="${r.n||''}" style="${IN};width:56px;text-align:right"/></td><td style="${TD}"><input type="number" min="0" data-r="${i}" data-f="fee" value="${r.fee||''}" placeholder="${rate(r)?fm(rate(r)):'₸'}" style="${IN};width:140px;text-align:right"/></td><td style="${TD};text-align:right;font-weight:700">${fm(tot(r))}</td><td style="${TD}"><button class="btn ghost" data-del="${i}" style="padding:2px 8px">×</button></td></tr>`).join('');
       const dayF=d=>lu.filter(r=>+r.day===d+1);
       box.innerHTML=`<div style="display:inline-block;max-width:100%"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px"><div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px">${Array.from({length:nd},(_,d)=>{ const L=dayF(d); return `<span>День ${d+1}: <b>${L.reduce((a,r)=>a+(+r.n||0),0)}</b> арт. · <b>${fm(L.reduce((a,r)=>a+tot(r),0))} ₸</b></span>`; }).join('')}</div><div style="display:flex;gap:8px"><button class="btn ghost" id="cdTpl" style="padding:4px 10px">Заполнить по составу</button><button class="btn ghost" id="cdAdd" style="padding:4px 10px">+ Артист</button></div></div>
-        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">День</th><th style="${TD}">Уровень</th><th style="${TD}">Откуда</th><th style="${TD}">Артист</th><th style="${TD}">Кол-во</th><th style="${TD}">Ставка landed, ₸</th><th style="${TD}">Итого, ₸</th><th style="${TD}"></th></tr>${rows||`<tr><td colspan="8" style="${TD};color:var(--fg-muted)">Пока пусто</td></tr>`}<tr><td colspan="4" style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${luCnt(c)}</td><td style="${TD}"></td><td style="${TD};text-align:right;font-weight:700">${fm(luSum(c))}</td><td style="${TD}"></td></tr></table></div></div>`;
+        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">День</th><th style="${TD}">Уровень</th><th style="${TD}">Откуда</th><th style="${TD}">Артист</th><th style="${TD}">Кол-во</th><th style="${TD}">Ставка landed, ₸</th><th style="${TD}">Итого, ₸</th><th style="${TD}"></th></tr>${rows||`<tr><td colspan="8" style="${TD};color:var(--fg-muted)">Пока пусто</td></tr>`}<tr id="cdLuTot"><td colspan="4" style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${luCnt(c)}</td><td style="${TD}"></td><td style="${TD};text-align:right;font-weight:700">${fm(luSum(c))}</td><td style="${TD}"></td></tr></table></div></div>`;
       const wr=()=>save(cur,{lu});
       box.querySelector('#cdAdd').onclick=()=>{ lu.push({day:1,tier:'H',o:'int',n:1,fee:0}); wr(); card(); };
       box.querySelector('#cdTpl').onclick=()=>{ if(lu.length&&!confirm('Заменить текущий лайнап составом из «Допущений»?')) return; const st=Object.assign({H:1,S:2,W:5},(asmD&&asmD.lus)||{},c.lus||{}); lu.length=0; for(let d=1;d<=nd;d++) TIERS.forEach(([k])=>{ if(+st[k]>0) lu.push({day:d,tier:k,o:k==='H'?'int':'loc',n:+st[k],fee:0}); }); wr(); card(); };
@@ -7550,7 +7553,7 @@ function fpMoney(body, slug, mode, only){
   const SEAS = [['spring','Весна 2028 · Nauryz Park'],['summer','Лето 2028'],['winter','Зима 2028–29'],['off','Межсезонье (подготовка)']];
   const STR = [['act','Платные активности и прокат'],['fb','Еда и напитки'],['tr','Торговля и мерч (киоски)']];
   const SKEY = {fb:'csfb',tr:'cstr',act:'csact'};
-  const ART = [['art','Line-up (landed)'],['tech','Обеспечение технического райдера'],['hr','Обеспечение бытового райдера'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['evo','Прочие расходы']];
+  const ART = [['art','Line-up (landed)'],['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['evo','Прочие расходы']];
   const ITEMS = FP_ITEMS;
   const GROUPS = ART.concat([['csfb','Персонал: еда и напитки'],['cstr','Персонал: торговля и мерч'],['csact','Персонал: платные активности']]);
   const TPLT = ['Summer Weekend','Winter Weekend','Наурыз Weekend'];
@@ -8009,7 +8012,7 @@ function fpMoney(body, slug, mode, only){
     body.querySelectorAll('[data-aadd]').forEach(el=>el.onclick=()=>{ const sn=el.dataset.aadd; const i=body.querySelector('[data-anew="'+sn+'"]'); const nm=i&&i.value.trim(); if(!nm) return; saveActs(sn,actSeason(sn).concat([{k:'a'+Date.now().toString(36),name:nm,sh:0,ck:0,cg:0}])); draw(); });
     const bd=body.querySelector('#fpdirb'); if(bd) bd.onclick=openDir;
     body.querySelectorAll('[data-cp]').forEach(el=>el.onchange=()=>saveCp(+el.value||0));
-    body.querySelectorAll('[data-fe]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fe.split('|'); if(k==='art'){ const ev0=evs.find(x=>x.id===id); if(ev0&&luFees(ev0)!=null){ alert('Line-up считается из вкладки Line-up паспорта события: ставки landed каждого артиста.'); return; } } fxe(id,k); });
+    body.querySelectorAll('[data-fe]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fe.split('|'); if(k==='art'){ const ev0=evs.find(x=>x.id===id); if(ev0&&luFees(ev0)!=null){ if(only){ document.dispatchEvent(new CustomEvent('fp-open-lu',{detail:id})); } else alert('Line-up считается из паспорта события: «Паспорта событий» → событие → вкладка Line-up.'); return; } } fxe(id,k); });
     body.querySelectorAll('[data-fx]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fx.split('|'); fx(id,k); });
   }
   body.innerHTML='<div class="empty">Загрузка…</div>';
@@ -8703,7 +8706,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612080900';
+const APP_VERSION = '202612080915';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
