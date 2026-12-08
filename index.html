@@ -7277,8 +7277,9 @@ const FP_LGT_DEF={ H_int:{team:20,fb:4,fbp:2500000,fe:16,fep:600000,rooms:15,nig
   S_loc:{team:6,fb:0,fbp:0,fe:0,fep:0,rooms:0,nights:0,hr:0,pdn:1,pd:10000,trans:400000,rtech:1000000,rfood:400000,oth:150000},
   W_loc:{team:3,fb:0,fbp:0,fe:0,fep:0,rooms:0,nights:0,hr:0,pdn:1,pd:10000,trans:150000,rtech:200000,rfood:150000,oth:50000} };
 function fpTfCalc(tf,nd){ const cap=+tf.cap||0, ps=+tf.ps||0; const z=(tf.z||[]).map(x=>{ const sd=cap*(+x.sh||0)/100, pq=Math.round(sd*ps/100), dt=Math.max(0,Math.round(sd)-pq); const dk=Array.from({length:nd},(_,k)=>(Array.isArray(x.d)&&x.d[k]!=null&&x.d[k]!=='')?(+x.d[k]||0):dt); const dsum=dk.reduce((a,v)=>a+v,0), revP=pq*(+x.pp||0), revD=dsum*(+x.pr||0); return Object.assign({},x,{sd:Math.round(sd),pq,dt,dk,dsum,revP,revD,rev:revP+revD}); }); const sum=f=>z.reduce((a,x)=>a+f(x),0); return {z, pq:sum(x=>x.pq), dt:sum(x=>x.dt), dsum:sum(x=>x.dsum), dk:Array.from({length:nd},(_,k)=>sum(x=>x.dk[k])), revP:sum(x=>x.revP), revD:sum(x=>x.revD), rev:sum(x=>x.rev), sh:sum(x=>+x.sh||0)}; }
-const FP_ADD={n:40,sa:4,pr:50000,oc:50,cn:60,cp:150000,co:40,m:{spring:1,summer:6,winter:3}};
-function fpAdP(asm){ const x=(asm&&asm.ad)||{}; const g=k=>(x[k]!=null&&x[k]!=='')?+x[k]:FP_ADD[k]; return {n:g('n'),sa:g('sa'),pr:g('pr'),oc:g('oc'),cn:g('cn'),cp:g('cp'),co:g('co'),m:Object.assign({},FP_ADD.m,x.m||{})}; }
+const FP_ADD={n:40,cy:120,sl:20,ni:2,pr:100000,oc:50,cn:60,cp:150000,co:40,an:8,ap:300000,ao:50,m:{spring:1,summer:6,winter:3}};
+function fpAdP(asm){ const x=(asm&&asm.ad)||{}; const g=k=>(x[k]!=null&&x[k]!=='')?+x[k]:FP_ADD[k]; const o={m:Object.assign({},FP_ADD.m,x.m||{})}; ['n','cy','sl','ni','pr','oc','cn','cp','co','an','ap','ao'].forEach(k=>o[k]=g(k)); o.sa=Math.max(0,(o.sl>0?Math.floor(o.cy/o.sl):0)-o.ni); return o; }
+function fpAdArena(asm,dd){ const A=fpAdP(asm); return A.an*A.ap*A.ao/100*dd; }
 function fpAdSeason(asm,sn){ const A=fpAdP(asm), m=+A.m[sn]||0; return (A.n*A.sa*A.pr*A.oc/100 + A.cn*A.cp*A.co/100)*m; }
 function fpRank(e){ return ({'Церемония':0,'Фестиваль':1,'Ивент':2})[e.type]??1; }
 function fpSerW(e){ return Array.isArray(e.wk)?e.wk:[]; }
@@ -7411,12 +7412,12 @@ function fpAsm(body, slug, mode){
     body.innerHTML=`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch">`+
     C('Общие',R('Курс, ₸ за $',n2('fx',A.fx!=null?A.fx:500))+R('CAPEX, $',n2('capex',A.capex!=null?A.capex:15000000,110))+R('Оборотный капитал, $',n2('wc',A.wc!=null?A.wc:5000000,110))+R('Непредвиденные, %',n2('cp',A.cp!=null?A.cp:5,70)))+
     C('Себестоимость продаж',R('Еда и напитки, %',`<input type="number" step="any" data-cg="fb" value="${A.cogs&&A.cogs.fb!=null?A.cogs.fb:35}" style="${IN};width:70px"/>`)+R('Торговля и мерч, %',`<input type="number" step="any" data-cg="tr" value="${A.cogs&&A.cogs.tr!=null?A.cogs.tr:55}" style="${IN};width:70px"/>`))+
-    C('Лайнап: ставка landed, ₸',`<table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Уровень</th><th style="${th}">Локальный</th><th style="${th}">Межд.</th></tr>${TIERS.map(([k,l])=>`<tr><td style="${TD}">${l}</td>${['loc','int'].map(o=>`<td style="${TD}"><input type="number" min="0" data-lr="${k}|${o}" value="${lr[k]&&lr[k][o]!=null?lr[k][o]:''}" style="${IN};width:100%;min-width:70px"/></td>`).join('')}</tr>`).join('')}</table>`)+
-    C('Лайнап: артистов в день',TIERS.map(([k,l])=>R(l,`<input type="number" min="0" data-lus="${k}" value="${(A.lus&&A.lus[k]!=null)?A.lus[k]:({H:1,S:2,W:5})[k]}" style="${IN};width:70px"/>`)).join(''))+
+    C('Лайнап: ставка landed, ₸ и состав',`<table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Уровень</th><th style="${th}">Локальный</th><th style="${th}">Межд.</th><th style="${th}">В день</th></tr>${TIERS.map(([k,l])=>`<tr><td style="${TD}">${l}</td>${['loc','int'].map(o=>`<td style="${TD}"><input type="number" min="0" data-lr="${k}|${o}" value="${lr[k]&&lr[k][o]!=null?lr[k][o]:''}" style="${IN};width:100%;min-width:64px"/></td>`).join('')}<td style="${TD}"><input type="number" min="0" data-lus="${k}" value="${(A.lus&&A.lus[k]!=null)?A.lus[k]:({H:1,S:2,W:5})[k]}" style="${IN};width:100%;min-width:40px"/></td></tr>`).join('')}</table>`)+
     C('Еда и напитки',sT('fb',['% покупают','Чек, ₸']))+
     C('Торговля и мерч',sT('tr',['% покупают','Чек, ₸']))+
     C('Парковка',sT('pk',['% на авто','Чел. в авто','Цена, ₸']))+
-    C('Реклама в парке',R('Медиабордов, шт',ai('n',AD.n))+R('Рекламных слотов в цикле',ai('sa',AD.sa))+R('Слот на экране в месяц, ₸',ai('pr',AD.pr))+R('Загрузка медиабордов, %',ai('oc',AD.oc))+R('Рекламных конструкций, шт',ai('cn',AD.cn))+R('Конструкция в месяц, ₸',ai('cp',AD.cp))+R('Загрузка конструкций, %',ai('co',AD.co))+R('Месяцев: весна / лето / зима',`<span style="display:flex;gap:4px">${['spring','summer','winter'].map(k=>`<input type="number" step="any" data-adm="${k}" value="${AD.m[k]}" style="${IN};width:44px"/>`).join('')}</span>`))+
+    C('Реклама: медиаборды',R('Медиабордов, шт',ai('n',AD.n))+R('Цикл показа, сек',ai('cy',AD.cy))+R('Ролик, сек',ai('sl',AD.sl))+R('Слотов под навигацию',ai('ni',AD.ni))+R('Рекламных слотов в цикле',`<b>${AD.sa}</b>`)+R('Слот на экране в месяц, ₸',ai('pr',AD.pr))+R('Загрузка, %',ai('oc',AD.oc))+R('Месяцев: весна / лето / зима',`<span style="display:flex;gap:4px">${['spring','summer','winter'].map(k=>`<input type="number" step="any" data-adm="${k}" value="${AD.m[k]}" style="${IN};width:44px"/>`).join('')}</span>`))+
+    C('Реклама: арена и конструкции',R('Экраны арены: слотов в день',ai('an',AD.an))+R('Слот на арене за день, ₸',ai('ap',AD.ap))+R('Загрузка экранов арены, %',ai('ao',AD.ao))+R('Рекламных конструкций, шт',ai('cn',AD.cn))+R('Конструкция в месяц, ₸',ai('cp',AD.cp))+R('Загрузка конструкций, %',ai('co',AD.co))+'')+
     `</div>`;
     body.querySelectorAll('[data-ad]').forEach(i=>i.onchange=()=>saveAsm({ad:Object.assign({},a().ad||{},{[i.dataset.ad]:+i.value||0})}));
     body.querySelectorAll('[data-adm]').forEach(i=>i.onchange=()=>{ const x=Object.assign({},a().ad||{}); x.m=Object.assign({},x.m||{},{[i.dataset.adm]:+i.value||0}); saveAsm({ad:x}); });
@@ -7769,7 +7770,7 @@ function fpMoney(body, slug, mode, only){
     const fl7=['fp_ev_summer_05','fp_ev_summer_13'];
     r.sp=Array.isArray(f.sps)?f.sps.reduce((q,c)=>q+(+c.amt||0)*(c.qty===''||c.qty==null?1:(+c.qty||0)),0):((+f.sp>0)?+f.sp:(e.entry==='Бесплатный'?r.spbase:(fl7.includes(e.id)?100000000:0)));
     r.adv=adsL().filter(a=>a.where===e.id).reduce((q,a)=>q+(+a.sold||0)*(+a.price||0),0);
-    { const sd=evs.filter(x=>x.season===e.season).reduce((q,x)=>q+days(x),0); r.advp=sd?fpAdSeason(asm,e.season)*days(e)/sd:0; r.adv+=r.advp; }
+    { const sd=evs.filter(x=>x.season===e.season).reduce((q,x)=>q+days(x),0); r.advp=sd?fpAdSeason(asm,e.season)*days(e)/sd:0; r.adva=fpAdArena(asm,days(e)); r.adv+=r.advp+r.adva; }
     const PK=A(e.season,'pk'); r.pk=(+PK[1]>0)?v*(+PK[0]||0)/100/(+PK[1])*(+PK[2]||0):0;
     r.com=r.act+r.fb+r.tr+r.adv; r.ev=r.tk+r.sp; r.total=r.tk+r.com+r.sp+r.pk; return r; }
   function exp(e){ const r={}; let s=0; ART.forEach(([a])=>{ r[a]=xval(e,a); s+=r[a]; });
@@ -8898,7 +8899,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082000';
+const APP_VERSION = '202612082015';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
