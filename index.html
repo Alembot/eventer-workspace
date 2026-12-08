@@ -7387,7 +7387,7 @@ function fpAsm(body, slug, mode){
   if(!isAdmin()){ body.innerHTML='<div class="card"><div class="empty">Раздел доступен только владельцу</div></div>'; return; }
   const SEAS=[['spring','Весна'],['summer','Лето'],['winter','Зима']];
   const TIERS=[['H','Headliner'],['S','Sub-Headliner'],['W','Warm-up']];
-  const GN={art:'Line-up (landed)',tech:'Технический райдер',hr:'Бытовой райдер',decor:'Декор и оформление',mkt:'Маркетинг',staff:'Дополнительный персонал',csfb:'Персонал: еда и напитки',cstr:'Персонал: торговля и мерч',csact:'Персонал: платные активности',ins:'Страхование',evo:'Прочие расходы'};
+  const GN={art:'Гонорар артистов (landed)',tech:'Технический райдер',hr:'Бытовой райдер',decor:'Декор и оформление',mkt:'Маркетинг',staff:'Дополнительный персонал',csfb:'Персонал: еда и напитки',cstr:'Персонал: торговля и мерч',csact:'Персонал: платные активности',ins:'Страхование',evo:'Прочие расходы'};
   const DEF={ spring:{fb:[40,5000],tr:[14,5900],pk:[30,3,1000]}, summer:{fb:[50,7500],tr:[16,7600],pk:[30,3,1500]}, winter:{fb:[60,5000],tr:[24,11750],pk:[30,3,1000]} };
   const IN='padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;font:inherit;box-sizing:border-box;text-align:right';
   const TD='padding:5px 8px;border:1px solid var(--border)';
@@ -7722,7 +7722,7 @@ function fpMoney(body, slug, mode, only){
   const SEAS = [['spring','Весна 2028 · Nauryz Park'],['summer','Лето 2028'],['winter','Зима 2028–29']];
   const STR = [['act','Платные активности и прокат'],['fb','Еда и напитки'],['tr','Торговля и мерч (киоски)']];
   const SKEY = {fb:'csfb',tr:'cstr',act:'csact'};
-  const ART = [['art','Line-up (landed)'],['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['evo','Прочие расходы']];
+  const ART = [['art','Гонорар артистов (landed)'],['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['evo','Прочие расходы']];
   const ITEMS = FP_ITEMS;
   const GROUPS = ART.concat([['csfb','Персонал: еда и напитки'],['cstr','Персонал: торговля и мерч'],['csact','Персонал: платные активности']]);
   const TPLT = ['Summer Weekend','Winter Weekend','Наурыз Weekend'];
@@ -8899,7 +8899,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082100';
+const APP_VERSION = '202612082105';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
