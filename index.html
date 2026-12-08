@@ -7292,6 +7292,7 @@ const FP_NT_DEF={ tech:{
   'Ивент':{portal:0,vcont:200000,gate:0,artobj:500000,photo:300000,nav:100000,brand:200000,unif:0,rfid:0,print:100000} } };
 const FP_NT_UNIT={tech:'day',decor:'event'};
 const FP_FLAG=['fp_ev_summer_05','fp_ev_summer_13'];
+const FP_AUD_DEF=[{n:'Алматы и агломерация',sh:55,ch:'Таргет, блогеры, наружка'},{n:'Рядом: Алматинская обл., Жетысу, Жамбылская',sh:10,ch:'Таргет по регионам, пакеты с трансфером'},{n:'Кыргызстан: Бишкек и Чуйская обл.',sh:10,ch:'Таргет, блогеры КР, автобусные туры'},{n:'Астана, Шымкент, другие города РК',sh:15,ch:'Пакеты: авиа или поезд + проживание'},{n:'Международные туристы и фанаты артистов',sh:10,ch:'Туроператоры, авиа, отели, фан-сообщества'}];
 const FP_MK_DEF={pf:10,pp:7,cer:5000000,ivt:1000000,fest0:3000000,sp:{content:15,tgt:30,blog:20,out:10,media:5,pr:5,land:3,btl:2,promo:5,raff:5}};
 function fpMk(asm){ const o=(asm&&asm.mk)||{}; const g=k=>(o[k]!=null&&o[k]!=='')?+o[k]:FP_MK_DEF[k]; return {pf:g('pf'),pp:g('pp'),cer:g('cer'),ivt:g('ivt'),fest0:g('fest0'),sp:Object.assign({},FP_MK_DEF.sp,o.sp||{})}; }
 function fpMkItems(asm,e,tk){ const M=fpMk(asm); let tot; if(tk>0) tot=tk*(FP_FLAG.includes(e.id)?M.pf:M.pp)/100; else if(e.type==='Церемония') tot=M.cer; else if(e.type==='Ивент') tot=M.ivt; else tot=M.fest0; const ss=Object.values(M.sp).reduce((a,v)=>a+(+v||0),0)||1; const r={}; Object.entries(M.sp).forEach(([k,v])=>{ const x=tot*(+v||0)/ss; if(x) r[k]=Math.round(x); }); return r; }
@@ -7460,8 +7461,17 @@ function fpAsm(body, slug, mode){
       (()=>{ const M=fpMk(A); const mi=(k,v,w)=>`<input type="number" step="any" data-mk="${k}" value="${v}" style="${IN};width:${w||110}px"/>`;
         return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Маркетинг событий</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
         <div>${R('Флагманы, % от билетов',mi('pf',M.pf,70))}${R('Платные события, % от билетов',mi('pp',M.pp,70))}${R('Фестиваль без билетов, ₸',mi('fest0',M.fest0))}${R('Церемония, ₸',mi('cer',M.cer))}${R('Ивент, ₸ за уикенд',mi('ivt',M.ivt))}</div>
-        <div><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Канал</th><th style="${th}">Доля, %</th></tr>${FP_ITEMS.mkt.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td><td style="${TD}"><input type="number" step="any" data-mks="${k}" value="${M.sp[k]||0}" style="${IN};width:100%;min-width:56px"/></td></tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${Object.values(M.sp).reduce((q,v)=>q+(+v||0),0)}%</td></tr></table></div></div></div>`; })(); })()+
+        <div><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Канал</th><th style="${th}">Доля, %</th></tr>${FP_ITEMS.mkt.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td><td style="${TD}"><input type="number" step="any" data-mks="${k}" value="${M.sp[k]||0}" style="${IN};width:100%;min-width:56px"/></td></tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${Object.values(M.sp).reduce((q,v)=>q+(+v||0),0)}%</td></tr></table></div></div></div>`; })()+
+      (()=>{ const AU=Array.isArray(A.aud)&&A.aud.length?A.aud:FP_AUD_DEF; const FL=FP_FLAG.map(id=>{ const ev=asmEvs.find(x=>x.id===id)||{}; const f=asmFin[id]||{}; const tf=f.tf||{}; return {n:ev.name||id, pq:Math.round((+tf.cap||50000)*((tf.ps!=null&&tf.ps!=='')?+tf.ps:80)/100)}; });
+        const tot=AU.reduce((q,x)=>q+(+x.sh||0),0);
+        return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:1/-1"><h3 style="margin:0 0 8px;font-size:15px">Целевые аудитории флагманов</h3><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">№</th><th style="${th}">Группа</th><th style="${th}">Доля, %</th>${FL.map(f=>`<th style="${th}">Абонементов: ${esc(f.n)}</th>`).join('')}<th style="${th}">Каналы</th><th style="${th}"></th></tr>
+        ${AU.map((x,i)=>`<tr><td style="${TD};text-align:center">${i+1}</td><td style="${TD}"><input data-au="${i}|n" value="${esc(x.n||'')}" style="${IN};text-align:left;width:100%;min-width:240px"/></td><td style="${TD}"><input type="number" step="any" data-au="${i}|sh" value="${x.sh||0}" style="${IN};width:70px"/></td>${FL.map(f=>`<td style="${TD};text-align:right">${fm0(f.pq*(+x.sh||0)/100)}</td>`).join('')}<td style="${TD}"><input data-au="${i}|ch" value="${esc(x.ch||'')}" style="${IN};text-align:left;width:100%;min-width:260px"/></td><td style="${TD}"><button class="btn ghost" data-audel="${i}" style="padding:2px 8px">×</button></td></tr>`).join('')}
+        <tr><td style="${TD}"></td><td style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700;${tot!==100?'color:#d9534f':''}">${tot}%</td>${FL.map(f=>`<td style="${TD};text-align:right;font-weight:700">${fm0(f.pq*tot/100)}</td>`).join('')}<td style="${TD}" colspan="2"><button class="btn ghost" id="audAdd" style="padding:2px 10px">+ Группа</button></td></tr></table></div>`; })(); })()+
     `</div>`;
+    const audL=()=>JSON.parse(JSON.stringify(Array.isArray(a().aud)&&a().aud.length?a().aud:FP_AUD_DEF));
+    body.querySelectorAll('[data-au]').forEach(i=>i.onchange=()=>{ const [n,k]=i.dataset.au.split('|'); const L=audL(); L[+n][k]=k==='sh'?(+i.value||0):i.value; saveAsm({aud:L}); });
+    body.querySelectorAll('[data-audel]').forEach(b=>b.onclick=()=>{ const L=audL(); L.splice(+b.dataset.audel,1); saveAsm({aud:L}); });
+    { const ab=body.querySelector('#audAdd'); if(ab) ab.onclick=()=>{ const L=audL(); L.push({n:'',sh:0,ch:''}); saveAsm({aud:L}); }; }
     body.querySelectorAll('[data-mk]').forEach(i=>i.onchange=()=>saveAsm({mk:Object.assign({},a().mk||{},{[i.dataset.mk]:+i.value||0})}));
     body.querySelectorAll('[data-mks]').forEach(i=>i.onchange=()=>{ const x=Object.assign({},a().mk||{}); x.sp=Object.assign({},(x.sp||FP_MK_DEF.sp),{[i.dataset.mks]:+i.value||0}); saveAsm({mk:x}); });
     body.querySelectorAll('[data-hrn]').forEach(i=>i.onchange=()=>{ const [t,k]=i.dataset.hrn.split('#'); const x=JSON.parse(JSON.stringify(a().hrn||{})); x[t]=x[t]||{}; x[t][k]=+i.value||0; saveAsm({hrn:x}); });
@@ -8951,7 +8961,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612082250';
+const APP_VERSION = '202612082300';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
