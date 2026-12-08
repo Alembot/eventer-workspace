@@ -7309,6 +7309,8 @@ const FP_LUT_DEF={'Фестиваль':{H:1,S:2,W:5},'Церемония':{H:1,S
 function fpHrRate(asm,t,k){ const o=asm&&asm.hrn&&asm.hrn[t]; return (o&&o[k]!=null&&o[k]!=='')?+o[k]:(FP_HR_DEF[t][k]||0); }
 function fpLut(asm,type,t){ const ty=FP_NT_TYPES.includes(type)?type:'Фестиваль'; const o=asm&&asm.lut&&asm.lut[ty]; return (o&&o[t]!=null&&o[t]!=='')?+o[t]:FP_LUT_DEF[ty][t]; }
 function fpArtistDays(asm,e,card){ const L=card&&Array.isArray(card.lu)?card.lu:[]; const r={}; FP_HR_COLS.forEach(([c])=>r[c]=0); if(L.length){ L.forEach(x=>{ const c=x.tier+'|'+(x.o==='int'?'int':'loc'); if(r[c]!=null) r[c]+=(+x.n||0); }); return r; } const dd=e.series?2:fpDays(e); ['H','S','W'].forEach(t=>r[t+'|loc']=fpLut(asm,e.type,t)*dd); return r; }
+const FP_CSP_DEF={csfb:['fb',15],cstr:['tr',10],csact:['act',20]};
+function fpCsp(asm,k){ const o=asm&&asm.csp; return (o&&o[k]!=null&&o[k]!=='')?+o[k]:FP_CSP_DEF[k][1]; }
 const FP_INS_DEF={canc:3,nonapp:3,liab:[300000,150000,50000],equip:[200000,100000,30000]};
 function fpIns(asm){ const o=(asm&&asm.ins)||{}; const d=FP_INS_DEF; const arr=(k)=>d[k].map((v,i)=>(o[k]&&o[k][i]!=null&&o[k][i]!=='')?+o[k][i]:v); return {canc:(o.canc!=null&&o.canc!=='')?+o.canc:d.canc, nonapp:(o.nonapp!=null&&o.nonapp!=='')?+o.nonapp:d.nonapp, liab:arr('liab'), equip:arr('equip')}; }
 function fpInsItems(asm,e,base,art){ const I=fpIns(asm); const ti=Math.max(0,FP_NT_TYPES.indexOf(e.type)); const dd=e.series?2:fpDays(e); const r={}; const c=base*I.canc/100, n=art*I.nonapp/100, l=I.liab[ti]*dd, q=I.equip[ti]*dd; if(c) r.canc=Math.round(c); if(n) r.nonapp=Math.round(n); if(l) r.liab=l; if(q) r.equip=q; return r; }
@@ -7458,7 +7460,7 @@ function fpAsm(body, slug, mode){
     const AD=fpAdP(A); const ai=(k,v)=>`<input type="number" step="any" data-ad="${k}" value="${v}" style="${IN};width:90px"/>`;
     body.innerHTML=`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch">`+
     C('Общие',R('Курс, ₸ за $',n2('fx',A.fx!=null?A.fx:500))+R('CAPEX, $',n2('capex',A.capex!=null?A.capex:15000000,110))+R('Оборотный капитал, $',n2('wc',A.wc!=null?A.wc:5000000,110))+R('Непредвиденные, %',n2('cp',A.cp!=null?A.cp:5,70)))+
-    C('Себестоимость продаж',R('Еда и напитки, %',`<input type="number" step="any" data-cg="fb" value="${A.cogs&&A.cogs.fb!=null?A.cogs.fb:35}" style="${IN};width:70px"/>`)+R('Торговля и мерч, %',`<input type="number" step="any" data-cg="tr" value="${A.cogs&&A.cogs.tr!=null?A.cogs.tr:55}" style="${IN};width:70px"/>`))+
+    C('Коммерция: себестоимость и персонал',R('Себестоимость F&amp;B, %',`<input type="number" step="any" data-cg="fb" value="${A.cogs&&A.cogs.fb!=null?A.cogs.fb:35}" style="${IN};width:70px"/>`)+R('Себестоимость торговли, %',`<input type="number" step="any" data-cg="tr" value="${A.cogs&&A.cogs.tr!=null?A.cogs.tr:55}" style="${IN};width:70px"/>`)+[['csfb','Персонал F&amp;B, % выручки'],['cstr','Персонал торговли, % выручки'],['csact','Персонал активностей, % выручки']].map(([k,l])=>R(l,`<input type="number" step="any" data-csp="${k}" value="${fpCsp(A,k)}" style="${IN};width:70px"/>`)).join(''))+
     C('Лайнап: ставка landed, ₸ и состав',`<table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Уровень</th><th style="${th}">Локальный</th><th style="${th}">Межд.</th><th style="${th}">В день</th></tr>${TIERS.map(([k,l])=>`<tr><td style="${TD}">${l}</td>${['loc','int'].map(o=>`<td style="${TD}"><input type="number" min="0" data-lr="${k}|${o}" value="${lr[k]&&lr[k][o]!=null?lr[k][o]:''}" style="${IN};width:100%;min-width:64px"/></td>`).join('')}<td style="${TD}"><input type="number" min="0" data-lus="${k}" value="${(A.lus&&A.lus[k]!=null)?A.lus[k]:({H:1,S:2,W:5})[k]}" style="${IN};width:100%;min-width:40px"/></td></tr>`).join('')}</table>`)+
     C('Еда и напитки',sT('fb',['% покупают','Чек, ₸']))+
     C('Торговля и мерч',sT('tr',['% покупают','Чек, ₸']))+
@@ -7498,6 +7500,7 @@ function fpAsm(body, slug, mode){
     body.querySelectorAll('[data-au]').forEach(i=>i.onchange=()=>{ const [n,k]=i.dataset.au.split('|'); const L=audL(); L[+n][k]=k==='sh'?(+i.value||0):i.value; saveAsm({aud:L}); });
     body.querySelectorAll('[data-audel]').forEach(b=>b.onclick=()=>{ const L=audL(); L.splice(+b.dataset.audel,1); saveAsm({aud:L}); });
     { const ab=body.querySelector('#audAdd'); if(ab) ab.onclick=()=>{ const L=audL(); L.push({n:'',sh:0,ch:''}); saveAsm({aud:L}); }; }
+    body.querySelectorAll('[data-csp]').forEach(i=>i.onchange=()=>saveAsm({csp:Object.assign({},a().csp||{},{[i.dataset.csp]:+i.value||0})}));
     body.querySelectorAll('[data-ev]').forEach(i=>i.onchange=()=>{ const [k,ix]=i.dataset.ev.split('|'); const x=JSON.parse(JSON.stringify(a().evn||{})); if(ix!=null){ x[k]=(x[k]||fpEvoP(a())[k]).slice(); x[k][+ix]=+i.value||0; } else x[k]=+i.value||0; saveAsm({evn:x}); });
     body.querySelectorAll('[data-in]').forEach(i=>i.onchange=()=>{ const [k,ix]=i.dataset.in.split('|'); const x=JSON.parse(JSON.stringify(a().ins||{})); if(ix!=null){ x[k]=(x[k]||fpIns(a())[k]).slice(); x[k][+ix]=+i.value||0; } else x[k]=+i.value||0; saveAsm({ins:x}); });
     body.querySelectorAll('[data-st]').forEach(i=>i.onchange=()=>{ const [q,k,ix]=i.dataset.st.split('|'); const x=JSON.parse(JSON.stringify(a().stn||{})); x[q]=x[q]||{}; if(k==='f'){ const S=fpSt(a(),q); x[q].f=(x[q].f||S.f).slice(); x[q].f[+ix]=+i.value||0; } else x[q][k]=+i.value||0; saveAsm({stn:x}); });
@@ -7843,7 +7846,7 @@ function fpMoney(body, slug, mode, only){
   const tshOf = (e,f)=> (f.tsh!=null&&f.tsh!=='') ? +f.tsh : (e.entry==='Платный'?100:0);
   const xown = (e,a)=>{ const f=fin[e.id]||{}; const xi=f.xi&&f.xi[a]; return !!(xi&&Object.keys(xi).length); };
   const xval = (e,a)=>{ const v=xval1(e,a); return e.series?v*fpSerN(e)+(a==='decor'?fpSerAdd(e):0):v; };
-  const xval1 = (e,a)=>{ const f=fin[e.id]||{}; if(a==='art'){ const lf=luFees(e); if(lf!=null) return lf; } if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); if(a==='mkt') return Object.values(fpMkItems(asm,e,tix(e).tk||0)).reduce((q,v)=>q+v,0); if(a==='ins'){ const bs=['art','tech','hr','decor','mkt','staff','evo'].reduce((q,g)=>q+xval1(e,g),0); return Object.values(fpInsItems(asm,e,bs,xval1(e,'art'))).reduce((q,v)=>q+v,0); } const nm=fpNormItems(asm,e,a,cards[e.id]); if(nm) return Object.values(nm).reduce((q,v)=>q+v,0); return 0; };
+  const xval1 = (e,a)=>{ const f=fin[e.id]||{}; if(a==='art'){ const lf=luFees(e); if(lf!=null) return lf; } if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); if(FP_CSP_DEF[a]){ const st=FP_CSP_DEF[a][0]; const rv=inc(e)[st]||0; return rv*fpCsp(asm,a)/100/(e.series?(fpSerN(e)||1):1); } if(a==='mkt') return Object.values(fpMkItems(asm,e,tix(e).tk||0)).reduce((q,v)=>q+v,0); if(a==='ins'){ const bs=['art','tech','hr','decor','mkt','staff','evo'].reduce((q,g)=>q+xval1(e,g),0); return Object.values(fpInsItems(asm,e,bs,xval1(e,'art'))).reduce((q,v)=>q+v,0); } const nm=fpNormItems(asm,e,a,cards[e.id]); if(nm) return Object.values(nm).reduce((q,v)=>q+v,0); return 0; };
   const cgOf = (e,k)=>{ const f=fin[e.id]||{}; const v=f.cg&&f.cg[k]; return (v!=null&&v!=='')?+v:CG(k); };
   const isCg = e=>{ const f=fin[e.id]||{}; return !!(f.cg&&Object.keys(f.cg).length); };
   const cpOf = e=>{ const f=fin[e.id]||{}; if(f.cp!=null&&f.cp!=='') return +f.cp; return asm&&asm.cp!=null?+asm.cp:5; };
@@ -8995,7 +8998,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612090000';
+const APP_VERSION = '202612090010';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
