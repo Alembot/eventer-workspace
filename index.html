@@ -7382,7 +7382,7 @@ function fpCards(body, slug){
     const e=evs.find(x=>x.id===cur); if(!e){ cur=null; return list(); }
     const c=cards[cur]||{}, ap=c.st==='appr', con=c.c||{}, lu=Array.isArray(c.lu)?c.lu:[];
     const nd=Math.max(1,Math.min(3,days(e)||1));
-    const SB=[['con','Концепция'],['lu','Line-up'],['inc','Доходы'],['exp','Расходы'],['pl','P&L события'],['asm','Допущения']];
+    const SB=[['con','Концепция'],['lu','Line-up'],['inc','Доходы'],['exp','Расходы'],['pl','P&L события'],['asm','Допущения'],['risk','Карта рисков']];
     const MG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
     const dw=n=>{ const a=n%10, b=n%100; return n+' '+(a===1&&b!==11?'день':(a>=2&&a<=4&&(b<12||b>14)?'дня':'дней')); };
     const dr=()=>{ if(!e.start) return 'дата не задана'; const [y1,m1,d1]=e.start.split('-').map(Number); if(!e.end||e.end===e.start) return `${d1} ${MG.at(m1-1)} ${y1}`; const [y2,m2,d2]=e.end.split('-').map(Number); return m1===m2&&y1===y2?`${d1}–${d2} ${MG.at(m1-1)} ${y1}`:`${d1} ${MG.at(m1-1)} – ${d2} ${MG.at(m2-1)} ${y2}`; };
@@ -7400,7 +7400,6 @@ function fpCards(body, slug){
       box.innerHTML=`<div style="display:grid;gap:14px;max-width:820px">
         <div><div style="font-weight:600;margin-bottom:6px">Расписание дня</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">${T.map(([k,l])=>`<label style="display:grid;gap:4px;font-size:13px">${l}${sel(k,TM,con[k]||'')}</label>`).join('')}</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${calc.map(([l,v])=>`<div style="padding:8px 14px;border-radius:12px;background:rgba(70,140,230,.12)"><div style="font-size:12px;color:var(--fg-muted)">${l}</div><div style="font-size:18px;font-weight:800">${v||'—'}</div></div>`).join('')}</div></div>
-        <label style="display:grid;gap:4px;font-size:13px;max-width:200px">Зон активности, шт.${sel('zones',Array.from({length:21},(_,n)=>n),con.zones||'')}</label>
         <label style="display:grid;gap:4px;font-size:13px;max-width:360px">Ведущий продюсер<input data-c="prod" value="${esc(con.prod||'')}" style="${IN}"/></label>
         <label style="display:grid;gap:4px;font-size:13px">Как проходит фестиваль (формат)<textarea data-c="fmt" rows="4" style="${IN}">${esc(con.fmt||'')}</textarea></label>
         <label style="display:grid;gap:4px;font-size:13px">Заметки<textarea data-c="note" rows="3" style="${IN}">${esc(con.note||'')}</textarea></label></div>`;
@@ -7416,6 +7415,28 @@ function fpCards(body, slug){
       box.querySelector('#cdTpl').onclick=()=>{ if(lu.length&&!confirm('Заменить текущий лайнап составом из «Допущений»?')) return; const st=Object.assign({H:1,S:2,W:5},(asmD&&asmD.lus)||{},c.lus||{}); lu.length=0; for(let d=1;d<=nd;d++) TIERS.forEach(([k])=>{ if(+st[k]>0) lu.push({day:d,tier:k,o:k==='H'?'int':'loc',n:+st[k],fee:0}); }); wr(); card(); };
       box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ lu.splice(+b.dataset.del,1); wr(); card(); });
       box.querySelectorAll('[data-r]').forEach(i=>i.onchange=()=>{ const r=lu[+i.dataset.r], f=i.dataset.f; r[f]=(f==='n'||f==='fee'||f==='day')?(+i.value||0):i.value; wr(); card(); });
+    } else if(sec==='risk'){
+      const RC=['Операционные','Финансовые','Экономические','Политические'];
+      const RT=[['Операционные','Непогода: ливень, сильный ветер, жара','Ветровой регламент, тенты и навесы, вода и тень, порядок паузы и переноса'],['Операционные','Неявка или отмена артиста','Резервный артист, страховка неявки, порядок возвратов'],['Операционные','Сбой техники или электропитания','Резервные генераторы, дублирование ключевых систем'],['Операционные','Очереди и давка на входах','Дополнительные входы, RFID-браслеты, управление потоками'],['Операционные','Транспортный коллапс на въезде и разъезде','Шаттлы, такси-зоны, поэтапный разъезд'],['Операционные','Медицинские инциденты','Медпункты, скорая на площадке, план эвакуации'],
+        ['Финансовые','Недопродажа абонементов','Ранняя продажа, волны цен, промо, партнёрские пакеты'],['Финансовые','Рост курса доллара (гонорары в $)','Фиксация курса в договорах, резерв'],['Финансовые','Отказ спонсора','Несколько спонсоров, предоплата, замена из резерва'],['Финансовые','Перерасход бюджета','Непредвиденные расходы, контроль смет'],
+        ['Экономические','Падение платёжеспособности аудитории','Рассрочка с банком-партнёром, гибкие цены'],['Экономические','Конкурирующие события в те же даты','Ранний анонс дат, эксклюзивность артистов в регионе'],
+        ['Политические','Ограничения на массовые мероприятия','Страховка отмены, работа с акиматом, порядок переноса'],['Политические','Разрешения: шум после 23:00, санитарные, пожарные','Получить заранее, запасной график до 23:00'],['Политические','Визовые и санкционные ограничения для артистов','Ранняя подача документов, резервные артисты']];
+      const rk=Array.isArray(c.risks)?c.risks.map(x=>Object.assign({},x)):[];
+      const sc=r=>(+r.p||0)*(+r.i||0), col=v=>v>=15?'rgba(220,60,50,.22)':v>=8?'rgba(240,170,40,.25)':v>0?'rgba(60,170,90,.2)':'transparent';
+      const SL=(a,v)=>`<select ${a} style="${IN};padding:1px 2px;font-size:12px"><option value="">—</option>${[1,2,3,4,5].map(n=>`<option ${+v===n?'selected':''}>${n}</option>`).join('')}</select>`;
+      const TA=(a,v,w)=>`<textarea ${a} rows="${Math.max(1,Math.ceil(String(v||'').length/(w/7.2)))}" style="${IN};font-size:12px;width:${w}px;resize:vertical">${esc(v||'')}</textarea>`;
+      const cell=(p,i)=>{ const L=rk.filter(r=>+r.p===p&&+r.i===i); return `<td style="width:34px;height:26px;text-align:center;border:1px solid var(--border);background:${col(p*i)};font-size:12px;font-weight:700">${L.length||''}</td>`; };
+      const mx=`<table style="border-collapse:collapse"><tr><td></td>${[1,2,3,4,5].map(i=>`<td style="text-align:center;font-size:11px;color:var(--fg-muted)">${i}</td>`).join('')}</tr>${[5,4,3,2,1].map(p=>`<tr><td style="font-size:11px;color:var(--fg-muted);padding-right:4px">${p}</td>${[1,2,3,4,5].map(i=>cell(p,i)).join('')}</tr>`).join('')}<tr><td></td><td colspan="5" style="text-align:center;font-size:11px;color:var(--fg-muted)">влияние →</td></tr></table>`;
+      const hi=rk.filter(r=>sc(r)>=15).length, md=rk.filter(r=>sc(r)>=8&&sc(r)<15).length, rs=rk.reduce((a,r)=>a+(+r.res||0),0);
+      const kp=(l,v,cl)=>`<div style="padding:6px 10px;border-radius:10px;background:${cl||'rgba(128,128,128,.08)'}"><div style="font-size:11.5px;color:var(--fg-muted)">${l}</div><div style="font-size:16px;font-weight:800">${v}</div></div>`;
+      box.innerHTML=`<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px"><div><div style="font-size:11px;color:var(--fg-muted)">вероятность ↑</div>${mx}</div><div style="display:flex;gap:10px;flex-wrap:wrap">${kp('Рисков',rk.length)}${kp('Высоких',hi,hi?'rgba(220,60,50,.18)':'')}${kp('Средних',md,md?'rgba(240,170,40,.2)':'')}${kp('Резерв на План Б, ₸',fm(rs))}</div><div style="margin-left:auto;display:flex;gap:8px"><button class="btn ghost" id="rkTpl" style="padding:4px 10px">Типовые риски</button><button class="btn ghost" id="rkAdd" style="padding:4px 10px">+ Риск</button></div></div>
+        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12.5px"><tr style="background:rgba(128,128,128,.08)"><th style="${TD}">Категория</th><th style="${TD}">Риск</th><th style="${TD}">Вероятность</th><th style="${TD}">Влияние</th><th style="${TD}">Оценка</th><th style="${TD}">План Б</th><th style="${TD}">Ответственный</th><th style="${TD}">Резерв, ₸</th><th style="${TD}"></th></tr>
+        ${rk.map((r,n)=>`<tr><td style="${TD}"><select data-rk="${n}|cat" style="${IN};padding:1px 2px;font-size:12px">${RC.map(x=>`<option ${r.cat===x?'selected':''}>${x}</option>`).join('')}</select></td><td style="${TD}">${TA(`data-rk="${n}|name"`,r.name,230)}</td><td style="${TD};text-align:center">${SL(`data-rk="${n}|p"`,r.p)}</td><td style="${TD};text-align:center">${SL(`data-rk="${n}|i"`,r.i)}</td><td style="${TD};text-align:center;font-weight:700;background:${col(sc(r))}">${sc(r)||''}</td><td style="${TD}">${TA(`data-rk="${n}|plan"`,r.plan,300)}</td><td style="${TD}"><input data-rk="${n}|own" value="${esc(r.own||'')}" style="${IN};font-size:12px;width:120px"/></td><td style="${TD}"><input type="number" min="0" data-rk="${n}|res" value="${r.res||''}" style="${IN};font-size:12px;width:110px;text-align:right"/></td><td style="${TD}"><button class="btn ghost" data-rkdel="${n}" style="padding:2px 8px">×</button></td></tr>`).join('')||`<tr><td colspan="9" style="${TD};color:var(--fg-muted)">Рисков пока нет</td></tr>`}</table></div>`;
+      const wr=()=>save(cur,{risks:rk}).then(card);
+      box.querySelector('#rkAdd').onclick=()=>{ rk.push({cat:RC[0],name:'',p:'',i:'',plan:'',own:'',res:''}); wr(); };
+      box.querySelector('#rkTpl').onclick=()=>{ const have=new Set(rk.map(r=>r.name)); RT.forEach(([cat,name,plan])=>{ if(!have.has(name)) rk.push({cat,name,p:'',i:'',plan,own:'',res:''}); }); wr(); };
+      box.querySelectorAll('[data-rkdel]').forEach(b=>b.onclick=()=>{ rk.splice(+b.dataset.rkdel,1); wr(); });
+      box.querySelectorAll('[data-rk]').forEach(i=>i.onchange=()=>{ const [n,k]=i.dataset.rk.split('|'); rk[+n][k]=(k==='p'||k==='i'||k==='res')?(i.value===''?'':+i.value):i.value; wr(); });
     } else if(sec==='asm'){
       const f=fins[cur]||{}; const FD=['fp_ev_summer_05','fp_ev_summer_13'];
       const FM=f.tmode?f.tmode==='fest':FD.includes(cur);
@@ -8723,7 +8744,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612081000';
+const APP_VERSION = '202612081015';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
