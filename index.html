@@ -1272,8 +1272,8 @@ function openBugReport(){
     }catch(e){ note.textContent = 'Не отправилось, попробуйте ещё раз.'; }
   };
 }
-const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives','entcity'];
-const DIRS_WITH_MARKETING = ['academy','explosives','afisha','entcity'];
+const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives','entcity','institute'];
+const DIRS_WITH_MARKETING = ['academy','explosives','afisha','entcity','institute'];
 // Вкладки, которые у руководителя Взрывтехнологий показаны серыми (пока недоступны); у админа активны
 const EXPL_OFF_TABS = ['marketing','sales','finance'];
 function tabOff(slug,k){ return slug==='explosives' && !isAdmin() && EXPL_OFF_TABS.includes(k); }
@@ -1298,12 +1298,20 @@ function tabsForDirOld(slug){
   const base = tabsForDirBase(slug);
   if(slug==='workspace') return base;
   if(slug==='explosives'){ const i = base.findIndex(t=>t[0]==='finance'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
-  if(slug==='academy'){ const i = base.findIndex(t=>t[0]==='team'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
+  if(slug==='academy'||slug==='institute'){ const i = base.findIndex(t=>t[0]==='team'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
   return [...base, ['processes','Процессы']];
 }
 function tabsForDirBase(slug){
   if(slug==='academy') return [
     ['home','Главная'],['bible','Библия'],['kb','База знаний'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['econ','Экономика Академии'],['messages','Сообщения'],
+    ['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],
+    ['finance','Финансы'],
+    ['accounting','Бухгалтерия'],
+    ['team','HR'],
+    ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
+  ];
+  if(slug==='institute') return [
+    ['home','Главная'],['bible','Библия'],['kb','База знаний'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['econ','Экономика Института'],['messages','Сообщения'],
     ['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],
     ['finance','Финансы'],
     ['accounting','Бухгалтерия'],
@@ -2927,21 +2935,22 @@ function render(){
     panel.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{ cs=b.dataset.cs; window.__acCalSub=cs; sh(); });
     sh();
   }
-  else if(state.tab==='calendar' && (dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity')) renderAcademyCalendar(panel, dir.slug);
-  else if(state.tab==='messages' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity')) renderAcademyMessageArchive(panel, dir.slug);
+  else if(state.tab==='calendar' && (dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity'||dir.slug==='institute')) renderAcademyCalendar(panel, dir.slug);
+  else if(state.tab==='messages' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity'||dir.slug==='institute')) renderAcademyMessageArchive(panel, dir.slug);
   else if(state.tab==='messages') renderMessages(panel, dir.slug);
   else if(state.tab==='processes') renderDirProcesses(panel, dir.slug);
   else if(state.tab==='team') renderHR(panel, dir.slug);
   else if(state.tab==='accounting' && dir.slug==='academy') renderTasks(panel, 'accounting');
+  else if(dir.slug==='institute' && ['dashboard','econ','accounting'].includes(state.tab)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${({dashboard:'Дашборд',econ:'Экономика Института',accounting:'Бухгалтерия'})[state.tab]}</h3><div class="empty">Раздел в подготовке.</div></div>`;
   else if(state.tab==='apps') renderApps(panel, dir.slug);
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
-  else if(state.tab==='bible' && !['entcity','academy','afisha'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
+  else if(state.tab==='bible' && !['entcity','academy','afisha','institute'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='economy' && dir.slug==='afisha') renderAfishaEcon(panel, dir.slug);
   else if(state.tab==='economy') renderFestivalPark(panel, dir.slug);
-  else if(['entcity','academy','afisha'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
-  else if(['entcity','academy','afisha'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
+  else if(['entcity','academy','afisha','institute'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
+  else if(['entcity','academy','afisha','institute'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='dashboard') renderAcademyDash(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='dashboard') renderAfishaDash(panel, dir.slug);
   else if(dir.slug==='explosives' && state.tab==='dashboard') renderExplosivesDash(panel, dir.slug);
