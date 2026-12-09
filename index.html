@@ -2394,7 +2394,7 @@ function renderProcesses(panel){
 // svc:<служба>, rm:<направление-проект>. Формат сообщения менеджера из чата Claude (пишет прямо в базу):
 //   collection 'messages', direction, chat:true, thread ('g:<slug>' или 'dm:<ключ1>|<ключ2>' — ключи по алфавиту),
 //   participants (только для личного), author, authorKey, text, ts, ask:true (если нужно согласование Кайрата).
-const DIR_HOME_SLUGS = ['afisha','academy','explosives','entcity','institute','production','eventchat','artist','events','slt'];
+const DIR_HOME_SLUGS = ['afisha','academy','explosives','entcity','institute','production'];
 function defTab(slug){ return DIR_HOME_SLUGS.includes(slug) ? 'home' : (slug==='finance' && isRealAdmin() ? 'alem' : 'tasks'); }
 const CHAT_RMS = { afisha:[['rm:afisha-app','Менеджер фронта'],['rm:afisha-db','Менеджер бэка'],['rm:afisha-marketing','Маркетолог'],['rm:afisha-content','Продюсер контент-фабрики'],['rm:afisha-special','Продюсер спецпроектов'],['rm:afisha-journal','Главный редактор журнала'],['rm:afisha-design','Веб-дизайнер'],['rm:afisha-partners','Менеджер по партнёрам'],['rm:afisha-eventer','Менеджер Eventer']],
   academy:[['rm:academy-gm','РМ Академии'],['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
@@ -2457,9 +2457,9 @@ function renderDirHome(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const me = chatMyKey();
   panel.innerHTML = `
-    <div class="dh-grid"${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>
+    <div class="dh-grid" style="grid-template-columns:minmax(0,1fr)">
       <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<span class="dh-org" title="Органика: Reels без таргета, отбор лучших для таргета (решение Кайрата 07.12.2026)"><span class="dl-l">Органика</span><b class="dl-d">'+new Date(ACAD_ORGANIC_START).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','')+'</b></span>':''}${(slug==='academy')?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта таргета по чек-листу запуска"><span class="dl-l">'+(slug==='academy'?'Таргет':'Старт рекламы')+'</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      ${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? '' : '<div class="dh-side"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>'}
+      ${true ? '<div class="dh-side" style="display:none"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>' : ''}
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
