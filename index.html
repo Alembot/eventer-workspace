@@ -2394,7 +2394,7 @@ function renderProcesses(panel){
 // svc:<служба>, rm:<направление-проект>. Формат сообщения менеджера из чата Claude (пишет прямо в базу):
 //   collection 'messages', direction, chat:true, thread ('g:<slug>' или 'dm:<ключ1>|<ключ2>' — ключи по алфавиту),
 //   participants (только для личного), author, authorKey, text, ts, ask:true (если нужно согласование Кайрата).
-const DIR_HOME_SLUGS = ['afisha','academy','explosives','entcity'];
+const DIR_HOME_SLUGS = ['afisha','academy','explosives','entcity','institute','production','eventchat','artist','events','slt'];
 function defTab(slug){ return DIR_HOME_SLUGS.includes(slug) ? 'home' : (slug==='finance' && isRealAdmin() ? 'alem' : 'tasks'); }
 const CHAT_RMS = { afisha:[['rm:afisha-app','Менеджер фронта'],['rm:afisha-db','Менеджер бэка'],['rm:afisha-marketing','Маркетолог'],['rm:afisha-content','Продюсер контент-фабрики'],['rm:afisha-special','Продюсер спецпроектов'],['rm:afisha-journal','Главный редактор журнала'],['rm:afisha-design','Веб-дизайнер'],['rm:afisha-partners','Менеджер по партнёрам'],['rm:afisha-eventer','Менеджер Eventer']],
   academy:[['rm:academy-gm','РМ Академии'],['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
@@ -2473,7 +2473,7 @@ function renderDirHome(panel, slug){
   let launchRefs = [];
   let projFilter = '', projOpen = false, showAll = false, dueSort = 'asc';
   let secFilter = '', secPick = false;
-  const flat = slug==='explosives' || slug==='academy' || slug==='afisha' || slug==='entcity';
+  const flat = true;
   const MET = {open:0, today:0, over:0, week:0};
   function drawMetrics(){ const w=panel.querySelector('#dhWeek'); if(w) w.textContent=MET.week; }
   const ymd = ms=>{ if(!ms) return ''; const x=new Date(ms); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
