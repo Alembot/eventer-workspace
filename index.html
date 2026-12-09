@@ -1286,7 +1286,7 @@ function tabsForDir(slug){
 }
 function tabsForDirBase(slug){
   if(slug==='academy') return [
-    ['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['flows','Потоки'],['messages','Сообщения'],
+    ['home','Главная'],['bible','Библия'],['kb','База знаний'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['flows','Потоки'],['messages','Сообщения'],
     ['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],
     ['learning','Обучение'],
     ['finance','Финансы'],
@@ -2908,8 +2908,8 @@ function render(){
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
-  else if(dir.slug==='entcity' && state.tab==='bible') renderBible(panel, dir.slug);
-  else if(dir.slug==='entcity' && state.tab==='kb') renderKB(panel, dir.slug);
+  else if((dir.slug==='entcity'||dir.slug==='academy') && state.tab==='bible') renderBible(panel, dir.slug);
+  else if((dir.slug==='entcity'||dir.slug==='academy') && state.tab==='kb') renderKB(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='dashboard') renderAcademyDash(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='dashboard') renderAfishaDash(panel, dir.slug);
   else if(dir.slug==='explosives' && state.tab==='dashboard') renderExplosivesDash(panel, dir.slug);
@@ -8374,9 +8374,12 @@ function fpMoney(body, slug, mode, only){
 }
 
 // ---------- Библия проекта и База знаний (Entertainment City) ----------
-const BIB_PARTS=[['I','Часть I. Основа'],['II','Часть II. Путь гостя'],['III','Часть III. Обеспечение'],['A','Приложения']];
+const BIB_PARTS_G=[['I','Часть I. Основа'],['II','Часть II. Путь гостя'],['III','Часть III. Обеспечение'],['A','Приложения']];
 const BIB_ST=[['empty','пусто','#9ca3af'],['draft','черновик','#d98e04'],['appr','утверждён','#2a9d55']];
-const KB_CATS=['Нормы и стандарты','Мировые практики','Рынок и цены','Трафик и аудитория','Право и разрешения','Наши исследования'];
+// Академия (решение academy_dec_bible_kb_econ_structure, 09.12.2026): свои части Библии и разделы Базы знаний
+const BIB_PARTS_BY={ academy:[['I','Часть I. Основа'],['II','Часть II. Путь студента'],['III','Часть III. Как работает Академия изнутри'],['A','Приложения']] };
+const KB_CATS_BY={ academy:['Идея и исследования','Стандарты индустрии','Методика обучения — онлайн, офлайн и интенсивы','Качество и аккредитация','Маркетинг и продажи образования','Карьера и рынок труда','Право'] };
+const KB_CATS_G=['Нормы и стандарты','Мировые практики','Рынок и цены','Трафик и аудитория','Право и разрешения','Наши исследования'];
 function bibText(t){ const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const L=String(t||'').split('\n'); let h='', inUl=false;
   const close=()=>{ if(inUl){ h+='</ul>'; inUl=false; } };
@@ -8400,6 +8403,7 @@ function bibBody(t,n){ const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&a
     return `<div style="border-top:1px solid var(--border)"><div data-bpo="${k}" style="display:flex;gap:10px;align-items:baseline;padding:10px 2px;cursor:pointer"><span style="color:var(--fg-muted);width:14px;flex:none">${op?'▾':'▸'}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px">${esc(cap(p.h))}</div>${op?'':`<div style="font-size:13px;color:var(--fg-muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(prev)}</div>`}</div>${ok?`<span style="font-size:11.5px;color:#2e9e5b;white-space:nowrap">✓ утверждено</span>`:''}</div>${op?`<div style="padding:0 2px 12px 26px">${bibText(p.L.filter(x=>!/^\s*Утверждено/.test(x)).join('\n'))}</div>`:''}</div>`; }).join('');
 }
 function renderBible(panel, slug){
+  const BIB_PARTS = BIB_PARTS_BY[slug] || BIB_PARTS_G;
   const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const IN='padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit;font:inherit;box-sizing:border-box';
   let secs=[], kbs=[], edit=false;
@@ -8416,7 +8420,7 @@ function renderBible(panel, slug){
     const linked=(c.kb||[]).map(id=>kbs.find(k=>k.id===id)).filter(Boolean);
     const body=edit?`<textarea id="bbT" rows="22" style="${IN};width:100%;line-height:1.5">${esc(c.body||'')}</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="bbS">Сохранить</button><button class="btn ghost" id="bbC">Отмена</button></div>`
       :(c.body?`${bibParts(c.body).filter(x=>x.h).length>1?`<div style="display:flex;justify-content:flex-end;margin-bottom:4px"><a href="#" id="bbAll" style="font-size:12.5px;color:#2f6fd0">${bibParts(c.body).every((p,i)=>!p.h||(window.__bibOpen||{})[c.n+'_'+i])?'Свернуть всё':'Раскрыть всё'}</a></div>`:''}<div style="font-size:14.5px;line-height:1.55;max-width:860px">${bibBody(c.body,c.n)}</div>`:`<div style="color:var(--fg-muted);padding:20px 0">Раздел пока не заполнен.</div>`);
-    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">Библия проекта Entertainment City</div><div style="font-size:13px;color:var(--fg-muted)">Путь гостя от первого касания до возвращения домой и желания вернуться</div></div><div style="font-size:14px">Заполнено: <b style="font-size:20px">${nF}</b> из ${secs.length}</div></div>
+    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">${slug==='academy'?'Библия Академии':'Библия проекта Entertainment City'}</div><div style="font-size:13px;color:var(--fg-muted)">${slug==='academy'?'Зачем Академия, как она развивается, путь студента и наши стандарты':'Путь гостя от первого касания до возвращения домой и желания вернуться'}</div></div><div style="font-size:14px">Заполнено: <b style="font-size:20px">${nF}</b> из ${secs.length}</div></div>
       <div style="display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:12px;align-items:start">
         <div class="card" style="margin:0;padding:8px 10px;position:sticky;top:8px;max-height:calc(100vh - 40px);overflow:auto">${toc}</div>
         <div class="card" style="margin:0;min-width:0">
@@ -8443,6 +8447,7 @@ function renderBible(panel, slug){
   unsubs['bible-kb']=db.collection('kb').where('direction','==',slug).onSnapshot(sn=>{ kbs=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.title).localeCompare(String(b.title))); if(!edit) draw(); },()=>{});
 }
 function renderKB(panel, slug){
+  const KB_CATS = KB_CATS_BY[slug] || KB_CATS_G;
   const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const IN='padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit;font:inherit;box-sizing:border-box';
   const TD='padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top';
@@ -9173,7 +9178,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091700';
+const APP_VERSION = '202612091140';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
