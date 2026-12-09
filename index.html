@@ -6333,7 +6333,7 @@ function renderAfishaDash(panel, slug, opts){
   const TD='padding:6px 8px;border-top:1px solid var(--border);font-size:13px';
   const TH=`${TD};color:var(--fg-muted);font-weight:600;border-top:none`;
   // Допущения дашборда (07.12.2026): хранятся в Workspace, collection 'dash_assumptions'; плитки берут значения отсюда
-  const ASM_DEF = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.4,1.2,2.85], cost_m:200, team_share:50, arpu_user:1, arpu_biz:40, poster_target:90, owner_target:20, min_shelf:6 };
+  const ASM_DEF = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.4,1.13,2.73], cost_m:200, team_share:50, arpu_user:1, arpu_biz:35, poster_target:90, owner_target:20, min_shelf:6 };
   const ASM_SRC = {
     goals:'Решение «Фокус Афиши — Алматы и Астана, 3 млн пользователей за 3 года» (06.12.2026)',
     money:'Решение «Фокус Афиши — Алматы и Астана» (06.12.2026): 200 млн ₸ в год, половина команда, половина маркетинг; $1 с пользователя, $40 с партнёра',
@@ -8561,7 +8561,7 @@ function fpMoney(body, slug, mode, only){
 // пользователи платят с года, который начинается после порога (500 тыс.), партнёры — после 10 тыс. (решение 09.12.2026).
 function renderAfishaEcon(panel, slug){
   const SUBS=[['grow','План роста'],['cards','Паспорта продуктов'],['inc','Доходы'],['exp','Расходы'],['pl','P&L'],['asm','Допущения'],['capex','CAPEX'],['dir','Справочники']];
-  const DEF={ users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.4,1.2,2.85], cost_m:200, team_share:50, arpu_user:1, arpu_biz:40, fx:500, pay_from:500000, biz_pay_from:10000 };
+  const DEF={ users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.4,1.13,2.73], cost_m:200, team_share:50, arpu_user:1, arpu_biz:35, fx:500, pay_from:500000, biz_pay_from:10000 };
   const YRS=['2027','2028','2029'];
   const CAPEX_DEF=[
     {k:'dev', name:'Разработка приложения и базы', note:'фронт, бэк, Eventer Data Base'},
@@ -8571,7 +8571,7 @@ function renderAfishaEcon(panel, slug){
     {k:'tech', name:'Техника команды и студии', note:''},
     {k:'legal', name:'Юридическое оформление', note:'компания, оферта, D-U-N-S, Apple Developer'},
   ];
-  let sub = window.__afeSub || 'grow', doc=null;
+  let sub = window.__afeSub || 'grow', doc=null, PP=[];
   const TD='padding:7px 10px;border-top:1px solid var(--border);font-size:13px;white-space:nowrap';
   const TH=TD+';color:var(--fg-muted);font-weight:600;border-top:none';
   const fm=n=>{ if(n==null||isNaN(n)) return '—'; return Math.round(n).toLocaleString('ru-RU'); };
@@ -8610,12 +8610,16 @@ function renderAfishaEcon(panel, slug){
       + grid('channels','Откуда берём людей — доля новых, %',['','2027','2028','2029'],CH,YRS,[sumRow('channels',CH,YRS,'Итого, %',[100,100,100])])
       + (adm?`<div style="margin:4px 0 12px"><button class="btn" id="grSave">Сохранить</button></div>`:'')
       + note('Пустые поля — цели, которые задаёт Кайрат. Итог подсвечивается красным, если не сходится с целью.'); },
-    cards(){ const a=A(); const P=[
-        ['Подписка пользователей','Люди','После '+fm(a.pay_from)+' пользователей (с 2028)','в среднем $'+a.arpu_user+' в год на пользователя','Базовое — бесплатно навсегда. Подписка нескольких уровней: рассылки, ранние продажи, скидки, встречи с артистами.'],
-        ['Тариф партнёров','Площадки, организаторы, артисты, специалисты','После '+fm(a.biz_pay_from)+' активных партнёров (с 2028)','в среднем $'+a.arpu_biz+' в год на партнёра','Базовое бесплатно: профиль, клиенты, инструменты. Подписка — больше привилегий. Цель 10 / 20 / 30 тыс. партнёров.'],
-        ['Партнёрство с банком (Afisha Club)','Банк-партнёр','По договору','условия партнёрства','Привилегии и эксперты для клиентов банка. Предложение Евразийскому банку: 200 млн ₸ на первый год и 10% доли.'],
-      ];
-      return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;max-width:1150px">${P.map(p=>`<div class="card" style="margin:0;padding:14px 16px"><div style="font-weight:800;font-size:15px">${p[0]}</div><table style="border-collapse:collapse;width:100%;margin-top:6px">${[['Кто платит',p[1]],['С какого момента',p[2]],['Сколько',p[3]]].map(([k,v])=>`<tr><td style="padding:4px 0;color:var(--fg-muted);font-size:12.5px;width:120px;vertical-align:top">${k}</td><td style="padding:4px 0;font-size:13px">${v}</td></tr>`).join('')}</table><div style="font-size:12.5px;margin-top:6px">${p[4]}</div></div>`).join('')}</div>`+note('Здесь только то, что приносит деньги по понятной схеме. Цены — из «Допущений». Спецпроекты — в Библии (глава 14) и строкой в «Доходах»; данные для ИИ-агентов — в Библии (глава 11) и открытым вопросом в «Допущениях»; Last minute — в Библии (глава 5).'); },
+    cards(){ // паспорта продуктов — из коллекции product_passports (решение 09.12.2026: 4 продукта, которые приносят деньги)
+      if(!PP.length) return card('<div class="empty">Паспорта продуктов пока не заведены.</div>');
+      const esc=x=>String(x==null?'':x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+      const row=(k,v)=>v?`<tr><td style="padding:5px 10px 5px 0;color:var(--fg-muted);font-size:12.5px;width:150px;vertical-align:top">${k}</td><td style="padding:5px 0;font-size:13px">${esc(v)}</td></tr>`:'';
+      const tiers=t=>(t||[]).length?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0">${t.map(x=>`<div style="border:1px solid var(--border);border-radius:10px;padding:8px 10px"><div style="font-weight:700;font-size:13.5px">${esc(x.name)}${x.price_usd_month?` · $${x.price_usd_month} в месяц`:''}</div><ul style="margin:5px 0 0;padding-left:17px;font-size:12.5px">${(x.items||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>`:'';
+      return PP.map(p=>card(`<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">${esc(p.name)}</h3><span style="font-size:12px;color:var(--fg-muted)">${esc(p.status||'')}${p.owner?' · отвечает: '+esc(p.owner):''}</span></div>
+        <table style="border-collapse:collapse;width:100%;margin-top:6px">${row('Что это',p.what)}${row('Для кого',p.who)}${row('Какую боль решает',p.pain)}${row('Бесплатно',p.free)}</table>
+        ${tiers(p.tiers)}
+        <table style="border-collapse:collapse;width:100%">${row('Цена',p.price)}${row('Запуск',p.launch)}${row('Сколько платят',p.paying)}${row('Правило',p.rule)}${row('Клиенты банка',p.club)}</table>`)).join('')
+        +note('Продукт — то, за что нам платят. Витрина, эксперты, Last minute, журнал и программы — фичи. Спонсоры спецпроектов — строкой в «Доходах».'); },
     inc(){ const R=calc(), a=A(); const toT=v=>fm(v*+a.fx/1e6);
       return card(`<h3 style="margin:0 0 8px">Доходы</h3>`+tbl(['','2027','2028','2029'],[
         {c:['Средне пользователей за год',...R.map(r=>fm(r.uAvg))]},
@@ -8672,6 +8676,7 @@ function renderAfishaEcon(panel, slug){
       db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set(Object.assign({}, doc||{}, { direction:slug, capex:items, ts:Date.now() })).then(()=>{ sv.textContent='Сохранено'; setTimeout(()=>{ sv.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
   }
   panel.innerHTML='<div class="empty">Загрузка…</div>';
+  unsubs['afe_p']=db.collection('product_passports').where('direction','==',slug).onSnapshot(sn=>{ PP=sn.docs.map(d=>d.data()).sort((x,y)=>(x.order||9)-(y.order||9)); if(sub==='cards') draw(); },()=>{});
   unsubs['afe_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const d=sn.docs.find(x=>x.id===slug+'_dash_assumptions'); doc=d?d.data():null; if(sub!=='asm'&&sub!=='dir'&&sub!=='capex'&&sub!=='grow') draw(); else if(!panel.querySelector('#afeBody')) draw(); },()=>draw());
 }
 
@@ -9482,7 +9487,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612092100';
+const APP_VERSION = '202612092200';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
