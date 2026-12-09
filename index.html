@@ -2927,11 +2927,11 @@ function render(){
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
-  else if(state.tab==='bible' && dir.slug!=='entcity' && dir.slug!=='academy' || state.tab==='kb' && dir.slug!=='entcity' && dir.slug!=='academy') panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
-  else if(state.tab==='economy' && dir.slug==='afisha') renderFinanceHub(panel, dir.slug);
+  else if(state.tab==='bible' && !['entcity','academy','afisha'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
+  else if(state.tab==='economy' && dir.slug==='afisha') renderAfishaEcon(panel, dir.slug);
   else if(state.tab==='economy') renderFestivalPark(panel, dir.slug);
-  else if((dir.slug==='entcity'||dir.slug==='academy') && state.tab==='bible') renderBible(panel, dir.slug);
-  else if((dir.slug==='entcity'||dir.slug==='academy') && state.tab==='kb') renderKB(panel, dir.slug);
+  else if(['entcity','academy','afisha'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
+  else if(['entcity','academy','afisha'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='dashboard') renderAcademyDash(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='dashboard') renderAfishaDash(panel, dir.slug);
   else if(dir.slug==='explosives' && state.tab==='dashboard') renderExplosivesDash(panel, dir.slug);
@@ -6323,7 +6323,8 @@ function renderAcademyDash(panel, slug){
 // Публичный (anon) ключ Eventer Data Base — только для чтения сводки витрины.
 const EDB_SC_URL='https://drdbpnqagecenidbyidz.supabase.co', EDB_SC_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyZGJwbnFhZ2VjZW5pZGJ5aWR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NzgyNjEsImV4cCI6MjExMDE1NDI2MX0.Fb7f5fBm68jLRdauCjdzSA9LHkZ1IKcvWgTu9_0gEMQ';
 const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitdaUsd:[-0.2,1.2,2.8], costM:200 };
-function renderAfishaDash(panel, slug){
+function renderAfishaDash(panel, slug, opts){
+  opts = opts || {};  // opts.view: 'asm'|'dir', opts.embed: показ внутри «Экономики Афиши» (без верхних кнопок)
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
   const S = { tasks:[], launch:[], roles:[], depts:[], subs:[], plan:null, asm:null, sc:null, scErr:'' };
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
@@ -6341,7 +6342,7 @@ function renderAfishaDash(panel, slug){
   let G = AFISHA_GOALS;
   const asmG = ()=>{ const d=Object.assign({}, ASM_DEF, (S.asm&&S.asm.v)||{}); return { users:d.users, biz:d.biz, ebitdaUsd:d.ebitda_usd, costM:+d.cost_m, teamShare:+d.team_share, arpuUser:+d.arpu_user, arpuBiz:+d.arpu_biz, posterT:+d.poster_target, ownerT:+d.owner_target, minShelf:+d.min_shelf, raw:d }; };
   const whoAmI = ()=>{ try{ return isAdmin() ? 'Кайрат' : ((currentProfile&&(currentProfile.name||currentProfile.email))||'менеджер'); }catch(e){ return ''; } };
-  let view = 'dash';
+  let view = opts.view || 'dash';
   const tbl=(head,rows,foot)=>`<table style="border-collapse:collapse;width:100%"><tr>${head.map((h,i)=>`<th style="${TH};text-align:${i?'right':'left'}">${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td style="${TD};text-align:${i?'right':'left'}">${c}</td>`).join('')}</tr>`).join('')}${foot?`<tr>${foot.map((c,i)=>`<td style="${TD};text-align:${i?'right':'left'};font-weight:700">${c}</td>`).join('')}</tr>`:''}</table>`;
   const note=t=>`<div style="font-size:12px;color:var(--fg-muted);margin-top:10px">${t}</div>`;
   const red=v=>`<span style="color:var(--bad)">${v}</span>`;
@@ -6353,7 +6354,7 @@ function renderAfishaDash(panel, slug){
     const g=ov.querySelector('[data-mgo]'); if(g) g.onclick=()=>{ cl(); location.hash='#'+slug+'/'+g.dataset.mgo; };
   };
   const draw = ()=>{
-    if(document.getElementById('panel')!==panel) return;
+    if(opts.embed ? !panel.isConnected : document.getElementById('panel')!==panel) return;
     G = asmG();
     if(view==='asm') return drawAsm();
     if(view==='dir') return drawDir();
@@ -6523,7 +6524,7 @@ function renderAfishaDash(panel, slug){
     panel.querySelectorAll('[data-sub]').forEach(el=>el.onclick=()=>{ const r=S.subs.find(x=>x.id===el.dataset.sub); if(r) subEdit(r); });
   };
   // Верхняя строка: кнопки слева, время обновления базы справа (как в Entertainment City)
-  const topBar = upd=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px">
+  const topBar = upd=> opts.embed ? '' : `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px">
       <div style="display:flex;gap:8px">${[['dash','Дашборд'],['asm','Допущения'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-view="${k}" style="padding:6px 14px;${view===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}</div>
       <div style="font-size:13px;font-weight:700;white-space:nowrap">Eventer Data Base · обновлено ${upd}</div></div>`;
   const bindTop = ()=>panel.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{ view=b.dataset.view; draw(); });
@@ -6570,7 +6571,7 @@ function renderAfishaDash(panel, slug){
       card.querySelectorAll('[data-a]').forEach(el=>{ const key=el.dataset.a, num=+el.value; if(el.dataset.ai!=null){ const arr=(v[key]||base[key]).slice(); arr[+el.dataset.ai]=num; v[key]=arr; } else v[key]=num; });
       const basisEl=card.querySelector('[data-basis]'); const meta=Object.assign({}, (S.asm&&S.asm.meta)||{});
       meta[k]={ by: whoAmI(), at: Date.now(), basis: (basisEl&&basisEl.value.trim()) || (meta[k]&&meta[k].basis) || ASM_SRC[k] };
-      db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set({ direction:slug, v, meta, ts:Date.now() }).then(()=>{ btn.textContent='Сохранено'; setTimeout(()=>{ btn.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); });
+      db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set(Object.assign({}, S.asm||{}, { direction:slug, v, meta, ts:Date.now() })).then(()=>{ btn.textContent='Сохранено'; setTimeout(()=>{ btn.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); });
   };
   // Справочники — то, на чём строятся расчёты (из базы, вручную не меняется)
   const drawDir = ()=>{
@@ -8496,12 +8497,116 @@ function fpMoney(body, slug, mode, only){
   unsubs[UK+'fin']=db.collection('fin_fp').where('direction','==','finance').onSnapshot(s=>{ fin={}; cards={}; asm=null; tpl=null; dirDoc=null; adsDoc=null; s.docs.forEach(d=>{ const x=d.data(); if(x.dir!==slug) return; if(x.kind==='dir') dirDoc=x; else if(x.kind==='ads') adsDoc=x; else if(x.kind==='asm') asm=x; else if(x.kind==='tpl') tpl=x; else if(x.kind==='card') cards[x.ev]=x; else if(x.ev) fin[x.ev]=x; }); draw(); },()=>{});
 }
 
+// ---- «Экономика Афиши» (решение 09.12.2026): 8 кнопок по образцу «Экономики событий» Entertainment City.
+// Цифры считаются из «Допущений» (collection dash_assumptions, doc afisha_dash_assumptions) — тот же источник, что у дашборда.
+// Допущения — меняющиеся параметры, Справочники — устоявшиеся правила; справочники продукта главные в Eventer Data Base.
+// Модель (как в презентации для банков): за год считаем средние пользователей и партнёров ((начало + конец) / 2);
+// пользователи платят с года, который начинается после порога (500 тыс.), партнёры — с первого года.
+function renderAfishaEcon(panel, slug){
+  const SUBS=[['grow','План роста'],['cards','Паспорта продуктов'],['inc','Доходы'],['exp','Расходы'],['pl','P&L'],['asm','Допущения'],['capex','CAPEX'],['dir','Справочники']];
+  const DEF={ users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.2,1.2,2.8], cost_m:200, team_share:50, arpu_user:1, arpu_biz:40, fx:500, pay_from:500000 };
+  const YRS=['2027','2028','2029'];
+  const CAPEX_DEF=[
+    {k:'dev', name:'Разработка приложения и базы', note:'фронт, бэк, Eventer Data Base'},
+    {k:'robots', name:'Роботы и ИИ-сервисы до запуска', note:'API Anthropic, Apify, хостинг, Supabase, Vercel'},
+    {k:'design', name:'Дизайн и бренд', note:'интерфейс, иконки, образы экспертов'},
+    {k:'content', name:'Контент к старту', note:'Reels, журнал, фото'},
+    {k:'tech', name:'Техника команды и студии', note:''},
+    {k:'legal', name:'Юридическое оформление', note:'компания, оферта, D-U-N-S, Apple Developer'},
+  ];
+  let sub = window.__afeSub || 'grow', doc=null;
+  const TD='padding:7px 10px;border-top:1px solid var(--border);font-size:13px;white-space:nowrap';
+  const TH=TD+';color:var(--fg-muted);font-weight:600;border-top:none';
+  const fm=n=>{ if(n==null||isNaN(n)) return '—'; return Math.round(n).toLocaleString('ru-RU'); };
+  const f1=n=>(n==null||isNaN(n))?'—':(Math.round(n*10)/10).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const card=inner=>`<div class="card" style="padding:14px 16px;overflow-x:auto;max-width:1150px">${inner}</div>`;
+  const note=t=>`<div style="font-size:12px;color:var(--fg-muted);margin-top:10px">${t}</div>`;
+  const tbl=(head,rows)=>`<table style="border-collapse:collapse;width:100%"><tr>${head.map((h,i)=>`<th style="${TH};text-align:${i?'right':'left'}">${h}</th>`).join('')}</tr>${rows.map(r=>`<tr style="${r.bold?'font-weight:700;background:rgba(128,128,128,.07)':''}">${r.c.map((c,i)=>`<td style="${TD};text-align:${i?'right':'left'};${i?'':'white-space:normal'}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  const A=()=>Object.assign({}, DEF, (doc&&doc.v)||{});
+  // расчёт по годам
+  const calc=()=>{ const a=A(); return YRS.map((y,i)=>{ const u0=i?+a.users[i-1]:0, u1=+a.users[i], b0=i?+a.biz[i-1]:0, b1=+a.biz[i];
+    const uAvg=(u0+u1)/2, bAvg=(b0+b1)/2, uPay=u0>=+a.pay_from;
+    const revU=uPay?uAvg*+a.arpu_user:0, revB=bAvg*+a.arpu_biz, rev=revU+revB;   // $
+    const costUsd=+a.cost_m*1e6/+a.fx, res=rev-costUsd;
+    return { y, u0,u1,b0,b1,uAvg,bAvg,uPay,revU,revB,rev,costUsd,res,plan:+a.ebitda_usd[i] }; }); };
+  const views={
+    grow(){ const R=calc(), a=A();
+      return card(`<h3 style="margin:0 0 8px">План роста</h3>`+tbl(['','2027','2028','2029'],[
+        {c:['Пользователи на конец года',...R.map(r=>fm(r.u1))]},
+        {c:['Прирост за год',...R.map(r=>fm(r.u1-r.u0))]},
+        {c:['Партнёры на конец года',...R.map(r=>fm(r.b1))]},
+        {c:['Прирост за год',...R.map(r=>fm(r.b1-r.b0))]},
+        {c:['Пользователи платят',...R.map(r=>r.uPay?'да':'нет')]}])
+        +note(`Пользователи платят после ${fm(a.pay_from)} — примерно через год после запуска. Партнёры платят с первого года. Фокус — агломерации Алматы и Астаны. Цели меняются в «Допущениях».`)); },
+    cards(){ const a=A(); const P=[
+        ['Подписка пользователей','Люди','После '+fm(a.pay_from)+' пользователей (с 2028)','в среднем $'+a.arpu_user+' в год на пользователя','Базовое — бесплатно навсегда. Платное — привилегии и сервисы сверх базового.'],
+        ['Тариф партнёров','Площадки, организаторы, артисты, специалисты','С первого года','в среднем $'+a.arpu_biz+' в год на партнёра','Присутствие бесплатно, инструменты работы с клиентами — платно. Цель 10 / 20 / 30 тыс. партнёров.'],
+        ['Afisha Club для банка','Банк-партнёр','По договору','условия партнёрства','Привилегии и эксперты для клиентов банка. Предложение Евразийскому банку: 200 млн ₸ на первый год и 10% доли.'],
+        ['Спецпроекты','Спонсоры и партнёры серий','После появления команды','по проекту','Собственные серии Афиши; модель денег — по каждому проекту.'],
+        ['Данные для ИИ-агентов','Сервисы на GPT, Claude, Gemini','Открыто','тариф не определён','Публичная часть — бесплатно, ценное — за плату.'],
+        ['Last minute','Организаторы','—','без комиссий','Не продукт для заработка: привлекает аудиторию.']];
+      return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;max-width:1150px">${P.map(p=>`<div class="card" style="margin:0;padding:14px 16px"><div style="font-weight:800;font-size:15px">${p[0]}</div><table style="border-collapse:collapse;width:100%;margin-top:6px">${[['Кто платит',p[1]],['С какого момента',p[2]],['Сколько',p[3]]].map(([k,v])=>`<tr><td style="padding:4px 0;color:var(--fg-muted);font-size:12.5px;width:120px;vertical-align:top">${k}</td><td style="padding:4px 0;font-size:13px">${v}</td></tr>`).join('')}</table><div style="font-size:12.5px;margin-top:6px">${p[4]}</div></div>`).join('')}</div>`+note('Цены — из «Допущений». Продукты без цены — открытые вопросы модели.'); },
+    inc(){ const R=calc(), a=A(); const toT=v=>fm(v*+a.fx/1e6);
+      return card(`<h3 style="margin:0 0 8px">Доходы</h3>`+tbl(['','2027','2028','2029'],[
+        {c:['Средне пользователей за год',...R.map(r=>fm(r.uAvg))]},
+        {c:['Пользователи, тыс. $',...R.map(r=>fm(r.revU/1000))]},
+        {c:['Средне партнёров за год',...R.map(r=>fm(r.bAvg))]},
+        {c:['Партнёры, тыс. $',...R.map(r=>fm(r.revB/1000))]},
+        {c:['Итого доходы, тыс. $',...R.map(r=>fm(r.rev/1000))],bold:1},
+        {c:['Итого доходы, млн ₸',...R.map(r=>toT(r.rev))]}])
+        +note(`Считаем по среднему числу за год. Курс — ${a.fx} ₸ за $. Пользователь — $${a.arpu_user} в год, партнёр — $${a.arpu_biz} в год.`)); },
+    exp(){ const a=A(); const team=+a.cost_m*+a.team_share/100, other=+a.cost_m-team;
+      return card(`<h3 style="margin:0 0 8px">Расходы</h3>`+tbl(['Статья, млн ₸','2027','2028','2029','в месяц'],[
+        {c:['Оплата труда команды',...YRS.map(()=>fm(team)),f1(team/12)]},
+        {c:['Остальное, включая маркетинг',...YRS.map(()=>fm(other)),f1(other/12)]},
+        {c:['Итого',...YRS.map(()=>fm(+a.cost_m)),f1(+a.cost_m/12)],bold:1},
+        {c:['Итого, тыс. $',...YRS.map(()=>fm(+a.cost_m*1e6/+a.fx/1000)),'']}])
+        +note('Предварительно 200 млн ₸ в год: половина — команда, половина — остальное (контент-фабрика, таргет, наружная реклама, PR-события, сервисы и ИИ). Разбивка по статьям — следующий шаг.')); },
+    pl(){ const R=calc();
+      return card(`<h3 style="margin:0 0 8px">P&amp;L</h3>`+tbl(['тыс. $','2027','2028','2029'],[
+        {c:['Доходы',...R.map(r=>fm(r.rev/1000))]},
+        {c:['Расходы',...R.map(r=>fm(-r.costUsd/1000))]},
+        {c:['Результат по расчёту',...R.map(r=>`<span style="color:${r.res<0?'var(--bad)':'inherit'}">${fm(r.res/1000)}</span>`)],bold:1},
+        {c:['План (Допущения)',...R.map(r=>fm(r.plan*1000))]},
+        {c:['Отклонение',...R.map(r=>fm(r.res/1000-r.plan*1000))]},
+        {c:['Стоимость пользователя в год, $',...R.map(r=>r.u1?(r.costUsd/((r.u0+r.u1)/2||1)).toFixed(2):'—')]},
+        {c:['Доход на пользователя в год, $',...R.map(r=>r.uAvg?(r.rev/r.uAvg).toFixed(2):'—')]}])
+        +note('Факт появится после запуска: доходы — из оплат, расходы — из «Финансов». Юнит-экономика — две нижние строки.')); },
+    capex(){ const items=(doc&&doc.capex)||[]; const val=(k,f)=>{ const x=items.find(i=>i.k===k); return x&&x[f]!=null&&x[f]!==''?x[f]:''; }; const adm=isAdmin();
+      const inp='width:110px;padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg,#fff);color:var(--fg);font:inherit;text-align:right';
+      const sum=f=>items.reduce((t,i)=>t+(+i[f]||0),0);
+      return card(`<h3 style="margin:0 0 8px">CAPEX — затраты на запуск</h3>`+tbl(['Статья, тыс. ₸','Уже потрачено','Ещё до запуска','Итого'],[
+        ...CAPEX_DEF.map(c=>({c:[`${c.name}${c.note?`<div style="font-size:11.5px;color:var(--fg-muted)">${c.note}</div>`:''}`,
+          adm?`<input data-cx="${c.k}" data-f="spent" type="number" value="${val(c.k,'spent')}" style="${inp}">`:fm(+val(c.k,'spent')||null),
+          adm?`<input data-cx="${c.k}" data-f="plan" type="number" value="${val(c.k,'plan')}" style="${inp}">`:fm(+val(c.k,'plan')||null),
+          fm((+val(c.k,'spent')||0)+(+val(c.k,'plan')||0)||null)]})),
+        {c:['Итого',fm(sum('spent')||null),fm(sum('plan')||null),fm(sum('spent')+sum('plan')||null)],bold:1}])
+        +(adm?`<div style="margin-top:10px"><button class="btn" id="cxSave">Сохранить</button></div>`:'')
+        +note('Все затраты на запуск проекта — уже сделанные и предстоящие до старта рекламы 1 февраля 2027. Суммы вносит Кайрат.')); },
+  };
+  function draw(){
+    if(document.getElementById('panel')!==panel) return;
+    window.__afeSub=sub;
+    panel.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">${SUBS.map(([k,l])=>`<button class="btn ghost" data-s="${k}" style="padding:6px 14px;${sub===k?'border-color:var(--accent);font-weight:600':''}">${l.replace('&','&amp;')}</button>`).join('')}</div><div id="afeBody"></div>`;
+    panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; draw(); });
+    const body=panel.querySelector('#afeBody');
+    if(sub==='asm'||sub==='dir'){ renderAfishaDash(body, slug, { view:sub, embed:true }); return; }
+    body.innerHTML=views[sub]();
+    const sv=body.querySelector('#cxSave'); if(sv) sv.onclick=()=>{ const items=CAPEX_DEF.map(c=>{ const g=f=>{ const el=body.querySelector(`[data-cx="${c.k}"][data-f="${f}"]`); return el&&el.value!==''?+el.value:null; }; return { k:c.k, name:c.name, spent:g('spent'), plan:g('plan') }; });
+      db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set(Object.assign({}, doc||{}, { direction:slug, capex:items, ts:Date.now() })).then(()=>{ sv.textContent='Сохранено'; setTimeout(()=>{ sv.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
+  }
+  panel.innerHTML='<div class="empty">Загрузка…</div>';
+  unsubs['afe_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const d=sn.docs.find(x=>x.id===slug+'_dash_assumptions'); doc=d?d.data():null; if(sub!=='asm'&&sub!=='dir'&&sub!=='capex') draw(); else if(!panel.querySelector('#afeBody')) draw(); },()=>draw());
+}
+
 // ---------- Библия проекта и База знаний (Entertainment City) ----------
 const BIB_PARTS_G=[['I','Часть I. Основа'],['II','Часть II. Путь гостя'],['III','Часть III. Обеспечение'],['A','Приложения']];
 const BIB_ST=[['empty','пусто','#9ca3af'],['draft','черновик','#d98e04'],['appr','утверждён','#2a9d55']];
 // Академия (решение academy_dec_bible_kb_econ_structure, 09.12.2026): свои части Библии и разделы Базы знаний
-const BIB_PARTS_BY={ academy:[['I','Часть I. Основа'],['II','Часть II. Путь студента'],['III','Часть III. Как работает Академия изнутри'],['A','Приложения']] };
-const KB_CATS_BY={ academy:['Идея и исследования','Стандарты индустрии','Методика обучения — онлайн, офлайн и интенсивы','Качество и аккредитация','Маркетинг и продажи образования','Карьера и рынок труда','Право'] };
+const BIB_PARTS_BY={ academy:[['I','Часть I. Основа'],['II','Часть II. Путь студента'],['III','Часть III. Как работает Академия изнутри'],['A','Приложения']],
+  // Афиша (решение 09.12.2026): 21 глава в трёх частях, путь пользователя
+  afisha:[['I','Часть I. Основа'],['II','Часть II. Путь пользователя'],['III','Часть III. Как это работает'],['A','Приложения']] };
+const KB_CATS_BY={ afisha:['Аудитория','Рынок','Конкуренты','Мировые практики','Технологии и ИИ','Право'], academy:['Идея и исследования','Стандарты индустрии','Методика обучения — онлайн, офлайн и интенсивы','Качество и аккредитация','Маркетинг и продажи образования','Карьера и рынок труда','Право'] };
 const KB_CATS_G=['Нормы и стандарты','Мировые практики','Рынок и цены','Трафик и аудитория','Право и разрешения','Наши исследования'];
 function bibText(t){ const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const L=String(t||'').split('\n'); let h='', inUl=false;
@@ -8543,7 +8648,7 @@ function renderBible(panel, slug){
     const linked=(c.kb||[]).map(id=>kbs.find(k=>k.id===id)).filter(Boolean);
     const body=edit?`<textarea id="bbT" rows="22" style="${IN};width:100%;line-height:1.5">${esc(c.body||'')}</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="bbS">Сохранить</button><button class="btn ghost" id="bbC">Отмена</button></div>`
       :(c.body?`${bibParts(c.body).filter(x=>x.h).length>1?`<div style="display:flex;justify-content:flex-end;margin-bottom:4px"><a href="#" id="bbAll" style="font-size:12.5px;color:#2f6fd0">${bibParts(c.body).every((p,i)=>!p.h||(window.__bibOpen||{})[c.n+'_'+i])?'Свернуть всё':'Раскрыть всё'}</a></div>`:''}<div style="font-size:14.5px;line-height:1.55;max-width:860px">${bibBody(c.body,c.n)}</div>`:`<div style="color:var(--fg-muted);padding:20px 0">Раздел пока не заполнен.</div>`);
-    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">${slug==='academy'?'Библия Академии':'Библия проекта Entertainment City'}</div><div style="font-size:13px;color:var(--fg-muted)">${slug==='academy'?'Зачем Академия, как она развивается, путь студента и наши стандарты':'Путь гостя от первого касания до возвращения домой и желания вернуться'}</div></div><div style="font-size:14px">Заполнено: <b style="font-size:20px">${nF}</b> из ${secs.length}</div></div>
+    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">${slug==='academy'?'Библия Академии':slug==='afisha'?'Библия Афиши':'Библия проекта Entertainment City'}</div><div style="font-size:13px;color:var(--fg-muted)">${slug==='academy'?'Зачем Академия, как она развивается, путь студента и наши стандарты':slug==='afisha'?'Зачем Афиша, путь пользователя от мысли о досуге до возвращения и как всё устроено внутри':'Путь гостя от первого касания до возвращения домой и желания вернуться'}</div></div><div style="font-size:14px">Заполнено: <b style="font-size:20px">${nF}</b> из ${secs.length}</div></div>
       <div style="display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:12px;align-items:start">
         <div class="card" style="margin:0;padding:8px 10px;position:sticky;top:8px;max-height:calc(100vh - 40px);overflow:auto">${toc}</div>
         <div class="card" style="margin:0;min-width:0">
@@ -9301,7 +9406,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091215';
+const APP_VERSION = '202612091500';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
