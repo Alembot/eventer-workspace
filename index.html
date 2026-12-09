@@ -6495,7 +6495,7 @@ function renderAfishaDash(panel, slug, opts){
     </div>`;
     const right = `<div style="display:grid;gap:10px;align-content:start">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div data-k="money" style="${CARD};cursor:pointer;min-width:0">${lab('Деньги 2027')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(50,'#2E5E9E',38,'',9,'#1F8A6E')}<div><div style="font-size:16px;font-weight:700;line-height:1.1;white-space:nowrap">${G.costM} М ₸</div><div style="font-size:10.5px;color:var(--bad)">${fm(G.ebitdaUsd[0]*FX)} М ₸</div></div></div></div>
+        <div data-k="money" style="${CARD};cursor:pointer;min-width:0">${lab('Деньги 2027')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(50,'#2E5E9E',38,'',9,'#1F8A6E')}<div><div style="font-size:16px;font-weight:700;line-height:1.1;white-space:nowrap">${G.costM} М ₸</div><div style="font-size:10.5px;color:var(--bad)">${fm(G.ebitdaUsd[0]*(+G.raw.fx||500))} М ₸</div></div></div></div>
         <div data-k="staff" style="${CARD};cursor:pointer;min-width:0">${lab('Сотрудники')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(staffP,'var(--accent)',38,'',6)}<div><div style="font-size:17px;font-weight:700;line-height:1.1">${fT}/${aT}</div><div style="font-size:10.5px;color:var(--fg-muted)">занято</div></div></div></div>
       </div>
       <div data-k="ads" style="${CARD};cursor:pointer;opacity:.75;display:flex;justify-content:space-between;align-items:center;padding:8px 13px"><b style="font-size:13.5px">Таргет</b><span style="font-size:11.5px;color:var(--fg-muted)">CPL · охват · расход — скоро</span></div>
@@ -9454,7 +9454,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091900';
+const APP_VERSION = '202612091920';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
