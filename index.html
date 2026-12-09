@@ -6326,7 +6326,7 @@ const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], 
 function renderAfishaDash(panel, slug, opts){
   opts = opts || {};  // opts.view: 'asm'|'dir', opts.embed: показ внутри «Экономики Афиши» (без верхних кнопок)
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
-  const S = { tasks:[], launch:[], roles:[], depts:[], subs:[], plan:null, asm:null, sc:null, scErr:'' };
+  const S = { tasks:[], launch:[], roles:[], depts:[], subs:[], fin:[], plan:null, asm:null, sc:null, scErr:'' };
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
   const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
   const short = n=> n>=1e6 ? (n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн' : n>=1e3 ? Math.round(n/1e3)+' тыс.' : fm(n);
@@ -6505,7 +6505,7 @@ function renderAfishaDash(panel, slug, opts){
     // ---- денежная полоса и три года (09.12.2026, по образцу Entertainment City) — та же модель, что в «Экономике Афиши» ----
     const RAW=G.raw, FX=+RAW.fx||500, PAYF=+RAW.pay_from||500000, YR=['2027','2028','2029'];
     const EC=YR.map((y,i)=>{ const u0=i?+G.users[i-1]:0,u1=+G.users[i],b0=i?+G.biz[i-1]:0,b1=+G.biz[i]; const uAvg=(u0+u1)/2,bAvg=(b0+b1)/2; const rev=(u0>=PAYF?uAvg*G.arpuUser:0)+bAvg*G.arpuBiz; const cost=G.costM*1e6/FX; return {y,u1,b1,uAvg,rev,cost,res:rev-cost}; });
-    const CX=(S.asm&&S.asm.capex)||[], cxT=CX.reduce((t,c)=>t+(+c.spent||0)+(+c.plan||0),0)*1000; // ₸
+    const CX=(S.asm&&S.asm.capex)||[], cxT=CX.reduce((t,c)=>t+(+c.spent||0)+(+c.plan||0),0)*1000, cxS=CX.reduce((t,c)=>t+(+c.spent||0),0)*1000; // ₸
     let cum=-cxT/FX, payY=null; if(cxT){ for(let i=0;i<EC.length;i++){ const prev=cum; cum+=EC[i].res; if(cum>=0&&payY==null){ payY=i+(EC[i].res>0?(-prev)/EC[i].res:1); } } }
     const kUsd=v=>{ const t=Math.abs(v*FX); return (v<0?'−':'')+(t>=1e9?(t/1e9).toFixed(2).replace('.',',')+' млрд ₸':fm(t/1e6)+' М ₸'); }; // суммы модели в $ → показываем в тенге (09.12.2026)
     const LKB='cursor:pointer;border:2px solid var(--accent)';
@@ -6514,7 +6514,7 @@ function renderAfishaDash(panel, slug, opts){
     const e0=EC[0];
     const ringC=(p,col,sz,inner,th)=>ring(p,col,sz,inner,th);
     const cxPay=`<div style="${CARD};${LKB};padding:8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center">
-        <div data-k="capex" style="cursor:pointer;min-width:0">${lab('CAPEX')}<div style="font-size:18px;font-weight:700;margin-top:3px;white-space:nowrap">${cxT?fm(cxT/1e6)+' М ₸':'—'}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${cxT?'затраты на запуск':'суммы не внесены'}</div></div>
+        <div data-k="capex" style="cursor:pointer;min-width:0">${lab('CAPEX')}<div style="font-size:18px;font-weight:700;margin-top:3px;white-space:nowrap">${cxT?fm(cxS/1e6)+' / '+fm(cxT/1e6)+' М ₸':'—'}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${cxT?'факт / план до запуска':'суммы не внесены'}</div></div>
         <div data-k="payback" style="cursor:pointer;min-width:0;border-left:1px solid var(--border);padding-left:10px">${lab('Окупаемость')}<div style="font-size:18px;font-weight:700;margin-top:3px;white-space:nowrap">${payY==null?'—':payY.toFixed(1).replace('.',',')+' года'}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${cxT?'с начала 2027':'нужен CAPEX'}</div></div></div>`;
     const startTile=`<div style="${CARD};${LKB};padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center">
         <div data-k="start" style="cursor:pointer;min-width:0">${lab('Старт рекламы')}<div style="font-size:18px;font-weight:700;margin-top:3px;white-space:nowrap">${start}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${open.length?'стоп-факторов: '+open.length:''}</div></div>
@@ -6525,10 +6525,37 @@ function renderAfishaDash(panel, slug, opts){
     </div>`;
     const GR=(S.asm&&S.asm.growth)||{}, chT=(GR.channels||{});
     const CHN=[['target','Таргет'],['reels','Reels'],['bank','Банк'],['outdoor','Наружная'],['word','Сарафан']];
-    const yearCards=EC.map((r,i)=>{ const cov=r.cost?Math.round(r.rev/r.cost*100):0; const col=cov>=100?'var(--good)':cov>=50?'var(--warn)':'var(--bad)';
-      return `<div data-k="years" style="${CARD};cursor:pointer"><h4 style="margin:0 0 6px;font-size:15px">${r.y}</h4><div style="display:flex;gap:12px;align-items:center">${ring(Math.min(cov,100),col,74,cov+'%',9)}<div style="flex:1;min-width:0">${[['Активные',short(r.u1)],['Партнёры',short(r.b1)],['Результат',`<span style="color:${r.res<0?'var(--bad)':'var(--good)'}">${kUsd(r.res)}</span>`]].map(([a,b])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-top:3px"><span>${a}</span><b style="white-space:nowrap">${b}</b></div>`).join('')}</div></div><div style="font-size:11px;color:var(--fg-muted);margin-top:5px">кольцо — доходы покрывают расходы на ${cov}%</div></div>`; }).join('');
-    const mktCard=`<div data-k="mkt" style="${CARD};cursor:pointer"><h4 style="margin:0 0 6px;font-size:15px">Маркетинг 2027</h4>${[['Бюджет',fm(G.costM*(100-G.teamShare)/100)+' М ₸'],...CHN.map(([k,l])=>[l,(chT[k]&&chT[k]['2027']!=null)?chT[k]['2027']+'%':'—'])].map(([a,b])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-top:4px"><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
-    const yearsRow=`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px">${yearCards}${mktCard}</div>`;
+    // ---- ключевые показатели «идём ли по плану» (09.12.2026) ----
+    const PACE=p=>p==null?'var(--fg-muted)':p>=95?'var(--good)':p>=75?'var(--warn)':'var(--bad)';
+    const dot=p=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PACE(p)};margin-right:6px"></span>`;
+    const kv2=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-top:4px"><span>${a}</span><b style="white-space:nowrap">${b}</b></div>`;
+    const kcard=(k,title,p,body,hint)=>`<div data-k="${k}" style="${CARD};cursor:pointer;min-width:0"><h4 style="margin:0 0 4px;font-size:15px;display:flex;align-items:center">${dot(p)}${title}</h4>${body}${hint?`<div style="font-size:11px;color:var(--fg-muted);margin-top:6px">${hint}</div>`:''}</div>`;
+    const plan3=`<div data-k="years" style="${CARD};cursor:pointer;min-width:0"><h4 style="margin:0 0 4px;font-size:15px">План на 3 года</h4><table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr><td></td>${EC.map(r=>`<td style="text-align:right;color:var(--fg-muted);font-weight:600;padding:2px 0 2px 6px">${r.y}</td>`).join('')}</tr>${[['Активные',r=>short(r.u1)],['Партнёры',r=>short(r.b1)],['Результат',r=>`<span style="color:${r.res<0?'var(--bad)':'var(--good)'}">${fm(r.res*FX/1e6)} М</span>`],['Покрытие',r=>`<span style="color:${r.rev>=r.cost?'var(--good)':'var(--bad)'}">${r.cost?Math.round(r.rev/r.cost*100):0}%</span>`]].map(([l,f])=>`<tr><td style="padding:3px 0;border-top:1px solid var(--border)">${l}</td>${EC.map(r=>`<td style="text-align:right;font-weight:700;padding:3px 0 3px 6px;border-top:1px solid var(--border);white-space:nowrap">${f(r)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+    // деньги: факт из «Финансов» (fin_items, статус «Оплачено»)
+    const FI=S.fin.map(r=>r.data||{}), paid=FI.filter(x=>x.status==='Оплачено');
+    const outF=paid.filter(x=>x.type!=='Поступление').reduce((t,x)=>t+(+x.amount||0),0), inF=paid.filter(x=>x.type==='Поступление').reduce((t,x)=>t+(+x.amount||0),0);
+    const d90=Date.now()-90*DAY, out90=paid.filter(x=>x.type!=='Поступление'&&x.date&&new Date(x.date).getTime()>=d90).reduce((t,x)=>t+(+x.amount||0),0);
+    const bal=inF-outF, burn=out90/3, runway=burn>0?bal/burn:null;
+    const mnow=new Date(), yNow=mnow.getFullYear(), mIdx=mnow.getMonth(); // 0..11
+    const planYTD = yNow>=2027 ? G.costM*1e6*(mIdx+1)/12 : null, factYTD = paid.filter(x=>x.type!=='Поступление'&&x.date&&new Date(x.date).getFullYear()===yNow).reduce((t,x)=>t+(+x.amount||0),0);
+    const moneyP = planYTD? Math.round((2-factYTD/planYTD)*100) : (runway!=null?(runway>=6?100:runway>=3?80:50):null);
+    const moneyCard=kcard('kmoney','Деньги',FI.length?moneyP:null, kv2('Потрачено',FI.length?fm(outF/1e6)+' М ₸':'—')+kv2('План с начала года',planYTD?fm(planYTD/1e6)+' М ₸':'с 2027')+kv2('Остаток',FI.length?fm(bal/1e6)+' М ₸':'—')+kv2('Хватит на',runway!=null?runway.toFixed(1).replace('.',',')+' мес.':'—'), FI.length?'':'Факт появится, когда платежи Афиши начнут вноситься во вкладку «Финансы».');
+    // пользователи этого месяца (план — помесячный план 2027 из «Плана роста»)
+    const MK=['фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'], mk=yNow===2027&&mIdx>=1?MK[mIdx-1]:null;
+    const mauPlan = mk&&GR.m2027&&GR.m2027.mau ? GR.m2027.mau[mk] : null;
+    const usersCard=kcard('kusers','Пользователи месяца',null, kv2('Активные: план',mauPlan!=null?fm(mauPlan):'—')+kv2('Активные: факт','—')+kv2('Новые за неделю','—')+kv2('Вернулись через 30 дней','—'),'Факт — после запуска приложения. План месяца — из «Плана роста».');
+    const cacPlan = G.users[0]? G.costM*1e6*(100-G.teamShare)/100/G.users[0] : null;
+    const cacCard=kcard('kcac','Цена пользователя',null, kv2('План',cacPlan?fm(cacPlan)+' ₸':'—')+kv2('Факт','—')+kv2('Бюджет маркетинга 2027',fm(G.costM*(100-G.teamShare)/100)+' М ₸'),'План = бюджет маркетинга / цель активных на 2027.');
+    const PF=(S.asm&&S.asm.partners)||{};
+    const partCard=kcard('kpart','Партнёры: воронка',null, kv2('В переговорах',PF.talks!=null?fm(PF.talks):'—')+kv2('Подключено',PF.connected!=null?fm(PF.connected):'—')+kv2('Платят',PF.paying!=null?fm(PF.paying):'—')+kv2('Цель 2027',fm(G.biz[0])),'Нужно, чтобы менеджеры отмечали статус партнёра.');
+    const asstCard=kcard('kasst','Ассистент',null, kv2('Вопросов за 7 дней','—')+kv2('Без ответа, доля','—'),'Журнал ассистента подключим к дашборду отдельно.');
+    const mktCard=`<div data-k="mkt" style="${CARD};cursor:pointer;min-width:0"><h4 style="margin:0 0 4px;font-size:15px">Маркетинг 2027</h4>${[['Бюджет',fm(G.costM*(100-G.teamShare)/100)+' М ₸'],...CHN.map(([k,l])=>[l,(chT[k]&&chT[k]['2027']!=null)?chT[k]['2027']+'%':'—'])].map(([a,b])=>kv2(a,b)).join('')}</div>`;
+    const yearsRow=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:10px">${plan3}${moneyCard}${usersCard}${cacCard}${partCard}${asstCard}${mktCard}</div>`;
+    M.kmoney={ t:'Деньги', go:['finance','Финансы'], c:note('Потрачено и поступило — платежи Афиши со статусом «Оплачено» во вкладке «Финансы». Хватит на = остаток / средние траты за последние 3 месяца. Цвет: зелёный — в плане, жёлтый — небольшой перерасход, красный — сильный.') };
+    M.kusers={ t:'Пользователи месяца', c:note('Активные — зашли хотя бы раз за месяц. Вернулись через 30 дней — доля новых, кто вернулся. Появится после запуска.') };
+    M.kcac={ t:'Цена пользователя', c:note('Сколько стоит привлечь одного активного пользователя. Факт = расходы на маркетинг / новые активные.') };
+    M.kpart={ t:'Партнёры: воронка', c:note('Площадки, организаторы, артисты и специалисты: в переговорах → подключено → платят.') };
+    M.kasst={ t:'Ассистент', c:note('Сколько вопросов задают «Спросите Афишу» и экспертам и какую долю ассистент не смог закрыть.') };
     const ecT=tbl(['млн ₸',...YR],[['Доходы',...EC.map(r=>fm(r.rev*FX/1e6))],['Расходы',...EC.map(r=>fm(-r.cost*FX/1e6))],['Результат',...EC.map(r=>fm(r.res*FX/1e6))],['Покрытие расходов',...EC.map(r=>r.cost?Math.round(r.rev/r.cost*100)+'%':'—')]]);
     M.capex={ t:'CAPEX — затраты на запуск', c:(CX.length?tbl(['Статья, тыс. ₸','Потрачено','Ещё до запуска'],CX.map(c=>[lrnEsc(c.name||c.k),fm(c.spent),fm(c.plan)])):note('Суммы не внесены.'))+note('Вносятся в «Экономика Афиши» → CAPEX.') };
     M.payback={ t:'Окупаемость', c:note(cxT?`CAPEX ${fm(cxT/1e6)} М ₸ покрывается накопленным результатом по годам.`:'Нужны суммы CAPEX.')+ecT };
@@ -6663,7 +6690,7 @@ function renderAfishaDash(panel, slug, opts){
       db.collection('subscriptions').doc(r.id).set(next).then(cl).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
   };
   const sub=(key,col,fn)=>{ unsubs['fdash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
-  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x); sub('s','subscriptions',x=>S.subs=x); sub('a','dash_assumptions',x=>{ const d=x.find(r=>r.id===slug+'_dash_assumptions'); S.asm=d?d.data:null; }); sub('p','showcase_plan',x=>{ const d=x.find(r=>r.id===slug+'_showcase_plan'); S.plan=d?d.data:null; });
+  sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x); sub('s','subscriptions',x=>S.subs=x); sub('f','fin_items',x=>S.fin=x); sub('a','dash_assumptions',x=>{ const d=x.find(r=>r.id===slug+'_dash_assumptions'); S.asm=d?d.data:null; }); sub('p','showcase_plan',x=>{ const d=x.find(r=>r.id===slug+'_showcase_plan'); S.plan=d?d.data:null; });
   const scLoad=n=>fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_showcase_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
     .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ if(!j) throw 0; S.sc=j; S.scErr=''; draw(); })
     .catch(()=>{ if(n<2){ S.scErr='Витрина загружается…'; draw(); setTimeout(()=>scLoad(n+1),2500); } else { S.scErr='Витрина не загрузилась — обнови страницу'; draw(); } });
@@ -9454,7 +9481,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091930';
+const APP_VERSION = '202612092000';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
