@@ -2452,13 +2452,15 @@ function chatMarkSeen(slug, threadId, ts){
 // Новогодние каникулы СНГ (Кайрат, 07.12.2026): с 30 декабря по 10 января рекламу не стартуем — переносим на 11 января.
 const ACAD_ORGANIC_START = new Date(2026,11,17).getTime(); // старт органики Академии — 17.12.2026 (Кайрат, 07.12.2026)
 function launchSkipHolidays(ms){ if(ms==null) return ms; const d=new Date(ms), m=d.getMonth(), day=d.getDate(); if(m===11 && day>=30) return new Date(d.getFullYear()+1,0,11).getTime(); if(m===0 && day<=10) return new Date(d.getFullYear(),0,11).getTime(); return ms; }
+// Направления, где на главной только задачи, без колонки чатов (как в Академии)
+const DH_NO_CHAT = ['academy','explosives','afisha','entcity','institute'];
 function renderDirHome(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const me = chatMyKey();
   panel.innerHTML = `
-    <div class="dh-grid"${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>
+    <div class="dh-grid"${DH_NO_CHAT.includes(slug) ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>
       <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${false?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта таргета по чек-листу запуска"><span class="dl-l">'+(slug==='academy'?'Таргет':'Старт рекламы')+'</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      ${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? '' : '<div class="dh-side"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>'}
+      ${DH_NO_CHAT.includes(slug) ? '' : '<div class="dh-side"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>'}
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
@@ -2671,7 +2673,7 @@ function renderDirHome(panel, slug){
     }, ()=>{ evEl.innerHTML = '<div class="empty">Не удалось загрузить события.</div>'; });
     return;
   }
-  mountDirChat(panel, slug);
+  if(panel.querySelector('#dhChat')) mountDirChat(panel, slug);
 }
 // Чат с менеджерами направления (collection 'messages'): вынесен из главной, чтобы открывать и во вкладке «Сообщения» Академии.
 function mountDirChat(panel, slug, opts){
