@@ -2457,7 +2457,7 @@ function renderDirHome(panel, slug){
   const me = chatMyKey();
   panel.innerHTML = `
     <div class="dh-grid"${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>
-      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<span class="dh-org" title="Органика: Reels без таргета, отбор лучших для таргета (решение Кайрата 07.12.2026)"><span class="dl-l">Органика</span><b class="dl-d">'+new Date(ACAD_ORGANIC_START).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','')+'</b></span>':''}${(slug==='academy')?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта таргета по чек-листу запуска"><span class="dl-l">'+(slug==='academy'?'Таргет':'Старт рекламы')+'</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
+      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${false?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта таргета по чек-листу запуска"><span class="dl-l">'+(slug==='academy'?'Таргет':'Старт рекламы')+'</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
       ${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? '' : '<div class="dh-side"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>'}
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
@@ -9504,7 +9504,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091720';
+const APP_VERSION = '202612091730';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
