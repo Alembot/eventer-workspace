@@ -6715,13 +6715,13 @@ function renderAfishaDash(panel, slug, opts){
     .catch(()=>{ if(n<2){ S.scErr='Витрина загружается…'; draw(); setTimeout(()=>scLoad(n+1),2500); } else { S.scErr='Витрина не загрузилась — обнови страницу'; draw(); } });
   scLoad(0);
 }
-// ---- Дашборд Взрывтехнологий (Кайрат, 07.12.2026): метрики подготовки к старту строительства — участки Хромтау, Коктас, МСС и итого по трём;
+// ---- Дашборд Взрывтехнологий (Кайрат, 07.12.2026): метрики подготовки к старту строительства — участки Хромтау, Коктас, МНС и итого по трём;
 // заказчики западного региона. Цифры вводятся в «Допущениях» (кто, когда, основание), поставщики оборудования — в «Справочниках».
-// Хранение: collection 'dash_assumptions', doc 'explosives_dash_assumptions' { direction, v:{sites:{hromtau|koktas|mss:{design,build,equip,tech,start,eq_def,eq_all}}, market:{build_q,ore_q,rock_m3,vv_t}, inv_got}, meta, dir:{suppliers:[]}, ts }
+// Хранение: collection 'dash_assumptions', doc 'explosives_dash_assumptions' { direction, v:{sites:{hromtau|koktas|mns:{design,build,equip,tech,start,eq_def,eq_all}}, market:{build_q,ore_q,rock_m3,vv_t}, inv_got}, meta, dir:{suppliers:[]}, ts }
 const EXPL_SITES = [
   ['hromtau','Хромтау','Участок 1','30 га от акимата · заказчики: Донской ГОК, РМК'],
   ['koktas','Коктас','Участок 2','Центр БВР на инфраструктуре карьера Коктас'],
-  ['mss','МСС','Участок 3','Завод эмульсионных ВВ, мощность 40 000 т в год']
+  ['mns','МНС','Участок 3','Горнорудный карьер']
 ];
 const EXPL_LINES = [['design','Проектирование'],['build','Строительные работы'],['equip','Оборудование'],['tech','Техника']];
 const EXPL_MARKET = [['build_q','строительные карьеры',''],['ore_q','горнорудные карьеры',''],['rock_m3','горная масса','млн м³ в год'],['vv_t','потребность в ВВ','тыс. т в год']];
@@ -6770,7 +6770,7 @@ function renderExplosivesDash(panel, slug){
     panel.innerHTML = `<div>${topBar()}
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px">
         ${per.map(p=>siteCard(p.n,p.tag,p.sub,p.lines,p.inv,p.prog,'Старт строительства',fmtDate(p.s.start),false)).join('')}
-        ${siteCard('Итого 3 участка','Сводная','Хромтау + Коктас + МСС',totLines,totInv,totProg,'Получено инвестиций',`${fm(got==null?0:got)} из ${fm(totInv)} млн ₸`,true)}
+        ${siteCard('Итого 3 участка','Сводная','Хромтау + Коктас + МНС',totLines,totInv,totProg,'Получено инвестиций',`${fm(got==null?0:got)} из ${fm(totInv)} млн ₸`,true)}
       </div>
       <div data-go-asm style="${CARD};cursor:pointer;display:flex;flex-direction:column;gap:12px">
         <h3 style="margin:0;font-size:16px">Заказчики западного региона</h3>
