@@ -2457,9 +2457,9 @@ function renderDirHome(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const me = chatMyKey();
   panel.innerHTML = `
-    <div class="dh-grid">
+    <div class="dh-grid"${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>
       <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<span class="dh-org" title="Органика: Reels без таргета, отбор лучших для таргета (решение Кайрата 07.12.2026)"><span class="dl-l">Органика</span><b class="dl-d">'+new Date(ACAD_ORGANIC_START).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','')+'</b></span>':''}${(slug==='academy')?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта таргета по чек-листу запуска"><span class="dl-l">'+(slug==='academy'?'Таргет':'Старт рекламы')+'</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      <div class="dh-side">${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? '<div class="card" id="dhEvents"><div class="dh-h"><h3>Ближайшие события</h3><a href="#'+slug+'/calendar" class="dh-all">Все события →</a><span class="dh-cnt" title="на 7 дней"><b id="dhWeek">0</b> на неделе</span></div><div id="dhEvList"><div class="empty">Загрузка…</div></div></div>' : '<div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div>'}</div>
+      ${(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity') ? '' : '<div class="dh-side"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>'}
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
@@ -2661,7 +2661,7 @@ function renderDirHome(panel, slug){
     unsubs['dh-launch'] = db.collection('launch_items').where('direction','==',slug).onSnapshot(snap=>{ lItems = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
     if(slug==='academy') unsubs['dh-launch-lrn'] = db.collection('learning').where('direction','==','academy').onSnapshot(snap=>{ lLearn = snap.docs.map(d=>({id:d.id,data:d.data()})); lDraw(); });
   }
-  if(slug==='academy'||slug==='explosives'||slug==='afisha'||slug==='entcity'){
+  if(false){
     const evEl = panel.querySelector('#dhEvList');
     unsubs['dh-events'] = db.collection('events').where('direction','==',slug).orderBy('when','asc').onSnapshot(snap=>{
       const now = Date.now();
