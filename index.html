@@ -8541,17 +8541,16 @@ function renderAfishaEcon(panel, slug){
     cards(){ const a=A(); const P=[
         ['Подписка пользователей','Люди','После '+fm(a.pay_from)+' пользователей (с 2028)','в среднем $'+a.arpu_user+' в год на пользователя','Базовое — бесплатно навсегда. Платное — привилегии и сервисы сверх базового.'],
         ['Тариф партнёров','Площадки, организаторы, артисты, специалисты','С первого года','в среднем $'+a.arpu_biz+' в год на партнёра','Присутствие бесплатно, инструменты работы с клиентами — платно. Цель 10 / 20 / 30 тыс. партнёров.'],
-        ['Afisha Club для банка','Банк-партнёр','По договору','условия партнёрства','Привилегии и эксперты для клиентов банка. Предложение Евразийскому банку: 200 млн ₸ на первый год и 10% доли.'],
-        ['Спецпроекты','Спонсоры и партнёры серий','После появления команды','по проекту','Собственные серии Афиши; модель денег — по каждому проекту.'],
-        ['Данные для ИИ-агентов','Сервисы на GPT, Claude, Gemini','Открыто','тариф не определён','Публичная часть — бесплатно, ценное — за плату.'],
-        ['Last minute','Организаторы','—','без комиссий','Не продукт для заработка: привлекает аудиторию.']];
-      return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;max-width:1150px">${P.map(p=>`<div class="card" style="margin:0;padding:14px 16px"><div style="font-weight:800;font-size:15px">${p[0]}</div><table style="border-collapse:collapse;width:100%;margin-top:6px">${[['Кто платит',p[1]],['С какого момента',p[2]],['Сколько',p[3]]].map(([k,v])=>`<tr><td style="padding:4px 0;color:var(--fg-muted);font-size:12.5px;width:120px;vertical-align:top">${k}</td><td style="padding:4px 0;font-size:13px">${v}</td></tr>`).join('')}</table><div style="font-size:12.5px;margin-top:6px">${p[4]}</div></div>`).join('')}</div>`+note('Цены — из «Допущений». Продукты без цены — открытые вопросы модели.'); },
+        ['Партнёрство с банком (Afisha Club)','Банк-партнёр','По договору','условия партнёрства','Привилегии и эксперты для клиентов банка. Предложение Евразийскому банку: 200 млн ₸ на первый год и 10% доли.'],
+      ];
+      return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;max-width:1150px">${P.map(p=>`<div class="card" style="margin:0;padding:14px 16px"><div style="font-weight:800;font-size:15px">${p[0]}</div><table style="border-collapse:collapse;width:100%;margin-top:6px">${[['Кто платит',p[1]],['С какого момента',p[2]],['Сколько',p[3]]].map(([k,v])=>`<tr><td style="padding:4px 0;color:var(--fg-muted);font-size:12.5px;width:120px;vertical-align:top">${k}</td><td style="padding:4px 0;font-size:13px">${v}</td></tr>`).join('')}</table><div style="font-size:12.5px;margin-top:6px">${p[4]}</div></div>`).join('')}</div>`+note('Здесь только то, что приносит деньги по понятной схеме. Цены — из «Допущений». Спецпроекты — в Библии (глава 14) и строкой в «Доходах»; данные для ИИ-агентов — в Библии (глава 11) и открытым вопросом в «Допущениях»; Last minute — в Библии (глава 5).'); },
     inc(){ const R=calc(), a=A(); const toT=v=>fm(v*+a.fx/1e6);
       return card(`<h3 style="margin:0 0 8px">Доходы</h3>`+tbl(['','2027','2028','2029'],[
         {c:['Средне пользователей за год',...R.map(r=>fm(r.uAvg))]},
         {c:['Пользователи, тыс. $',...R.map(r=>fm(r.revU/1000))]},
         {c:['Средне партнёров за год',...R.map(r=>fm(r.bAvg))]},
         {c:['Партнёры, тыс. $',...R.map(r=>fm(r.revB/1000))]},
+        {c:['Спонсоры спецпроектов, тыс. $',...R.map(()=>'0')]},
         {c:['Итого доходы, тыс. $',...R.map(r=>fm(r.rev/1000))],bold:1},
         {c:['Итого доходы, млн ₸',...R.map(r=>toT(r.rev))]}])
         +note(`Считаем по среднему числу за год. Курс — ${a.fx} ₸ за $. Пользователь — $${a.arpu_user} в год, партнёр — $${a.arpu_biz} в год.`)); },
@@ -8590,7 +8589,10 @@ function renderAfishaEcon(panel, slug){
     panel.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">${SUBS.map(([k,l])=>`<button class="btn ghost" data-s="${k}" style="padding:6px 14px;${sub===k?'border-color:var(--accent);font-weight:600':''}">${l.replace('&','&amp;')}</button>`).join('')}</div><div id="afeBody"></div>`;
     panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; draw(); });
     const body=panel.querySelector('#afeBody');
-    if(sub==='asm'||sub==='dir'){ renderAfishaDash(body, slug, { view:sub, embed:true }); return; }
+    if(sub==='asm'||sub==='dir'){
+      if(sub==='asm'){ body.innerHTML='<div id="afeAsm"></div>'+card('<h3 style="margin:0 0 8px">Открытые вопросы</h3>'+tbl(['Вопрос','Статус'],[{c:['Тариф для ИИ-сервисов (GPT, Claude, Gemini): публичная часть бесплатно, ценное — за плату','сумма не определена']}])+note('Описание — Библия, глава 11 «Афиша для ИИ-агентов».')); renderAfishaDash(body.querySelector('#afeAsm'), slug, { view:sub, embed:true }); }
+      else renderAfishaDash(body, slug, { view:sub, embed:true });
+      return; }
     body.innerHTML=views[sub]();
     const sv=body.querySelector('#cxSave'); if(sv) sv.onclick=()=>{ const items=CAPEX_DEF.map(c=>{ const g=f=>{ const el=body.querySelector(`[data-cx="${c.k}"][data-f="${f}"]`); return el&&el.value!==''?+el.value:null; }; return { k:c.k, name:c.name, spent:g('spent'), plan:g('plan') }; });
       db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set(Object.assign({}, doc||{}, { direction:slug, capex:items, ts:Date.now() })).then(()=>{ sv.textContent='Сохранено'; setTimeout(()=>{ sv.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
@@ -9406,7 +9408,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091500';
+const APP_VERSION = '202612091245';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
