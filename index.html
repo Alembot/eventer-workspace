@@ -8519,7 +8519,7 @@ function renderAfishaEcon(panel, slug){
   const TH=TD+';color:var(--fg-muted);font-weight:600;border-top:none';
   const fm=n=>{ if(n==null||isNaN(n)) return '—'; return Math.round(n).toLocaleString('ru-RU'); };
   const f1=n=>(n==null||isNaN(n))?'—':(Math.round(n*10)/10).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
-  const card=inner=>`<div class="card" style="padding:14px 16px;overflow-x:auto;max-width:1150px">${inner}</div>`;
+  const card=inner=>`<div class="card" style="padding:14px 16px;overflow-x:auto;max-width:1150px;margin-bottom:12px">${inner}</div>`;
   const note=t=>`<div style="font-size:12px;color:var(--fg-muted);margin-top:10px">${t}</div>`;
   const tbl=(head,rows)=>`<table style="border-collapse:collapse;width:100%"><tr>${head.map((h,i)=>`<th style="${TH};text-align:${i?'right':'left'}">${h}</th>`).join('')}</tr>${rows.map(r=>`<tr style="${r.bold?'font-weight:700;background:rgba(128,128,128,.07)':''}">${r.c.map((c,i)=>`<td style="${TD};text-align:${i?'right':'left'};${i?'':'white-space:normal'}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
   const A=()=>Object.assign({}, DEF, (doc&&doc.v)||{});
@@ -8530,14 +8530,28 @@ function renderAfishaEcon(panel, slug){
     const costUsd=+a.cost_m*1e6/+a.fx, res=rev-costUsd;
     return { y, u0,u1,b0,b1,uAvg,bAvg,uPay,revU,revB,rev,costUsd,res,plan:+a.ebitda_usd[i] }; }); };
   const views={
-    grow(){ const R=calc(), a=A();
-      return card(`<h3 style="margin:0 0 8px">План роста</h3>`+tbl(['','2027','2028','2029'],[
-        {c:['Пользователи на конец года',...R.map(r=>fm(r.u1))]},
-        {c:['Прирост за год',...R.map(r=>fm(r.u1-r.u0))]},
-        {c:['Партнёры на конец года',...R.map(r=>fm(r.b1))]},
-        {c:['Прирост за год',...R.map(r=>fm(r.b1-r.b0))]},
+    grow(){ const R=calc(), a=A(), G=(doc&&doc.growth)||{}, adm=isAdmin();
+      const inp='width:90px;padding:4px 7px;border:1px solid var(--border);border-radius:7px;background:var(--bg,#fff);color:var(--fg);font:inherit;text-align:right';
+      const gv=(k,r,c)=>{ const x=G[k]&&G[k][r]; const v=x?x[c]:null; return v==null||v===''?'':v; };
+      const cell=(k,r,c)=> adm?`<input data-g="${k}|${r}|${c}" type="number" value="${gv(k,r,c)}" style="${inp}">`:(gv(k,r,c)===''?'—':fm(+gv(k,r,c)));
+      const grid=(k,title,head,rows,cols,foot)=>card(`<h3 style="margin:0 0 8px">${title}</h3>`+tbl(head,rows.map(([rk,rl])=>({c:[rl,...cols.map(c=>cell(k,rk,c))]})).concat(foot||[]))+'');
+      const sumRow=(k,rows,cols,label,target)=>({c:[label,...cols.map((c,i)=>{ const t=rows.reduce((x,[rk])=>x+(+gv(k,rk,c)||0),0); const tg=target?target[i]:null; const bad=tg!=null&&t&&t!==tg; return t?`<span style="${bad?'color:var(--bad)':''}">${fm(t)}${tg!=null?' из '+fm(tg):''}</span>`:'—'; })],bold:1});
+      const MON=['фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+      const PT=[['venues','Площадки'],['orgs','Организаторы'],['artists','Артисты'],['pros','Специалисты']];
+      const CH=[['target','Таргет'],['reels','Reels и контент-фабрика'],['bank','Банк-партнёр'],['outdoor','Наружная реклама'],['word','Сарафан']];
+      const CT=[['almaty','Алматы и агломерация'],['astana','Астана и агломерация'],['other','Другие города']];
+      return card(`<h3 style="margin:0 0 8px">Цели на три года</h3>`+tbl(['','2027','2028','2029'],[
+        {c:['Активные за месяц на конец года (цель)',...R.map(r=>fm(r.u1))]},
+        {c:['Скачали на конец года',...YRS.map(y=>cell('years','downloads',y))]},
+        {c:['Партнёры на конец года (цель)',...R.map(r=>fm(r.b1))]},
         {c:['Пользователи платят',...R.map(r=>r.uPay?'да':'нет')]}])
-        +note(`Пользователи платят после ${fm(a.pay_from)} — примерно через год после запуска. Партнёры платят с первого года. Фокус — агломерации Алматы и Астаны. Цели меняются в «Допущениях».`)); },
+        +note(`Пользователь в модели — активный за месяц. Пользователи платят после ${fm(a.pay_from)}; партнёры — с первого года. Цели меняются в «Допущениях».`))
+      + grid('m2027','2027 по месяцам (запуск 1 февраля)',['',...MON],[['downloads','Скачали, всего'],['mau','Активные за месяц']],MON)
+      + grid('cities','Города — доля активных, %',['','2027','2028','2029'],CT,YRS,[sumRow('cities',CT,YRS,'Итого, %',[100,100,100])])
+      + grid('ptypes','Партнёры по типам, на конец года',['','2027','2028','2029'],PT,YRS,[sumRow('ptypes',PT,YRS,'Итого',R.map(r=>r.b1))])
+      + grid('channels','Откуда берём людей — доля новых, %',['','2027','2028','2029'],CH,YRS,[sumRow('channels',CH,YRS,'Итого, %',[100,100,100])])
+      + (adm?`<div style="margin:4px 0 12px"><button class="btn" id="grSave">Сохранить</button></div>`:'')
+      + note('Пустые поля — цели, которые задаёт Кайрат. Итог подсвечивается красным, если не сходится с целью.'); },
     cards(){ const a=A(); const P=[
         ['Подписка пользователей','Люди','После '+fm(a.pay_from)+' пользователей (с 2028)','в среднем $'+a.arpu_user+' в год на пользователя','Базовое — бесплатно навсегда. Платное — привилегии и сервисы сверх базового.'],
         ['Тариф партнёров','Площадки, организаторы, артисты, специалисты','С первого года','в среднем $'+a.arpu_biz+' в год на партнёра','Присутствие бесплатно, инструменты работы с клиентами — платно. Цель 10 / 20 / 30 тыс. партнёров.'],
@@ -8594,11 +8608,13 @@ function renderAfishaEcon(panel, slug){
       else renderAfishaDash(body, slug, { view:sub, embed:true });
       return; }
     body.innerHTML=views[sub]();
+    const gs=body.querySelector('#grSave'); if(gs) gs.onclick=()=>{ const g=JSON.parse(JSON.stringify((doc&&doc.growth)||{})); body.querySelectorAll('[data-g]').forEach(el=>{ const [k,r,c]=el.dataset.g.split('|'); g[k]=g[k]||{}; g[k][r]=g[k][r]||{}; g[k][r][c]=el.value===''?null:+el.value; });
+      db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set(Object.assign({}, doc||{}, { direction:slug, growth:g, ts:Date.now() })).then(()=>{ gs.textContent='Сохранено'; setTimeout(()=>{ gs.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
     const sv=body.querySelector('#cxSave'); if(sv) sv.onclick=()=>{ const items=CAPEX_DEF.map(c=>{ const g=f=>{ const el=body.querySelector(`[data-cx="${c.k}"][data-f="${f}"]`); return el&&el.value!==''?+el.value:null; }; return { k:c.k, name:c.name, spent:g('spent'), plan:g('plan') }; });
       db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set(Object.assign({}, doc||{}, { direction:slug, capex:items, ts:Date.now() })).then(()=>{ sv.textContent='Сохранено'; setTimeout(()=>{ sv.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
   }
   panel.innerHTML='<div class="empty">Загрузка…</div>';
-  unsubs['afe_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const d=sn.docs.find(x=>x.id===slug+'_dash_assumptions'); doc=d?d.data():null; if(sub!=='asm'&&sub!=='dir'&&sub!=='capex') draw(); else if(!panel.querySelector('#afeBody')) draw(); },()=>draw());
+  unsubs['afe_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const d=sn.docs.find(x=>x.id===slug+'_dash_assumptions'); doc=d?d.data():null; if(sub!=='asm'&&sub!=='dir'&&sub!=='capex'&&sub!=='grow') draw(); else if(!panel.querySelector('#afeBody')) draw(); },()=>draw());
 }
 
 // ---------- Библия проекта и База знаний (Entertainment City) ----------
@@ -9408,7 +9424,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091640';
+const APP_VERSION = '202612091700';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
