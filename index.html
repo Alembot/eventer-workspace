@@ -6502,16 +6502,43 @@ function renderAfishaDash(panel, slug, opts){
       ${subsCard}
     </div>`;
     const pfTile=(k,l,planV,factV)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);cursor:pointer;padding:9px 13px">${lab(l)}<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:2px"><div><div style="font-size:26px;font-weight:700;line-height:1.1">${fm(planV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">план</div></div><div style="text-align:right"><div style="font-size:26px;font-weight:700;line-height:1.1;color:${factV>=planV?'var(--good)':'var(--fg)'}">${fm(factV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">факт</div></div></div></div>`;
+    // ---- денежная полоса и три года (09.12.2026, по образцу Entertainment City) — та же модель, что в «Экономике Афиши» ----
+    const RAW=G.raw, FX=+RAW.fx||500, PAYF=+RAW.pay_from||500000, YR=['2027','2028','2029'];
+    const EC=YR.map((y,i)=>{ const u0=i?+G.users[i-1]:0,u1=+G.users[i],b0=i?+G.biz[i-1]:0,b1=+G.biz[i]; const uAvg=(u0+u1)/2,bAvg=(b0+b1)/2; const rev=(u0>=PAYF?uAvg*G.arpuUser:0)+bAvg*G.arpuBiz; const cost=G.costM*1e6/FX; return {y,u1,b1,uAvg,rev,cost,res:rev-cost}; });
+    const CX=(S.asm&&S.asm.capex)||[], cxT=CX.reduce((t,c)=>t+(+c.spent||0)+(+c.plan||0),0)*1000; // ₸
+    let cum=-cxT/FX, payY=null; if(cxT){ for(let i=0;i<EC.length;i++){ const prev=cum; cum+=EC[i].res; if(cum>=0&&payY==null){ payY=i+(EC[i].res>0?(-prev)/EC[i].res:1); } } }
+    const kUsd=v=>{ const a=Math.abs(v); return (v<0?'−':'')+(a>=1e6?(a/1e6).toFixed(2).replace('.',',')+' М $':fm(a/1000)+' тыс. $'); };
+    const LKB='cursor:pointer;border:2px solid var(--accent)';
+    const mt=(k,l,v,sub,narrow,col)=>`<div data-k="${k}" style="${CARD};${LKB};padding:${narrow?'8px 12px':'10px 13px'}">${lab(l)}<div style="font-size:${narrow?18:21}px;font-weight:700;margin-top:3px;white-space:nowrap;${col?'color:'+col:''}">${v}</div>${sub?`<div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${sub}</div>`:''}</div>`;
+    const pft=(k,l,pv,fv)=>`<div data-k="${k}" style="${CARD};${LKB};padding:10px 13px">${lab(l)}<div style="display:flex;gap:14px;align-items:flex-end;margin-top:3px"><div><div style="font-size:21px;font-weight:700;line-height:1.1">${short(pv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">план</div></div><div><div style="font-size:21px;font-weight:700;line-height:1.1;color:var(--good)">${fm(fv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">факт</div></div></div></div>`;
+    const e0=EC[0];
+    const moneyStrip=`<div style="display:grid;grid-template-columns:.8fr 1fr 1fr 1fr;grid-template-rows:auto auto;gap:8px 10px;margin-bottom:10px">
+      ${mt('capex','CAPEX',cxT?fm(cxT/1e6)+' М ₸':'—',cxT?'':'суммы не внесены',1)}${mt('res','Результат 2027',kUsd(e0.res),'по модели',0,e0.res<0?'var(--bad)':'var(--good)')}${mt('inc','Доходы 2027',kUsd(e0.rev),fm(e0.rev*FX/1e6)+' М ₸')}${mt('exp','Расходы 2027',fm(G.costM)+' М ₸',kUsd(e0.cost))}
+      ${mt('payback','Окупаемость',payY==null?'—':payY.toFixed(1).replace('.',',')+' года',cxT?'с учётом CAPEX':'нужен CAPEX',1)}${pft('users','Активные пользователи 2027',G.users[0],0)}${pft('biz','Партнёры 2027',G.biz[0],0)}${mt('arpu','Доход на пользователя 2027',e0.uAvg?'$'+(e0.rev/e0.uAvg).toFixed(2).replace('.',','):'—','в год')}
+    </div>`;
+    const GR=(S.asm&&S.asm.growth)||{}, chT=(GR.channels||{});
+    const CHN=[['target','Таргет'],['reels','Reels'],['bank','Банк'],['outdoor','Наружная'],['word','Сарафан']];
+    const yearCards=EC.map((r,i)=>`<div data-k="years" style="${CARD};cursor:pointer"><h4 style="margin:0 0 6px;font-size:15px">${r.y}</h4>${[['Активные',short(r.u1)],['Партнёры',short(r.b1)],['Доходы',kUsd(r.rev)],['Расходы',kUsd(r.cost)],['Результат',`<span style="color:${r.res<0?'var(--bad)':'var(--good)'}">${kUsd(r.res)}</span>`],['Пользователи платят',+(i?G.users[i-1]:0)>=PAYF?'да':'нет']].map(([a,b])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-top:4px"><span>${a}</span><b style="white-space:nowrap">${b}</b></div>`).join('')}</div>`).join('');
+    const mktCard=`<div data-k="mkt" style="${CARD};cursor:pointer"><h4 style="margin:0 0 6px;font-size:15px">Маркетинг 2027</h4>${[['Бюджет',fm(G.costM*(100-G.teamShare)/100)+' М ₸'],...CHN.map(([k,l])=>[l,(chT[k]&&chT[k]['2027']!=null)?chT[k]['2027']+'%':'—'])].map(([a,b])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-top:4px"><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
+    const yearsRow=`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px">${yearCards}${mktCard}</div>`;
+    const ecT=tbl(['тыс. $',...YR],[['Доходы',...EC.map(r=>fm(r.rev/1000))],['Расходы',...EC.map(r=>fm(-r.cost/1000))],['Результат',...EC.map(r=>fm(r.res/1000))]]);
+    M.capex={ t:'CAPEX — затраты на запуск', c:(CX.length?tbl(['Статья, тыс. ₸','Потрачено','Ещё до запуска'],CX.map(c=>[lrnEsc(c.name||c.k),fm(c.spent),fm(c.plan)])):note('Суммы не внесены.'))+note('Вносятся в «Экономика Афиши» → CAPEX.') };
+    M.payback={ t:'Окупаемость', c:note(cxT?`CAPEX ${fm(cxT/1e6)} М ₸ ≈ ${kUsd(cxT/FX)} покрывается накопленным результатом по годам.`:'Нужны суммы CAPEX.')+ecT };
+    M.res={ t:'Результат по годам', c:ecT+note(`Курс ${FX} ₸ за $. Пользователи платят после ${fm(PAYF)}, партнёры — с первого года.`) };
+    M.inc={ t:'Доходы по годам', c:ecT }; M.exp={ t:'Расходы 2027', go:['finance','Финансы'], c:M.money?M.money.c:ecT };
+    M.arpu={ t:'Доход на пользователя', c:tbl(['',...YR],[['Средне активных',...EC.map(r=>fm(r.uAvg))],['Доход на пользователя, $',...EC.map(r=>r.uAvg?(r.rev/r.uAvg).toFixed(2):'—')]]) };
+    M.years={ t:'Три года', c:ecT }; M.mkt={ t:'Маркетинг', c:note('Доля каналов задаётся в «Экономика Афиши» → План роста.') };
     const rp = pct==null?0:pct;
     const updTxt = C ? new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : (S.scErr||'загружаю…');
     panel.innerHTML = `<div>
       ${topBar(updTxt)}
-      <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px">
+      ${moneyStrip}
+      ${yearsRow}
+      <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:10px">
         <div style="${CARD};border:2px solid var(--accent);padding:8px 13px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center">
           <div data-k="start" style="cursor:pointer;min-width:0">${lab('Старт рекламы')}<div style="font-size:22px;font-weight:700;line-height:1.15">${start}</div><div style="font-size:11.5px;color:var(--fg-muted);white-space:nowrap">${open.length?'стоп-факторов: '+open.length:''}</div></div>
           <div data-k="ready" style="cursor:pointer;display:flex;align-items:center;gap:9px;min-width:0;border-left:1px solid var(--border);padding-left:12px">${ring(rp,lvl(pct,85,50),44,rp+'%',6)}<div>${lab('Готовность к запуску')}<div style="font-size:12px;color:var(--fg-muted)">закрыто ${doneN} из ${rows.length}</div></div></div>
         </div>
-        ${[['users','Пользователи 2027',G.users[0],0],['biz','Партнёры 2027',G.biz[0],0]].map(([k,l,pv,fv],i)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);padding:8px 13px;cursor:pointer;min-width:0">${lab(l)}<div style="display:flex;gap:16px;align-items:flex-end"><div><div style="font-size:22px;font-weight:700;line-height:1.15">${fm(pv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">план</div></div><div><div style="font-size:22px;font-weight:700;line-height:1.15;color:var(--good)">${fm(fv)}</div><div style="font-size:10.5px;color:var(--fg-muted)">факт</div></div><div style="font-size:11px;color:var(--fg-muted);line-height:1.3;margin-left:auto">2028 · <b style="color:var(--fg)">${short(k==='users'?G.users[1]:G.biz[1])}</b><br>2029 · <b style="color:var(--fg)">${short(k==='users'?G.users[2]:G.biz[2])}</b></div></div></div>`).join('')}
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.05fr) minmax(220px,.85fr);gap:10px;align-items:start">
         ${vitEv}${vitPl}
@@ -9424,7 +9451,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091700';
+const APP_VERSION = '202612091800';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
