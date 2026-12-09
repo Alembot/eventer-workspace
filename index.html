@@ -8430,7 +8430,7 @@ function renderKB(panel, slug){
   const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const IN='padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit;font:inherit;box-sizing:border-box';
   const TD='padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top';
-  let kbs=[], secs=[], q='', cat=window.__kbCat||'';
+  let kbs=[], secs=[], q='', cat=window.__kbCat||'', openK=new Set();
   const adm=isAdmin();
   panel.innerHTML='<div class="empty">Загрузка…</div>';
   function modal(k){ k=k||{}; const bg=document.createElement('div'); bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
@@ -8445,7 +8445,7 @@ function renderKB(panel, slug){
     document.body.appendChild(bg); const close=()=>bg.remove(); bg.onclick=e=>{ if(e.target===bg) close(); };
     bg.querySelector('#kX').onclick=close;
     bg.querySelector('#kSv').onclick=async()=>{ const g=i=>bg.querySelector(i).value.trim(); const d={title:g('#kT'),fact:g('#kF'),cat:g('#kC'),date:g('#kD'),src:g('#kS'),url:g('#kU'),use:g('#kA'),direction:slug,ts:Date.now()}; if(!d.title){ alert('Нужна тема'); return; }
-      try{ if(k.id) await db.collection('kb').doc(k.id).update(d); else await db.collection('kb').doc('kb_'+slug+'_'+Date.now().toString(36)).set(d); close(); }catch(e){ alert('Не сохранилось'); } };
+      try{ if(k.id) await db.collection('kb').doc(k.id).update(d); else { d.no=Math.max(0,...kbs.map(x=>+x.no||0))+1; await db.collection('kb').doc('kb_'+slug+'_'+Date.now().toString(36)).set(d); } close(); }catch(e){ alert('Не сохранилось'); } };
     const dl=bg.querySelector('#kDel'); if(dl) dl.onclick=async()=>{ if(!confirm('Удалить запись?')) return; try{ await db.collection('kb').doc(k.id).delete(); close(); }catch(e){ alert('Не удалилось'); } };
   }
   function draw(){
@@ -8454,16 +8454,23 @@ function renderKB(panel, slug){
     const cnt=c=>kbs.filter(k=>k.cat===c).length;
     panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div style="font-size:20px;font-weight:800">База знаний</div><div style="font-size:13px;color:var(--fg-muted)">Факты, нормы и источники, на которые опираются Библия проекта и допущения</div></div><div style="display:flex;gap:8px;align-items:center"><input id="kbQ" placeholder="Поиск" value="${esc(q)}" style="${IN};width:220px"/>${adm?'<button class="btn" id="kbAdd">+ Запись</button>':''}</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="btn ${cat?'ghost':''}" data-kc="" style="padding:4px 12px">Все · ${kbs.length}</button>${KB_CATS.map(c=>`<button class="btn ${cat===c?'':'ghost'}" data-kc="${c}" style="padding:4px 12px">${c} · ${cnt(c)}</button>`).join('')}</div>
-      <div class="card" style="margin:0;padding:4px 8px;overflow-x:auto"><table style="border-collapse:collapse;font-size:13.5px;width:100%"><tr style="text-align:left;color:var(--fg-muted);font-size:12px"><th style="${TD}">Тема</th><th style="${TD}">Вывод</th><th style="${TD}">Источник</th><th style="${TD}">Дата</th><th style="${TD}">В Библии</th></tr>
-      ${L.map(k=>`<tr data-kb="${k.id}" style="cursor:pointer;${window.__kbFocus===k.id?'background:rgba(255,200,0,.25)':''}"><td style="${TD};font-weight:600;min-width:180px">${esc(k.title)}<div style="font-size:11.5px;color:var(--fg-muted);font-weight:400">${esc(k.cat||'')}</div></td><td style="${TD};max-width:420px">${esc(k.fact||'')}${k.use?`<div style="font-size:12px;color:var(--fg-muted);margin-top:3px">Используется: ${esc(k.use)}</div>`:''}</td><td style="${TD};min-width:160px">${k.url?`<a href="${esc(k.url)}" target="_blank" rel="noopener" data-noopen="1" style="color:#2f6fd0">${esc(k.src||k.url)}</a>`:esc(k.src||'—')}</td><td style="${TD};white-space:nowrap">${esc(k.date||'')}</td><td style="${TD}">${used(k.id).map(sx=>`<a href="#" data-bgo="${sx.n}" data-noopen="1" style="color:#2f6fd0;white-space:nowrap">${sx.part==='A'?'':sx.n+'. '}${esc(sx.title)}</a>`).join('<br>')||'—'}</td></tr>`).join('')||`<tr><td colspan="5" style="${TD};color:var(--fg-muted)">Записей нет</td></tr>`}</table></div>`;
+      <div class="card" style="margin:0;padding:4px 8px"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--fg-muted);padding:6px 10px">Записей: ${L.length}${L.length!==kbs.length?' из '+kbs.length:''}<span>Нажмите на строку, чтобы раскрыть</span></div>
+      ${L.map(k=>{ const op=openK.has(k.id); const u=used(k.id); return `<div data-kb="${k.id}" style="border-top:1px solid var(--border);${window.__kbFocus===k.id?'background:rgba(255,200,0,.25)':''}">
+        <div data-kt="${k.id}" style="display:grid;grid-template-columns:44px 1fr 190px 20px;gap:10px;align-items:center;padding:9px 10px;cursor:pointer;font-size:14px"><span style="color:var(--fg-muted);font-variant-numeric:tabular-nums">№ ${k.no??'—'}</span><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.title)}</span><span style="font-size:12px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.cat||'')}</span><span style="color:var(--fg-muted)">${op?'▾':'▸'}</span></div>
+        ${op?`<div style="padding:0 10px 12px 64px;font-size:13.5px;display:grid;gap:6px"><div style="white-space:pre-wrap">${esc(k.fact||'')}</div>
+          <div style="font-size:12.5px;color:var(--fg-muted)">Источник: ${k.url?`<a href="${esc(k.url)}" target="_blank" rel="noopener" style="color:#2f6fd0">${esc(k.src||k.url)}</a>`:esc(k.src||'—')} · ${esc(k.date||'')}${k.use?' · Используется: '+esc(k.use):''}</div>
+          <div style="font-size:12.5px">В Библии: ${u.map(sx=>`<a href="#" data-bgo="${sx.n}" style="color:#2f6fd0;white-space:nowrap">${sx.part==='A'?'':sx.n+'. '}${esc(sx.title)}</a>`).join(', ')||'—'}</div>
+          ${adm?`<div><button class="btn ghost" data-ked="${k.id}" style="padding:3px 10px;font-size:12px">Редактировать</button></div>`:''}</div>`:''}</div>`; }).join('')||`<div style="padding:10px;color:var(--fg-muted)">Записей нет</div>`}</div>`;
     const qi=panel.querySelector('#kbQ'); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; draw(); const n=panel.querySelector('#kbQ'); n.focus(); n.setSelectionRange(pos,pos); };
     panel.querySelectorAll('[data-kc]').forEach(b=>b.onclick=()=>{ cat=b.dataset.kc; window.__kbCat=cat; draw(); });
     const ad=panel.querySelector('#kbAdd'); if(ad) ad.onclick=()=>modal();
-    panel.querySelectorAll('[data-kb]').forEach(r=>r.onclick=e=>{ if(e.target.closest('[data-noopen]')) return; if(adm) modal(kbs.find(k=>k.id===r.dataset.kb)); });
+    panel.querySelectorAll('[data-kt]').forEach(r=>r.onclick=()=>{ const id=r.dataset.kt; openK.has(id)?openK.delete(id):openK.add(id); draw(); });
+    panel.querySelectorAll('[data-ked]').forEach(b=>b.onclick=()=>modal(kbs.find(k=>k.id===b.dataset.ked)));
     panel.querySelectorAll('[data-bgo]').forEach(a=>a.onclick=e=>{ e.preventDefault(); window.__bibCur=+a.dataset.bgo; location.hash='#'+slug+'/bible'; });
+    if(window.__kbFocus&&!openK.has(window.__kbFocus)&&kbs.some(k=>k.id===window.__kbFocus)){ openK.add(window.__kbFocus); return draw(); }
     if(window.__kbFocus){ const r=panel.querySelector(`[data-kb="${window.__kbFocus}"]`); if(r) setTimeout(()=>{ r.scrollIntoView({block:'center'}); window.__kbFocus=null; },50); }
   }
-  unsubs['kb']=db.collection('kb').where('direction','==',slug).onSnapshot(sn=>{ kbs=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(a.title).localeCompare(String(b.title))); draw(); },()=>draw());
+  unsubs['kb']=db.collection('kb').where('direction','==',slug).onSnapshot(sn=>{ kbs=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.no??1e9)-(b.no??1e9)||(a.ts||0)-(b.ts||0)); draw(); },()=>draw());
   unsubs['kb-bible']=db.collection('bible').where('direction','==',slug).onSnapshot(sn=>{ secs=sn.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{});
 }
 function renderDesignSchemes(panel){
@@ -9150,7 +9157,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091530';
+const APP_VERSION = '202612090805';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
