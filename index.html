@@ -6504,7 +6504,7 @@ function renderAfishaDash(panel, slug, opts){
     const pfTile=(k,l,planV,factV)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);cursor:pointer;padding:9px 13px">${lab(l)}<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:2px"><div><div style="font-size:26px;font-weight:700;line-height:1.1">${fm(planV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">план</div></div><div style="text-align:right"><div style="font-size:26px;font-weight:700;line-height:1.1;color:${factV>=planV?'var(--good)':'var(--fg)'}">${fm(factV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">факт</div></div></div></div>`;
     // ---- денежная полоса и три года (09.12.2026, по образцу Entertainment City) — та же модель, что в «Экономике Афиши» ----
     const RAW=G.raw, FX=+RAW.fx||500, PAYF=+RAW.pay_from||500000, BPAYF=+RAW.biz_pay_from||10000, YR=['2027','2028','2029'];
-    const EC=YR.map((y,i)=>{ const u0=i?+G.users[i-1]:0,u1=+G.users[i],b0=i?+G.biz[i-1]:0,b1=+G.biz[i]; const uAvg=(u0+u1)/2,bAvg=(b0+b1)/2; const rev=(u0>=PAYF?uAvg*G.arpuUser:0)+(b0>=BPAYF?bAvg*G.arpuBiz:0); const cost=G.costM*1e6/FX; return {y,u1,b1,uAvg,rev,cost,res:rev-cost}; });
+    const EC=YR.map((y,i)=>{ const u0=i?+G.users[i-1]:0,u1=+G.users[i],b0=i?+G.biz[i-1]:0,b1=+G.biz[i]; const uAvg=(u0+u1)/2,bAvg=(b0+b1)/2; const rev=(u0>=PAYF?uAvg*G.arpuUser:0)+(b0>=BPAYF?bAvg*G.arpuBiz:0)+(((S.asm&&S.asm.income_extra)||[]).reduce((t,x)=>t+(+((x.m||[])[i])||0),0)*1e6/FX); const cost=G.costM*1e6/FX; return {y,u1,b1,uAvg,rev,cost,res:rev-cost}; });
     const CX=(S.asm&&S.asm.capex)||[], cxT=CX.reduce((t,c)=>t+(+c.spent||0)+(+c.plan||0),0)*1000, cxS=CX.reduce((t,c)=>t+(+c.spent||0),0)*1000; // ₸
     let cum=-cxT/FX, payY=null; if(cxT){ for(let i=0;i<EC.length;i++){ const prev=cum; cum+=EC[i].res; if(cum>=0&&payY==null){ payY=i+(EC[i].res>0?(-prev)/EC[i].res:1); } } }
     const kUsd=v=>{ const t=Math.abs(v*FX); return (v<0?'−':'')+(t>=1e9?(t/1e9).toFixed(2).replace('.',',')+' млрд ₸':fm(t/1e6)+' М ₸'); }; // суммы модели в $ → показываем в тенге (09.12.2026)
@@ -8583,9 +8583,10 @@ function renderAfishaEcon(panel, slug){
   // расчёт по годам
   const calc=()=>{ const a=A(); return YRS.map((y,i)=>{ const u0=i?+a.users[i-1]:0, u1=+a.users[i], b0=i?+a.biz[i-1]:0, b1=+a.biz[i];
     const uAvg=(u0+u1)/2, bAvg=(b0+b1)/2, uPay=u0>=+a.pay_from, bPay=b0>=+a.biz_pay_from;   // платят с года, который начинается после порога (решение 09.12.2026)
-    const revU=uPay?uAvg*+a.arpu_user:0, revB=bPay?bAvg*+a.arpu_biz:0, rev=revU+revB;   // $
+    const XI=(doc&&doc.income_extra)||[], revX=XI.reduce((t,x)=>t+(+((x.m||[])[i])||0)*1e6/+a.fx,0); // прочие доходы, млн ₸ → $
+    const revU=uPay?uAvg*+a.arpu_user:0, revB=bPay?bAvg*+a.arpu_biz:0, rev=revU+revB+revX;   // $
     const costUsd=+a.cost_m*1e6/+a.fx, res=rev-costUsd;
-    return { y, u0,u1,b0,b1,uAvg,bAvg,uPay,bPay,revU,revB,rev,costUsd,res,plan:+a.ebitda_usd[i] }; }); };
+    return { y, u0,u1,b0,b1,uAvg,bAvg,uPay,bPay,revU,revB,revX,rev,costUsd,res,plan:+a.ebitda_usd[i] }; }); };
   const views={
     grow(){ const R=calc(), a=A(), G=(doc&&doc.growth)||{}, adm=isAdmin();
       const inp='width:90px;padding:4px 7px;border:1px solid var(--border);border-radius:7px;background:var(--bg,#fff);color:var(--fg);font:inherit;text-align:right';
@@ -8620,23 +8621,21 @@ function renderAfishaEcon(panel, slug){
         ${tiers(p.tiers)}
         <table style="border-collapse:collapse;width:100%">${row('Цена',p.price)}${row('Запуск',p.launch)}${row('Сколько платят',p.paying)}${row('Правило',p.rule)}${row('Клиенты банка',p.club)}</table>`)).join('')
         +note('Продукт — то, за что нам платят. Витрина, эксперты, Last minute, журнал и программы — фичи. Спонсоры спецпроектов — строкой в «Доходах».'); },
-    inc(){ const R=calc(), a=A(); const toT=v=>fm(v*+a.fx/1e6);
-      return card(`<h3 style="margin:0 0 8px">Доходы</h3>`+tbl(['','2027','2028','2029'],[
-        {c:['Средне пользователей за год',...R.map(r=>fm(r.uAvg))]},
-        {c:['Пользователи, тыс. $',...R.map(r=>fm(r.revU/1000))]},
-        {c:['Средне партнёров за год',...R.map(r=>fm(r.bAvg))]},
-        {c:['Партнёры, тыс. $',...R.map(r=>r.bPay?fm(r.revB/1000):'0 — не платят')]},
-        {c:['Спонсоры спецпроектов, тыс. $',...R.map(()=>'0')]},
-        {c:['Итого доходы, тыс. $',...R.map(r=>fm(r.rev/1000))],bold:1},
-        {c:['Итого доходы, млн ₸',...R.map(r=>toT(r.rev))]}])
-        +note(`Считаем по среднему числу за год. Курс — ${a.fx} ₸ за $. Пользователь — $${a.arpu_user} в год (после ${fm(a.pay_from)}), партнёр — $${a.arpu_biz} в год (после ${fm(a.biz_pay_from)}).`)); },
-    exp(){ const a=A(); const team=+a.cost_m*+a.team_share/100, other=+a.cost_m-team;
-      return card(`<h3 style="margin:0 0 8px">Расходы</h3>`+tbl(['Статья, млн ₸','2027','2028','2029','в месяц'],[
-        {c:['Оплата труда команды',...YRS.map(()=>fm(team)),f1(team/12)]},
-        {c:['Остальное, включая маркетинг',...YRS.map(()=>fm(other)),f1(other/12)]},
+    inc(){ const R=calc(), a=A(); const T=v=>fm(v*+a.fx/1e6); const XI=(doc&&doc.income_extra)||[];
+      return card(`<h3 style="margin:0 0 8px">Доходы, млн ₸</h3>`+tbl(['Продукт','2027','2028','2029'],[
+        {c:[`Подписка B2C<div style="font-size:11.5px;color:var(--fg-muted)">средне активных за год × $${a.arpu_user}, после ${fm(a.pay_from)}</div>`,...R.map(r=>r.uPay?T(r.revU):'0')]},
+        {c:[`Подписка B2B<div style="font-size:11.5px;color:var(--fg-muted)">средне партнёров за год × $${a.arpu_biz}, после ${fm(a.biz_pay_from)}</div>`,...R.map(r=>r.bPay?T(r.revB):'0')]},
+        ...XI.map(x=>({c:[`${x.name}${x.note?`<div style="font-size:11.5px;color:var(--fg-muted)">${x.note}</div>`:''}`,...YRS.map((y,i)=>fm(+((x.m||[])[i])||0))]})),
+        {c:['Итого доходы',...R.map(r=>T(r.rev))],bold:1},
+        {c:['Итого, тыс. $',...R.map(r=>fm(r.rev/1000))]}])
+        +((doc&&doc.funding_gap_2027)?note('Открыто: '+doc.funding_gap_2027):'')
+        +note(`Курс — ${a.fx} ₸ за $. Инвестиции (вариант для собственника банка: 200 млн ₸ за 10%) в доходы не входят.`)); },
+    exp(){ const a=A(); const B=(doc&&doc.budget2027)||null;
+      const rows=B?B.map(x=>({c:[x.name,...YRS.map(()=>f1(+x.m)),f1(+x.m/12)]})):[{c:['Оплата труда команды',...YRS.map(()=>fm(+a.cost_m*+a.team_share/100)),f1(+a.cost_m*+a.team_share/1200)]},{c:['Остальное, включая маркетинг',...YRS.map(()=>fm(+a.cost_m*(100-+a.team_share)/100)),f1(+a.cost_m*(100-+a.team_share)/1200)]}];
+      return card(`<h3 style="margin:0 0 8px">Расходы, млн ₸</h3>`+tbl(['Статья','2027','2028','2029','в месяц'],[...rows,
         {c:['Итого',...YRS.map(()=>fm(+a.cost_m)),f1(+a.cost_m/12)],bold:1},
         {c:['Итого, тыс. $',...YRS.map(()=>fm(+a.cost_m*1e6/+a.fx/1000)),'']}])
-        +note('Предварительно 200 млн ₸ в год: половина — команда, половина — остальное (контент-фабрика, таргет, наружная реклама, PR-события, сервисы и ИИ). Разбивка по статьям — следующий шаг.')); },
+        +note(`Бюджет первого года — ${fm(+a.cost_m)} млн ₸ (решение 09.12.2026). 2028–2029 пока на уровне 2027 — разложим позже. Разовые затраты на запуск — в CAPEX.`)); },
     pl(){ const R=calc();
       return card(`<h3 style="margin:0 0 8px">P&amp;L</h3>`+tbl(['тыс. $','2027','2028','2029'],[
         {c:['Доходы',...R.map(r=>fm(r.rev/1000))]},
@@ -9487,7 +9486,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612092200';
+const APP_VERSION = '202612092300';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
