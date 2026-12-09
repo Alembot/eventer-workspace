@@ -6333,7 +6333,7 @@ function renderAfishaDash(panel, slug, opts){
   const TD='padding:6px 8px;border-top:1px solid var(--border);font-size:13px';
   const TH=`${TD};color:var(--fg-muted);font-weight:600;border-top:none`;
   // Допущения дашборда (07.12.2026): хранятся в Workspace, collection 'dash_assumptions'; плитки берут значения отсюда
-  const ASM_DEF = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.2,1.2,2.8], cost_m:200, team_share:50, arpu_user:1, arpu_biz:40, poster_target:90, owner_target:20, min_shelf:6 };
+  const ASM_DEF = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.4,1.2,2.85], cost_m:200, team_share:50, arpu_user:1, arpu_biz:40, poster_target:90, owner_target:20, min_shelf:6 };
   const ASM_SRC = {
     goals:'Решение «Фокус Афиши — Алматы и Астана, 3 млн пользователей за 3 года» (06.12.2026)',
     money:'Решение «Фокус Афиши — Алматы и Астана» (06.12.2026): 200 млн ₸ в год, половина команда, половина маркетинг; $1 с пользователя, $40 с партнёра',
@@ -6503,8 +6503,8 @@ function renderAfishaDash(panel, slug, opts){
     </div>`;
     const pfTile=(k,l,planV,factV)=>`<div data-k="${k}" style="${CARD};border:2px solid var(--accent);cursor:pointer;padding:9px 13px">${lab(l)}<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:2px"><div><div style="font-size:26px;font-weight:700;line-height:1.1">${fm(planV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">план</div></div><div style="text-align:right"><div style="font-size:26px;font-weight:700;line-height:1.1;color:${factV>=planV?'var(--good)':'var(--fg)'}">${fm(factV)}</div><div style="font-size:11.5px;color:var(--fg-muted)">факт</div></div></div></div>`;
     // ---- денежная полоса и три года (09.12.2026, по образцу Entertainment City) — та же модель, что в «Экономике Афиши» ----
-    const RAW=G.raw, FX=+RAW.fx||500, PAYF=+RAW.pay_from||500000, YR=['2027','2028','2029'];
-    const EC=YR.map((y,i)=>{ const u0=i?+G.users[i-1]:0,u1=+G.users[i],b0=i?+G.biz[i-1]:0,b1=+G.biz[i]; const uAvg=(u0+u1)/2,bAvg=(b0+b1)/2; const rev=(u0>=PAYF?uAvg*G.arpuUser:0)+bAvg*G.arpuBiz; const cost=G.costM*1e6/FX; return {y,u1,b1,uAvg,rev,cost,res:rev-cost}; });
+    const RAW=G.raw, FX=+RAW.fx||500, PAYF=+RAW.pay_from||500000, BPAYF=+RAW.biz_pay_from||10000, YR=['2027','2028','2029'];
+    const EC=YR.map((y,i)=>{ const u0=i?+G.users[i-1]:0,u1=+G.users[i],b0=i?+G.biz[i-1]:0,b1=+G.biz[i]; const uAvg=(u0+u1)/2,bAvg=(b0+b1)/2; const rev=(u0>=PAYF?uAvg*G.arpuUser:0)+(b0>=BPAYF?bAvg*G.arpuBiz:0); const cost=G.costM*1e6/FX; return {y,u1,b1,uAvg,rev,cost,res:rev-cost}; });
     const CX=(S.asm&&S.asm.capex)||[], cxT=CX.reduce((t,c)=>t+(+c.spent||0)+(+c.plan||0),0)*1000, cxS=CX.reduce((t,c)=>t+(+c.spent||0),0)*1000; // ₸
     let cum=-cxT/FX, payY=null; if(cxT){ for(let i=0;i<EC.length;i++){ const prev=cum; cum+=EC[i].res; if(cum>=0&&payY==null){ payY=i+(EC[i].res>0?(-prev)/EC[i].res:1); } } }
     const kUsd=v=>{ const t=Math.abs(v*FX); return (v<0?'−':'')+(t>=1e9?(t/1e9).toFixed(2).replace('.',',')+' млрд ₸':fm(t/1e6)+' М ₸'); }; // суммы модели в $ → показываем в тенге (09.12.2026)
@@ -6559,7 +6559,7 @@ function renderAfishaDash(panel, slug, opts){
     const ecT=tbl(['млн ₸',...YR],[['Доходы',...EC.map(r=>fm(r.rev*FX/1e6))],['Расходы',...EC.map(r=>fm(-r.cost*FX/1e6))],['Результат',...EC.map(r=>fm(r.res*FX/1e6))],['Покрытие расходов',...EC.map(r=>r.cost?Math.round(r.rev/r.cost*100)+'%':'—')]]);
     M.capex={ t:'CAPEX — затраты на запуск', c:(CX.length?tbl(['Статья, тыс. ₸','Потрачено','Ещё до запуска'],CX.map(c=>[lrnEsc(c.name||c.k),fm(c.spent),fm(c.plan)])):note('Суммы не внесены.'))+note('Вносятся в «Экономика Афиши» → CAPEX.') };
     M.payback={ t:'Окупаемость', c:note(cxT?`CAPEX ${fm(cxT/1e6)} М ₸ покрывается накопленным результатом по годам.`:'Нужны суммы CAPEX.')+ecT };
-    M.res={ t:'Результат по годам', c:ecT+note(`Курс ${FX} ₸ за $. Пользователи платят после ${fm(PAYF)}, партнёры — с первого года.`) };
+    M.res={ t:'Результат по годам', c:ecT+note(`Курс ${FX} ₸ за $. Пользователи платят после ${fm(PAYF)}, партнёры — после ${fm(BPAYF)}.`) };
     M.inc={ t:'Доходы по годам', c:ecT }; M.exp={ t:'Расходы 2027', go:['finance','Финансы'], c:M.money?M.money.c:ecT };
     M.arpu={ t:'Доход на пользователя', c:tbl(['',...YR],[['Средне активных',...EC.map(r=>fm(r.uAvg))],['Доход на пользователя, ₸',...EC.map(r=>r.uAvg?fm(r.rev/r.uAvg*FX):'—')]]) };
     M.years={ t:'Три года', c:ecT }; M.mkt={ t:'Маркетинг', c:note('Доля каналов задаётся в «Экономика Афиши» → План роста.') };
@@ -8558,10 +8558,10 @@ function fpMoney(body, slug, mode, only){
 // Цифры считаются из «Допущений» (collection dash_assumptions, doc afisha_dash_assumptions) — тот же источник, что у дашборда.
 // Допущения — меняющиеся параметры, Справочники — устоявшиеся правила; справочники продукта главные в Eventer Data Base.
 // Модель (как в презентации для банков): за год считаем средние пользователей и партнёров ((начало + конец) / 2);
-// пользователи платят с года, который начинается после порога (500 тыс.), партнёры — с первого года.
+// пользователи платят с года, который начинается после порога (500 тыс.), партнёры — после 10 тыс. (решение 09.12.2026).
 function renderAfishaEcon(panel, slug){
   const SUBS=[['grow','План роста'],['cards','Паспорта продуктов'],['inc','Доходы'],['exp','Расходы'],['pl','P&L'],['asm','Допущения'],['capex','CAPEX'],['dir','Справочники']];
-  const DEF={ users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.2,1.2,2.8], cost_m:200, team_share:50, arpu_user:1, arpu_biz:40, fx:500, pay_from:500000 };
+  const DEF={ users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.4,1.2,2.85], cost_m:200, team_share:50, arpu_user:1, arpu_biz:40, fx:500, pay_from:500000, biz_pay_from:10000 };
   const YRS=['2027','2028','2029'];
   const CAPEX_DEF=[
     {k:'dev', name:'Разработка приложения и базы', note:'фронт, бэк, Eventer Data Base'},
@@ -8582,10 +8582,10 @@ function renderAfishaEcon(panel, slug){
   const A=()=>Object.assign({}, DEF, (doc&&doc.v)||{});
   // расчёт по годам
   const calc=()=>{ const a=A(); return YRS.map((y,i)=>{ const u0=i?+a.users[i-1]:0, u1=+a.users[i], b0=i?+a.biz[i-1]:0, b1=+a.biz[i];
-    const uAvg=(u0+u1)/2, bAvg=(b0+b1)/2, uPay=u0>=+a.pay_from;
-    const revU=uPay?uAvg*+a.arpu_user:0, revB=bAvg*+a.arpu_biz, rev=revU+revB;   // $
+    const uAvg=(u0+u1)/2, bAvg=(b0+b1)/2, uPay=u0>=+a.pay_from, bPay=b0>=+a.biz_pay_from;   // платят с года, который начинается после порога (решение 09.12.2026)
+    const revU=uPay?uAvg*+a.arpu_user:0, revB=bPay?bAvg*+a.arpu_biz:0, rev=revU+revB;   // $
     const costUsd=+a.cost_m*1e6/+a.fx, res=rev-costUsd;
-    return { y, u0,u1,b0,b1,uAvg,bAvg,uPay,revU,revB,rev,costUsd,res,plan:+a.ebitda_usd[i] }; }); };
+    return { y, u0,u1,b0,b1,uAvg,bAvg,uPay,bPay,revU,revB,rev,costUsd,res,plan:+a.ebitda_usd[i] }; }); };
   const views={
     grow(){ const R=calc(), a=A(), G=(doc&&doc.growth)||{}, adm=isAdmin();
       const inp='width:90px;padding:4px 7px;border:1px solid var(--border);border-radius:7px;background:var(--bg,#fff);color:var(--fg);font:inherit;text-align:right';
@@ -8601,8 +8601,9 @@ function renderAfishaEcon(panel, slug){
         {c:['Активные за месяц на конец года (цель)',...R.map(r=>fm(r.u1))]},
         {c:['Скачали на конец года',...YRS.map(y=>cell('years','downloads',y))]},
         {c:['Партнёры на конец года (цель)',...R.map(r=>fm(r.b1))]},
-        {c:['Пользователи платят',...R.map(r=>r.uPay?'да':'нет')]}])
-        +note(`Пользователь в модели — активный за месяц. Пользователи платят после ${fm(a.pay_from)}; партнёры — с первого года. Цели меняются в «Допущениях».`))
+        {c:['Пользователи платят',...R.map(r=>r.uPay?'да':'нет')]},
+        {c:['Партнёры платят',...R.map(r=>r.bPay?'да':'нет')]}])
+        +note(`Пользователь в модели — активный за месяц. Пользователи платят после ${fm(a.pay_from)}, партнёры — после ${fm(a.biz_pay_from)}. Цели меняются в «Допущениях».`))
       + grid('m2027','2027 по месяцам (запуск 1 февраля)',['',...MON],[['downloads','Скачали, всего'],['mau','Активные за месяц']],MON)
       + grid('cities','Города — доля активных, %',['','2027','2028','2029'],CT,YRS,[sumRow('cities',CT,YRS,'Итого, %',[100,100,100])])
       + grid('ptypes','Партнёры по типам, на конец года',['','2027','2028','2029'],PT,YRS,[sumRow('ptypes',PT,YRS,'Итого',R.map(r=>r.b1))])
@@ -8610,8 +8611,8 @@ function renderAfishaEcon(panel, slug){
       + (adm?`<div style="margin:4px 0 12px"><button class="btn" id="grSave">Сохранить</button></div>`:'')
       + note('Пустые поля — цели, которые задаёт Кайрат. Итог подсвечивается красным, если не сходится с целью.'); },
     cards(){ const a=A(); const P=[
-        ['Подписка пользователей','Люди','После '+fm(a.pay_from)+' пользователей (с 2028)','в среднем $'+a.arpu_user+' в год на пользователя','Базовое — бесплатно навсегда. Платное — привилегии и сервисы сверх базового.'],
-        ['Тариф партнёров','Площадки, организаторы, артисты, специалисты','С первого года','в среднем $'+a.arpu_biz+' в год на партнёра','Присутствие бесплатно, инструменты работы с клиентами — платно. Цель 10 / 20 / 30 тыс. партнёров.'],
+        ['Подписка пользователей','Люди','После '+fm(a.pay_from)+' пользователей (с 2028)','в среднем $'+a.arpu_user+' в год на пользователя','Базовое — бесплатно навсегда. Подписка нескольких уровней: рассылки, ранние продажи, скидки, встречи с артистами.'],
+        ['Тариф партнёров','Площадки, организаторы, артисты, специалисты','После '+fm(a.biz_pay_from)+' активных партнёров (с 2028)','в среднем $'+a.arpu_biz+' в год на партнёра','Базовое бесплатно: профиль, клиенты, инструменты. Подписка — больше привилегий. Цель 10 / 20 / 30 тыс. партнёров.'],
         ['Партнёрство с банком (Afisha Club)','Банк-партнёр','По договору','условия партнёрства','Привилегии и эксперты для клиентов банка. Предложение Евразийскому банку: 200 млн ₸ на первый год и 10% доли.'],
       ];
       return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;max-width:1150px">${P.map(p=>`<div class="card" style="margin:0;padding:14px 16px"><div style="font-weight:800;font-size:15px">${p[0]}</div><table style="border-collapse:collapse;width:100%;margin-top:6px">${[['Кто платит',p[1]],['С какого момента',p[2]],['Сколько',p[3]]].map(([k,v])=>`<tr><td style="padding:4px 0;color:var(--fg-muted);font-size:12.5px;width:120px;vertical-align:top">${k}</td><td style="padding:4px 0;font-size:13px">${v}</td></tr>`).join('')}</table><div style="font-size:12.5px;margin-top:6px">${p[4]}</div></div>`).join('')}</div>`+note('Здесь только то, что приносит деньги по понятной схеме. Цены — из «Допущений». Спецпроекты — в Библии (глава 14) и строкой в «Доходах»; данные для ИИ-агентов — в Библии (глава 11) и открытым вопросом в «Допущениях»; Last minute — в Библии (глава 5).'); },
@@ -8620,11 +8621,11 @@ function renderAfishaEcon(panel, slug){
         {c:['Средне пользователей за год',...R.map(r=>fm(r.uAvg))]},
         {c:['Пользователи, тыс. $',...R.map(r=>fm(r.revU/1000))]},
         {c:['Средне партнёров за год',...R.map(r=>fm(r.bAvg))]},
-        {c:['Партнёры, тыс. $',...R.map(r=>fm(r.revB/1000))]},
+        {c:['Партнёры, тыс. $',...R.map(r=>r.bPay?fm(r.revB/1000):'0 — не платят')]},
         {c:['Спонсоры спецпроектов, тыс. $',...R.map(()=>'0')]},
         {c:['Итого доходы, тыс. $',...R.map(r=>fm(r.rev/1000))],bold:1},
         {c:['Итого доходы, млн ₸',...R.map(r=>toT(r.rev))]}])
-        +note(`Считаем по среднему числу за год. Курс — ${a.fx} ₸ за $. Пользователь — $${a.arpu_user} в год, партнёр — $${a.arpu_biz} в год.`)); },
+        +note(`Считаем по среднему числу за год. Курс — ${a.fx} ₸ за $. Пользователь — $${a.arpu_user} в год (после ${fm(a.pay_from)}), партнёр — $${a.arpu_biz} в год (после ${fm(a.biz_pay_from)}).`)); },
     exp(){ const a=A(); const team=+a.cost_m*+a.team_share/100, other=+a.cost_m-team;
       return card(`<h3 style="margin:0 0 8px">Расходы</h3>`+tbl(['Статья, млн ₸','2027','2028','2029','в месяц'],[
         {c:['Оплата труда команды',...YRS.map(()=>fm(team)),f1(team/12)]},
@@ -8661,7 +8662,7 @@ function renderAfishaEcon(panel, slug){
     panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; draw(); });
     const body=panel.querySelector('#afeBody');
     if(sub==='asm'||sub==='dir'){
-      if(sub==='asm'){ body.innerHTML='<div id="afeAsm"></div>'+card('<h3 style="margin:0 0 8px">Открытые вопросы</h3>'+tbl(['Вопрос','Статус'],[{c:['Тариф для ИИ-сервисов (GPT, Claude, Gemini): публичная часть бесплатно, ценное — за плату','сумма не определена']}])+note('Описание — Библия, глава 11 «Афиша для ИИ-агентов».')); renderAfishaDash(body.querySelector('#afeAsm'), slug, { view:sub, embed:true }); }
+      if(sub==='asm'){ body.innerHTML='<div id="afeAsm"></div>'+card('<h3 style="margin:0 0 8px">Открытые вопросы</h3>'+tbl(['Вопрос','Статус'],[{c:['Тариф для ИИ-сервисов (GPT, Claude, Gemini): публичная часть бесплатно, ценное — за плату','сумма не определена']},{c:['Модель дохода «Организовать»','задача №511']}])+'<h3 style="margin:14px 0 8px">Стартовые допущения (интервью 09.12.2026)</h3>'+tbl(['Параметр','Значение'],[{c:['Частота открытий на активного пользователя','не меньше 4 раз в месяц, с геймификацией 6–8']},{c:['Новые вернулись через месяц','25%']},{c:['Активные остались от месяца к месяцу','75%']},{c:['Монетизация партнёров','после 10 000 активных']}])+note('Описание — Библия, глава 11 «Афиша для ИИ-агентов».')); renderAfishaDash(body.querySelector('#afeAsm'), slug, { view:sub, embed:true }); }
       else renderAfishaDash(body, slug, { view:sub, embed:true });
       return; }
     body.innerHTML=views[sub]();
@@ -8681,7 +8682,7 @@ const BIB_ST=[['empty','пусто','#9ca3af'],['draft','черновик','#d98
 const BIB_PARTS_BY={ academy:[['I','Часть I. Основа'],['II','Часть II. Путь студента'],['III','Часть III. Как работает Академия изнутри'],['A','Приложения']],
   // Афиша (решение 09.12.2026): 21 глава в трёх частях, путь пользователя
   afisha:[['I','Часть I. Основа'],['II','Часть II. Путь пользователя'],['III','Часть III. Как это работает'],['A','Приложения']] };
-const KB_CATS_BY={ afisha:['Аудитория','Рынок','Конкуренты','Мировые практики','Технологии и ИИ','Право'], academy:['Идея и исследования','Стандарты индустрии','Методика обучения — онлайн, офлайн и интенсивы','Качество и аккредитация','Маркетинг и продажи образования','Карьера и рынок труда','Право'] };
+const KB_CATS_BY={ afisha:['Наши исследования','Аудитория','Рынок','Конкуренты','Мировые практики','Технологии и ИИ','Право'], academy:['Идея и исследования','Стандарты индустрии','Методика обучения — онлайн, офлайн и интенсивы','Качество и аккредитация','Маркетинг и продажи образования','Карьера и рынок труда','Право'] };
 const KB_CATS_G=['Нормы и стандарты','Мировые практики','Рынок и цены','Трафик и аудитория','Право и разрешения','Наши исследования'];
 function bibText(t){ const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const L=String(t||'').split('\n'); let h='', inUl=false;
@@ -9481,7 +9482,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612092000';
+const APP_VERSION = '202612092100';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
