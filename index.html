@@ -6555,7 +6555,7 @@ function renderAfishaDash(panel, slug, opts){
   };
   // Верхняя строка: кнопки слева, время обновления базы справа (как в Entertainment City)
   const topBar = upd=> opts.embed ? '' : `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px">
-      <div style="display:flex;gap:8px">${[['dash','Дашборд'],['asm','Допущения'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-view="${k}" style="padding:6px 14px;${view===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}</div>
+      <div></div>
       <div style="font-size:13px;font-weight:700;white-space:nowrap">Eventer Data Base · обновлено ${upd}</div></div>`;
   const bindTop = ()=>panel.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{ view=b.dataset.view; draw(); });
   const updNow = ()=> S.sc ? new Date(S.sc.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : (S.scErr||'загружаю…');
@@ -9454,7 +9454,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612091920';
+const APP_VERSION = '202612091930';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
