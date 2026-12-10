@@ -8806,7 +8806,7 @@ function renderBible(panel, slug){
     const linked=(c.kb||[]).map(id=>kbs.find(k=>k.id===id)).filter(Boolean);
     const body=edit?`<textarea id="bbT" rows="22" style="${IN};width:100%;line-height:1.5">${esc(c.body||'')}</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="bbS">Сохранить</button><button class="btn ghost" id="bbC">Отмена</button></div>`
       :(c.body?`${bibParts(c.body).filter(x=>x.h).length>1?`<div style="display:flex;justify-content:flex-end;margin-bottom:4px"><a href="#" id="bbAll" style="font-size:12.5px;color:#2f6fd0">${bibParts(c.body).every((p,i)=>!p.h||(window.__bibOpen||{})[c.n+'_'+i])?'Свернуть всё':'Раскрыть всё'}</a></div>`:''}<div style="font-size:14.5px;line-height:1.55;max-width:860px">${bibBody(c.body,c.n)}</div>`:`<div style="color:var(--fg-muted);padding:20px 0">Раздел пока не заполнен.</div>`);
-    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">${slug==='academy'?'Библия Академии':slug==='afisha'?'Библия Афиши':'Библия проекта Entertainment City'}</div><div style="font-size:13px;color:var(--fg-muted)">${slug==='academy'?'Зачем Академия, как она развивается, путь студента и наши стандарты':slug==='afisha'?'Зачем Афиша, путь пользователя от мысли о досуге до возвращения и как всё устроено внутри':'Путь гостя от первого касания до возвращения домой и желания вернуться'}</div></div><div style="font-size:14px">Заполнено: <b style="font-size:20px">${nF}</b> из ${secs.length}</div></div>
+    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">${slug==='academy'?'Библия Академии':slug==='afisha'?'Библия Афиши':slug==='institute'?'Библия Института':'Библия проекта Entertainment City'}</div><div style="font-size:13px;color:var(--fg-muted)">${slug==='academy'?'Зачем Академия, как она развивается, путь студента и наши стандарты':slug==='afisha'?'Зачем Афиша, путь пользователя от мысли о досуге до возвращения и как всё устроено внутри':slug==='institute'?'Зачем Институт, модель Atlas, методика исследования и путь к программе развития индустрии':'Путь гостя от первого касания до возвращения домой и желания вернуться'}</div></div><div style="font-size:14px">Заполнено: <b style="font-size:20px">${nF}</b> из ${secs.length}</div></div>
       <div style="display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:12px;align-items:start">
         <div class="card" style="margin:0;padding:8px 10px;position:sticky;top:8px;max-height:calc(100vh - 40px);overflow:auto">${toc}</div>
         <div class="card" style="margin:0;min-width:0">
@@ -8855,7 +8855,36 @@ function renderKB(panel, slug){
       try{ if(k.id) await db.collection('kb').doc(k.id).update(d); else { d.no=Math.max(0,...kbs.map(x=>+x.no||0))+1; await db.collection('kb').doc('kb_'+slug+'_'+Date.now().toString(36)).set(d); } close(); }catch(e){ alert('Не сохранилось'); } };
     const dl=bg.querySelector('#kDel'); if(dl) dl.onclick=async()=>{ if(!confirm('Удалить запись?')) return; try{ await db.collection('kb').doc(k.id).delete(); close(); }catch(e){ alert('Не удалилось'); } };
   }
+  // Вид «как Библия»: слева содержание по категориям, в центре документ (Институт, Кайрат 10.12.2026)
+  function drawDoc(){
+    const used=id=>secs.filter(s=>(s.kb||[]).includes(id));
+    const match=k=>!q||(k.title+' '+(k.fact||'')+' '+(k.src||'')).toLowerCase().includes(q.toLowerCase());
+    let c=kbs.find(k=>k.id===window.__kbCur)||kbs.find(match)||null;
+    if(c) window.__kbCur=c.id;
+    const toc=KB_CATS.map(cat=>{ const L=kbs.filter(k=>k.cat===cat&&match(k));
+      return `<div style="font-size:11.5px;font-weight:700;color:var(--fg-muted);margin:12px 0 4px;letter-spacing:.03em;display:flex;justify-content:space-between"><span>${esc(cat.toUpperCase())}</span><span>${kbs.filter(k=>k.cat===cat).length}</span></div>`+
+        (L.map(k=>{ const on=c&&k.id===c.id; return `<div data-kd="${k.id}" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;${on?'background:rgba(70,140,230,.14);font-weight:700':''}"><span style="color:var(--fg-muted);min-width:22px;font-variant-numeric:tabular-nums">${k.no??''}</span><span>${esc(k.title)}</span></div>`; }).join('')||`<div style="padding:4px 8px;font-size:12.5px;color:var(--fg-muted)">пусто</div>`); }).join('');
+    const doc=c?`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><div style="font-size:12.5px;color:var(--fg-muted)">${esc(c.cat||'')}</div><h2 style="margin:2px 0 6px">${esc(c.title)}</h2></div>${adm?`<button class="btn ghost" data-ked="${c.id}">Редактировать</button>`:''}</div>
+        <div style="font-size:14.5px;line-height:1.55;max-width:860px;white-space:pre-wrap;margin:8px 0 16px">${esc(c.fact||'')||'<span style="color:var(--fg-muted)">Текст пока не заполнен.</span>'}</div>
+        <div style="display:grid;gap:6px;font-size:13px;padding-top:12px;border-top:1px solid var(--border)">
+          <div><span style="color:var(--fg-muted)">Источник: </span>${c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:#2f6fd0">${esc(c.src||c.url)}</a>`:esc(c.src||'—')}</div>
+          <div><span style="color:var(--fg-muted)">Дата: </span>${esc(c.date||'—')}</div>
+          ${c.use?`<div><span style="color:var(--fg-muted)">Где используется: </span>${esc(c.use)}</div>`:''}
+          <div><span style="color:var(--fg-muted)">В Библии: </span>${used(c.id).map(sx=>`<a href="#" data-bgo="${sx.n}" style="color:#2f6fd0;white-space:nowrap">${sx.n}. ${esc(sx.title)}</a>`).join(', ')||'—'}</div></div>`
+      :`<div style="color:var(--fg-muted);padding:20px 0">${kbs.length?'Ничего не найдено.':'Материалов пока нет. Категории созданы — наполним следующим шагом.'}</div>`;
+    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">База знаний</div><div style="font-size:13px;color:var(--fg-muted)">Статистика, методика, исследования, кейсы и стандарты, на которые опираются Библия и Atlas</div></div>
+        <div style="display:flex;gap:8px;align-items:center"><input id="kbQ" type="search" placeholder="Поиск" value="${esc(q)}" style="${IN};width:200px"/>${adm?'<button class="btn" id="kbAdd">Добавить</button>':''}</div></div>
+      <div style="display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:12px;align-items:start">
+        <div class="card" style="margin:0;padding:8px 10px;position:sticky;top:8px;max-height:calc(100vh - 40px);overflow:auto">${toc}</div>
+        <div class="card" style="margin:0;min-width:0">${doc}</div></div>`;
+    const qi=panel.querySelector('#kbQ'); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; drawDoc(); const n=panel.querySelector('#kbQ'); n.focus(); n.setSelectionRange(pos,pos); };
+    const ad=panel.querySelector('#kbAdd'); if(ad) ad.onclick=()=>modal();
+    panel.querySelectorAll('[data-kd]').forEach(r=>r.onclick=()=>{ window.__kbCur=r.dataset.kd; drawDoc(); });
+    panel.querySelectorAll('[data-ked]').forEach(b=>b.onclick=()=>modal(kbs.find(k=>k.id===b.dataset.ked)));
+    panel.querySelectorAll('[data-bgo]').forEach(a=>a.onclick=e=>{ e.preventDefault(); window.__bibCur=+a.dataset.bgo; location.hash='#'+slug+'/bible'; });
+  }
   function draw(){
+    if(slug==='institute'){ if(window.__kbFocus){ window.__kbCur=window.__kbFocus; window.__kbFocus=null; } return drawDoc(); }
     const used=id=>secs.filter(s=>(s.kb||[]).includes(id));
     const L=kbs.filter(k=>(!cat||k.cat===cat)&&(!q||(k.title+' '+k.fact+' '+k.src).toLowerCase().includes(q.toLowerCase())));
     const cnt=c=>kbs.filter(k=>k.cat===c).length;
