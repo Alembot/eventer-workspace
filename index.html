@@ -8675,12 +8675,11 @@ function fpMoney(body, slug, mode, only){
       h+=SEAS.map(([k,l])=>{ const list=by(k); if(!list.length) return '';
         const rows=list.map((e,n)=>{ const i=inc(e), x=exp(e), p=i.total-x.total;
           const PC=(k,val,col)=>`<td data-pl="${e.id}|${k}" title="Нажми: расшифровка" style="${TD};text-align:right;cursor:pointer;text-decoration:underline dotted;color:${col||'#2f6fd0'}${k==='pf'?';font-weight:700':''}">${fm(val)}</td>`;
-          const p1=pe(e), p2=pc(e);
-          return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}</td><td style="${TD};text-align:right">${fm(vis(e))}</td>${PC('inc',i.total)}${PC('exp',x.total)}<td style="${TD};text-align:right;color:${p1<0?'#d9534f':'inherit'}">${fm(p1)}</td><td style="${TD};text-align:right;color:${p2<0?'#d9534f':'inherit'}">${fm(p2)}</td>${PC('pf',p,p<0?'#d9534f':'#2f6fd0')}<td style="${TD};text-align:right">${i.total?Math.round(p/i.total*100)+'%':'—'}</td></tr>`; }).join('');
+          return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}</td><td style="${TD};text-align:right">${fm(vis(e))}</td>${PC('inc',i.total)}${PC('exp',x.total)}${PC('pf',p,p<0?'#d9534f':'#2f6fd0')}<td style="${TD};text-align:right">${i.total?Math.round(p/i.total*100)+'%':'—'}</td></tr>`; }).join('');
         const si=sum(list,e=>inc(e).total), se=sum(list,e=>exp(e).total);
         return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="font-size:14px">Прибыль: <b style="font-size:24px">${fm(si-se)} ₸</b></span></div>
-        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th><th style="${TH}">Гостей</th><th style="${TH}">Доходы, ₸</th><th style="${TH}">Расходы, ₸</th><th style="${TH}">Прибыль событий</th><th style="${TH}">Маржа коммерции</th><th style="${TH}">Прибыль, ₸</th><th style="${TH}">Рент.</th></tr>${rows}
-        <tr><td ${TL} colspan="3">Итого</td><td ${TT}>${fm(sum(list,vis))}</td><td ${TT}>${fm(si)}</td><td ${TT}>${fm(se)}</td><td ${TT}>${fm(sum(list,pe))}</td><td ${TT}>${fm(sum(list,pc))}</td><td ${TT}>${fm(si-se)}</td><td ${TT}>${si?Math.round((si-se)/si*100)+'%':'—'}</td></tr></table></div></div>`; }).join('');
+        <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th><th style="${TH}">Гостей</th><th style="${TH}">Доходы, ₸</th><th style="${TH}">Расходы, ₸</th><th style="${TH}">Прибыль, ₸</th><th style="${TH}">Рент.</th></tr>${rows}
+        <tr><td ${TL} colspan="3">Итого</td><td ${TT}>${fm(sum(list,vis))}</td><td ${TT}>${fm(si)}</td><td ${TT}>${fm(se)}</td><td ${TT}>${fm(si-se)}</td><td ${TT}>${si?Math.round((si-se)/si*100)+'%':'—'}</td></tr></table></div></div>`; }).join('');
     }
     if(only) h=h.replace(/ за год/g,'');
     body.innerHTML=h;
@@ -9678,7 +9677,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612101440';
+const APP_VERSION = '202612101450';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
