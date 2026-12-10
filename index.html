@@ -1272,8 +1272,8 @@ function openBugReport(){
     }catch(e){ note.textContent = 'Не отправилось, попробуйте ещё раз.'; }
   };
 }
-const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives','entcity'];
-const DIRS_WITH_MARKETING = ['academy','explosives','afisha','entcity'];
+const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives','entcity','institute'];
+const DIRS_WITH_MARKETING = ['academy','explosives','afisha','entcity','institute'];
 // Вкладки, которые у руководителя Взрывтехнологий показаны серыми (пока недоступны); у админа активны
 const EXPL_OFF_TABS = ['marketing','sales','finance'];
 function tabOff(slug,k){ return slug==='explosives' && !isAdmin() && EXPL_OFF_TABS.includes(k); }
@@ -1298,24 +1298,31 @@ function tabsForDirOld(slug){
   const base = tabsForDirBase(slug);
   if(slug==='workspace') return base;
   if(slug==='explosives'){ const i = base.findIndex(t=>t[0]==='finance'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
-  if(slug==='academy'){ const i = base.findIndex(t=>t[0]==='team'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
+  if(slug==='academy'||slug==='institute'){ const i = base.findIndex(t=>t[0]==='team'); const out = [...base]; out.splice(i>=0 ? i+1 : out.length, 0, ['processes','Процессы']); return out; }
   return [...base, ['processes','Процессы']];
 }
 function tabsForDirBase(slug){
   if(slug==='academy') return [
     ['home','Главная'],['bible','Библия'],['kb','База знаний'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['econ','Экономика Академии'],['messages','Сообщения'],
     ['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],
-    ['learning','Обучение'],
     ['finance','Финансы'],
     ['accounting','Бухгалтерия'],
     ['team','HR'],
     ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
   ];
-  if(slug==='entcity') return [['home','Главная'],['bible','Библия проекта'],['kb','База знаний'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['design','Проектирование'],['dashboard','Дашборд'],['festival','Экономика событий'],['marketing','Маркетинг'],['sales','Коммерция'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
+  if(slug==='institute') return [
+    ['home','Главная'],['bible','Библия'],['kb','База знаний'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['econ','Экономика Института'],['messages','Сообщения'],
+    ['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],
+    ['finance','Финансы'],
+    ['accounting','Бухгалтерия'],
+    ['team','HR'],
+    ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
+  ];
+  if(slug==='entcity') return [['home','Главная'],['bible','Библия проекта'],['kb','База знаний'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['design','Проектирование'],['dashboard','Дашборд'],['festival','Экономика событий'],['marketing','Маркетинг'],['sales','Коммерция'],['factory','Контент-фабрика'],['finance','Финансы'],['accounting','Бухгалтерия'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
-  if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
+  if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['accounting','Бухгалтерия'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='explosives'){
-    const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы']];
+    const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы'],['accounting','Бухгалтерия'],['team','HR']];
     if(isAdmin()) t.push(['apps','Приложения'],['decisions','Решения'],['context','Контекст']);
     return t;
   }
@@ -2453,13 +2460,15 @@ function chatMarkSeen(slug, threadId, ts){
 // Новогодние каникулы СНГ (Кайрат, 07.12.2026): с 30 декабря по 10 января рекламу не стартуем — переносим на 11 января.
 const ACAD_ORGANIC_START = new Date(2026,11,17).getTime(); // старт органики Академии — 17.12.2026 (Кайрат, 07.12.2026)
 function launchSkipHolidays(ms){ if(ms==null) return ms; const d=new Date(ms), m=d.getMonth(), day=d.getDate(); if(m===11 && day>=30) return new Date(d.getFullYear()+1,0,11).getTime(); if(m===0 && day<=10) return new Date(d.getFullYear(),0,11).getTime(); return ms; }
+// Направления, где на главной только задачи, без колонки чатов (как в Академии)
+const DH_NO_CHAT = ['academy','explosives','afisha','entcity','institute','production'];
 function renderDirHome(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const me = chatMyKey();
   panel.innerHTML = `
-    <div class="dh-grid" style="grid-template-columns:minmax(0,1fr)">
-      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${slug==='academy'?'<span class="dh-org" title="Органика: Reels без таргета, отбор лучших для таргета (решение Кайрата 07.12.2026)"><span class="dl-l">Органика</span><b class="dl-d">'+new Date(ACAD_ORGANIC_START).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','')+'</b></span>':''}${(slug==='academy')?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта таргета по чек-листу запуска"><span class="dl-l">'+(slug==='academy'?'Таргет':'Старт рекламы')+'</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
-      ${true ? '<div class="dh-side" style="display:none"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>' : ''}
+    <div class="dh-grid"${DH_NO_CHAT.includes(slug) ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>
+      <div class="dh-main"><div class="card"><div class="dh-h"><h3>Задачи</h3>${false?'<button type="button" id="dhLaunch" class="dh-launch" title="Прогноз старта таргета по чек-листу запуска"><span class="dl-l">'+(slug==='academy'?'Таргет':'Старт рекламы')+'</span><b class="dl-d">…</b><span class="dl-s"></span></button>':''}<span class="dh-sw"><input type="search" id="dhSearch" class="dh-search" placeholder="№ или слово" inputmode="search" autocomplete="off" title="Поиск задачи: номер откроет задачу, слово ищет по названию"><button type="button" id="dhAddTask" class="dh-add">+ Добавить</button></span></div><div id="dhSearchRes"></div><div id="dhTasks"><div class="empty">Загрузка…</div></div></div></div>
+      ${DH_NO_CHAT.includes(slug) ? '' : '<div class="dh-side"><div class="card dh-chat" id="dhChat"><div class="empty">Загрузка…</div></div></div>'}
     </div>`;
   if(!db){ panel.querySelector('#dhTasks').innerHTML = '<div class="empty">База данных недоступна.</div>'; return; }
   // --- задачи: цветные блоки по разделам (макет Кайрата 20.11.2026) ---
@@ -2672,7 +2681,7 @@ function renderDirHome(panel, slug){
     }, ()=>{ evEl.innerHTML = '<div class="empty">Не удалось загрузить события.</div>'; });
     return;
   }
-  mountDirChat(panel, slug);
+  if(panel.querySelector('#dhChat')) mountDirChat(panel, slug);
 }
 // Чат с менеджерами направления (collection 'messages'): вынесен из главной, чтобы открывать и во вкладке «Сообщения» Академии.
 function mountDirChat(panel, slug, opts){
@@ -2917,21 +2926,31 @@ function render(){
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
   else if(state.tab==='cash' && dir.slug==='finance') renderGroupCash(panel);
   else if(state.tab==='alem' && dir.slug==='finance') renderAlemFinance(panel);
-  else if(state.tab==='calendar' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity')) renderAcademyCalendar(panel, dir.slug);
-  else if(state.tab==='messages' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity')) renderAcademyMessageArchive(panel, dir.slug);
+  else if(state.tab==='calendar' && dir.slug==='academy'){
+    // Календарь Академии: «События» + «Расписание обучения» (занятия не попадают на общую главную — Кайрат, 09.12.2026)
+    let cs = window.__acCalSub || 'events';
+    panel.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost" data-cs="events" style="padding:6px 14px">События</button><button class="btn ghost" data-cs="sched" style="padding:6px 14px">Расписание обучения</button></div><div id="acCalBody"></div>`;
+    const cb = panel.querySelector('#acCalBody');
+    const sh = ()=>{ panel.querySelectorAll('[data-cs]').forEach(b=>b.style.borderColor = b.dataset.cs===cs?'var(--accent)':''); clearUnsubs(); if(cs==='sched') renderLearning(cb, dir.slug, 'schedule'); else renderAcademyCalendar(cb, dir.slug); };
+    panel.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{ cs=b.dataset.cs; window.__acCalSub=cs; sh(); });
+    sh();
+  }
+  else if(state.tab==='calendar' && (dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity'||dir.slug==='institute')) renderAcademyCalendar(panel, dir.slug);
+  else if(state.tab==='messages' && (dir.slug==='academy'||dir.slug==='explosives'||dir.slug==='afisha'||dir.slug==='entcity'||dir.slug==='institute')) renderAcademyMessageArchive(panel, dir.slug);
   else if(state.tab==='messages') renderMessages(panel, dir.slug);
   else if(state.tab==='processes') renderDirProcesses(panel, dir.slug);
   else if(state.tab==='team') renderHR(panel, dir.slug);
-  else if(state.tab==='accounting' && dir.slug==='academy') renderTasks(panel, 'accounting');
+  else if(state.tab==='accounting' && (dir.slug==='academy'||dir.slug==='afisha'||dir.slug==='explosives'||dir.slug==='entcity')) renderTasks(panel, 'accounting');
+  else if(dir.slug==='institute' && ['dashboard','econ','accounting'].includes(state.tab)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${({dashboard:'Дашборд',econ:'Экономика Института',accounting:'Бухгалтерия'})[state.tab]}</h3><div class="empty">Раздел в подготовке.</div></div>`;
   else if(state.tab==='apps') renderApps(panel, dir.slug);
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
-  else if(state.tab==='bible' && !['entcity','academy','afisha'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
+  else if(state.tab==='bible' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='economy' && dir.slug==='afisha') renderAfishaEcon(panel, dir.slug);
   else if(state.tab==='economy') renderFestivalPark(panel, dir.slug);
-  else if(['entcity','academy','afisha'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
-  else if(['entcity','academy','afisha'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
+  else if(['entcity','academy','afisha','institute','explosives'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
+  else if(['entcity','academy','afisha','institute','explosives'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='dashboard') renderAcademyDash(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='dashboard') renderAfishaDash(panel, dir.slug);
   else if(dir.slug==='explosives' && state.tab==='dashboard') renderExplosivesDash(panel, dir.slug);
@@ -6289,12 +6308,12 @@ function renderAcademyDash(panel, slug){
     panel.innerHTML = `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 640px;min-width:0;max-width:1100px">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px">
         <div data-go="home" style="${BIG}"><div style="display:flex;justify-content:space-between;gap:10px"><div><div style="font-size:13px;color:var(--fg-muted);font-weight:600">Органика</div><div style="font-size:30px;font-weight:700;margin-top:4px;white-space:nowrap;color:var(--good)">${fmtD(ACAD_ORGANIC_START)}</div></div><div style="text-align:right"><div style="font-size:13px;color:var(--fg-muted);font-weight:600">Таргет</div><div style="font-size:30px;font-weight:700;margin-top:4px;white-space:nowrap">${L.txt}</div></div></div><div style="font-size:12px;color:var(--fg-muted);min-height:15px;text-align:right">${L.n?`стоп-факторов: ${L.n}${L.hol?' · после каникул':''}`:''}</div></div>
-        ${bg('learning','Готовность курса',`<span style="${cpCol}">${L.cp==null?'—':L.cp+'%'}</span>`,'цель 85%')}
+        ${bg('lessons','Готовность курса',`<span style="${cpCol}">${L.cp==null?'—':L.cp+'%'}</span>`,'цель 85%')}
         ${pf('sales','Студенты 2027',P?fm(planCnt):'…',fm(factCnt),'чел.')}
         ${pf('sales','Выручка 2027',P?fm(planRev):'…',fm(factRev),'₸')}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:14px">
-        <div data-go="learning" style="${CARD};cursor:pointer">${H('Обучение · Event Producer онлайн')}
+        <div data-go="lessons" style="${CARD};cursor:pointer">${H('Обучение · Event Manager онлайн')}
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${num(mods,null,'модулей')}${num(mc.n,null,'уроков')}${num(mc.prac,null,'практ. заданий')}${num(mc.test,mc.n,'тестов')}</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border)">${num(sc.shot,S.learn.length,'снято')}${num(sc.edited,S.learn.length,'смонтировано')}${num(sc.packed,S.learn.length,'в LMS')}</div></div>
         <div data-go="sales" style="${CARD};cursor:pointer">${H('Цены')}
@@ -6308,7 +6327,7 @@ function renderAcademyDash(panel, slug){
           ${dRows.map(r=>`<tr><td style="${TD}">${lrnEsc(r.n||'')}</td><td style="${TD};text-align:right">${r.h}</td><td style="${TD};text-align:right">${r.g}</td><td style="${TD};text-align:right">${r.f}/${r.all}</td></tr>`).join('')}
           <tr><td style="${TD};font-weight:700">Всего</td><td style="${TD};text-align:right;font-weight:700">${hT}</td><td style="${TD};text-align:right;font-weight:700">${gT}</td><td style="${TD};text-align:right;font-weight:700">${fT}/${aT}</td></tr></table></div>
       </div></div><div style="flex:0 1 300px;min-width:260px">${money}</div></div>`;
-    panel.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ location.hash='#'+slug+'/'+el.dataset.go; });
+    panel.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ if(el.dataset.go==='lessons'){ clearUnsubs(); renderLearning(panel, slug, 'program', ()=>{ clearUnsubs(); renderAcademyDash(panel, slug); }); return; } location.hash='#'+slug+'/'+el.dataset.go; });
   };
   const sub=(key,col,fn)=>{ unsubs['adash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
   sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('lr','learning',x=>S.learn=x);
@@ -6696,13 +6715,13 @@ function renderAfishaDash(panel, slug, opts){
     .catch(()=>{ if(n<2){ S.scErr='Витрина загружается…'; draw(); setTimeout(()=>scLoad(n+1),2500); } else { S.scErr='Витрина не загрузилась — обнови страницу'; draw(); } });
   scLoad(0);
 }
-// ---- Дашборд Взрывтехнологий (Кайрат, 07.12.2026): метрики подготовки к старту строительства — участки Хромтау, Коктас, МСС и итого по трём;
+// ---- Дашборд Взрывтехнологий (Кайрат, 07.12.2026): метрики подготовки к старту строительства — участки Хромтау, Коктас, МНС и итого по трём;
 // заказчики западного региона. Цифры вводятся в «Допущениях» (кто, когда, основание), поставщики оборудования — в «Справочниках».
-// Хранение: collection 'dash_assumptions', doc 'explosives_dash_assumptions' { direction, v:{sites:{hromtau|koktas|mss:{design,build,equip,tech,start,eq_def,eq_all}}, market:{build_q,ore_q,rock_m3,vv_t}, inv_got}, meta, dir:{suppliers:[]}, ts }
+// Хранение: collection 'dash_assumptions', doc 'explosives_dash_assumptions' { direction, v:{sites:{hromtau|koktas|mns:{design,build,equip,tech,start,eq_def,eq_all}}, market:{build_q,ore_q,rock_m3,vv_t}, inv_got}, meta, dir:{suppliers:[]}, ts }
 const EXPL_SITES = [
   ['hromtau','Хромтау','Участок 1','30 га от акимата · заказчики: Донской ГОК, РМК'],
   ['koktas','Коктас','Участок 2','Центр БВР на инфраструктуре карьера Коктас'],
-  ['mss','МСС','Участок 3','Завод эмульсионных ВВ, мощность 40 000 т в год']
+  ['mns','МНС','Участок 3','Горнорудный карьер']
 ];
 const EXPL_LINES = [['design','Проектирование'],['build','Строительные работы'],['equip','Оборудование'],['tech','Техника']];
 const EXPL_MARKET = [['build_q','строительные карьеры',''],['ore_q','горнорудные карьеры',''],['rock_m3','горная масса','млн м³ в год'],['vv_t','потребность в ВВ','тыс. т в год']];
@@ -6751,7 +6770,7 @@ function renderExplosivesDash(panel, slug){
     panel.innerHTML = `<div>${topBar()}
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px">
         ${per.map(p=>siteCard(p.n,p.tag,p.sub,p.lines,p.inv,p.prog,'Старт строительства',fmtDate(p.s.start),false)).join('')}
-        ${siteCard('Итого 3 участка','Сводная','Хромтау + Коктас + МСС',totLines,totInv,totProg,'Получено инвестиций',`${fm(got==null?0:got)} из ${fm(totInv)} млн ₸`,true)}
+        ${siteCard('Итого 3 участка','Сводная','Хромтау + Коктас + МНС',totLines,totInv,totProg,'Получено инвестиций',`${fm(got==null?0:got)} из ${fm(totInv)} млн ₸`,true)}
       </div>
       <div data-go-asm style="${CARD};cursor:pointer;display:flex;flex-direction:column;gap:12px">
         <h3 style="margin:0;font-size:16px">Заказчики западного региона</h3>
@@ -6970,9 +6989,12 @@ function renderAcademyFlows(panel, slug){
   unsubs['aflows_p'] = db.collection('sales_payments').where('direction','==',slug).onSnapshot(snap=>{ S.pay=snap.docs.map(d=>d.data()); draw(); }, ()=>draw());
   salesFetchPlan(2027).then(p=>{ S.plan=p; draw(); }).catch(e=>{ S.planErr='План не загрузился ('+(e.code||'ошибка')+')'; draw(); });
 }
-function renderLearning(panel, dirSlug){
-  panel.innerHTML = `<div class="empty">Загружаю раздел «Обучение»…</div>`;
-  const draw = ()=> { if(document.getElementById('panel')===panel) drawLearning(panel, dirSlug); };
+// mode: 'program' (таблица уроков — открывается с дашборда) или 'schedule' (кнопка «Расписание обучения» в Календаре).
+// Вкладку «Обучение» убрали (Кайрат, 09.12.2026): итоги — на дашборде, Bootcamp — в «Паспорте программ».
+function renderLearning(panel, dirSlug, mode, onBack){
+  LRN.mode = mode||null; LRN.onBack = onBack||null; if(mode) LRN.sub = mode;
+  panel.innerHTML = `<div class="empty">Загружаю…</div>`;
+  const draw = ()=> { if(panel.isConnected) drawLearning(panel, dirSlug); };
   unsubs['learning'] = db.collection('learning').where('direction','==',dirSlug).onSnapshot(snap=>{
     LRN.lessons = snap.docs.map(d=>({ id:d.id, data:d.data() })).sort((a,b)=>(a.data.order||0)-(b.data.order||0));
     LRN.ready = true; draw();
@@ -6993,6 +7015,13 @@ function lrnBar(done, total){
 }
 function drawLearning(panel, dirSlug){
   const subs = [['program','Программа и готовность'],['schedule','Расписание'],['bootcamp','Producer Bootcamp']];
+  if(LRN.mode){
+    panel.innerHTML = (LRN.mode==='program' ? `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">${LRN.onBack?'<button class="btn ghost" id="lrnBack" style="padding:6px 14px">← Дашборд</button>':''}<b style="font-size:16px">Уроки курса — готовность</b><span style="font-size:12.5px;color:var(--fg-muted)">отмечай по каждому уроку: снято, смонтировано, в LMS</span></div>` : '') + '<div id="lrnBody"></div>';
+    const bb = panel.querySelector('#lrnBack'); if(bb) bb.onclick = ()=>LRN.onBack();
+    const body = panel.querySelector('#lrnBody');
+    if(LRN.mode==='schedule') lrnDrawSchedule(body, dirSlug, null); else lrnDrawProgram(body, dirSlug);
+    return;
+  }
   panel.innerHTML = `<div class="mkt-nav"><div class="mkt-group"><div class="yeartabs" style="margin-bottom:0;flex-wrap:wrap">${
     subs.map(([k,l])=>`<button data-sub="${k}" class="${LRN.sub===k?'active':''}">${l}</button>`).join('')}</div></div></div><div id="lrnBody"></div>`;
   panel.querySelectorAll('[data-sub]').forEach(b=>b.addEventListener('click', ()=>{ LRN.sub = b.dataset.sub; drawLearning(panel, dirSlug); }));
@@ -9486,7 +9515,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612092330';
+const APP_VERSION = '202612100005';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
