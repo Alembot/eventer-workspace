@@ -6725,91 +6725,133 @@ function renderAfishaDash(panel, slug, opts){
 // ---- Дашборд Взрывтехнологий (Кайрат, 07.12.2026): метрики подготовки к старту строительства — участки Хромтау, Коктас, МНС и итого по трём;
 // заказчики западного региона. Цифры вводятся в «Допущениях» (кто, когда, основание), поставщики оборудования — в «Справочниках».
 // Хранение: collection 'dash_assumptions', doc 'explosives_dash_assumptions' { direction, v:{sites:{hromtau|koktas|mns:{design,build,equip,tech,start,eq_def,eq_all}}, market:{build_q,ore_q,rock_m3,vv_t}, inv_got}, meta, dir:{suppliers:[]}, ts }
-// ---- Дашборд показателей Взрывтехнологий (Кайрат, 10.12.2026): план/факт за месяц по площадкам.
-// Объёмы (горная масса, бурение, ВВ), выручка, расходы, прибыль; дебиторка; клиенты и карьеры; продажи ВВ третьим сторонам;
-// персонал (постоянные/временные); безопасность (дни без происшествий, инциденты). Паспорт площадок — во вкладке «Экономика».
-// Хранение: collection 'dash_assumptions', doc '<slug>_metrics_<YYYY-MM>' { direction, kind:'metrics', month, v, by, ts }
-const XM_SITES = [['hromtau','Хромтау'],['koktas','Коктас'],['mns','МНС'],['mss','Завод МСС']];
-const XM_MET = [['rock','Горная масса','тыс. м³'],['drill','Бурение','пог. м'],['vv','ВВ','т'],['rev','Выручка','млн ₸'],['cost','Расходы','млн ₸']];
+// ---- Дашборд показателей Взрывтехнологий (Кайрат, 10.12.2026): план/факт за месяц.
+// Сверху 6 колец (горная масса, бурение, ВВ, выручка, расходы, прибыль) с долями площадок; ниже плитка на каждую площадку;
+// внизу плитки-списки: продажи ВВ третьим сторонам (по клиентам), дебиторка, клиенты и карьеры, сотрудники, безопасность.
+// Паспорт площадок — во вкладке «Экономика».
+// Хранение (collection 'dash_assumptions'): '<slug>_metrics_<YYYY-MM>' {direction, kind:'metrics', month, v:{sites, third}, by, ts};
+// '<slug>_registry' {direction, kind:'registry', sales:[{month,client,product,t,rev}], recv:[{client,amount,since}], clients:[{client,quarry,site}], staff:[{name,type,site,role}], incidents:[{date,site,what}]}
+const XM_SITES = [['hromtau','Хромтау','#c4621a'],['koktas','Коктас','#2f6fd0'],['mns','МНС','#2f7a4f'],['mss','Завод МСС','#8a5cc4'],['other','Другие заказчики','#a8957f']];
+const XM_MET = [['rock','Горная масса','тыс. м³'],['drill','Бурение','пог. м'],['vv','ВВ','т'],['rev','Выручка','млн ₸'],['cost','Расходы','млн ₸'],['profit','Прибыль','млн ₸']];
 const XM_PROD = [['bulk','Наливная'],['anfo','ANFO'],['patr','Патроны']];
 function renderExplosivesMetrics(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю показатели…</div>';
   const now = new Date();
   let month = window.__xmMonth || `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-  let edit = false; const docs = {};
-  const DOC = m=> `${slug}_metrics_${m}`;
+  let edit = false; const docs = {}; let reg = {};
+  const DOC = m=> `${slug}_metrics_${m}`, REG = `${slug}_registry`;
+  const esc = v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const V = ()=> (docs[DOC(month)] && docs[DOC(month)].v) || {};
   const get = (o,path)=> path.split('.').reduce((a,k)=> a==null?undefined:a[k], o);
   const num = v=> v===null||v===undefined||v==='' ? null : +v;
   const fm = (v,d)=> v==null ? '—' : (+v).toLocaleString('ru-RU',{maximumFractionDigits:d==null?1:d});
   const sum = arr=>{ const xs=arr.filter(x=>x!=null); return xs.length? xs.reduce((a,b)=>a+b,0) : null; };
   const pct = (f,p)=> (f!=null&&p) ? Math.round(f/p*100) : null;
+  const who = ()=>{ try{ return isAdmin()?'Кайрат':((currentProfile&&(currentProfile.name||currentProfile.email))||''); }catch(x){ return ''; } };
   const CARD='background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-width:0';
   const MONO='font-family:var(--mono);font-variant-numeric:tabular-nums';
-  const INP='width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:12.5px;text-align:right';
-  const inp = path=> `<input data-p="${path}" type="number" step="any" value="${get(V(),path)??''}" style="${INP}">`;
+  const INP='width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:12.5px';
+  const inp = path=> `<input data-p="${path}" type="number" step="any" value="${get(V(),path)??''}" style="${INP};text-align:right">`;
   const val = (site,met,pf)=>{ if(met==='profit'){ const r=num(get(V(),`sites.${site}.rev.${pf}`)), c=num(get(V(),`sites.${site}.cost.${pf}`)); return (r==null&&c==null)?null:(r||0)-(c||0); } return num(get(V(),`sites.${site}.${met}.${pf}`)); };
   const tot = (met,pf)=> sum(XM_SITES.map(([k])=>val(k,met,pf)));
+  const inMonth = d=> String(d||'').slice(0,7)===month;
   const monthLabel = m=>{ const [y,mo]=m.split('-'); return new Date(+y,+mo-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.',''); };
-  const tile = (label,unit,f,p,neg)=>{ const q=pct(f,p); const good = q==null?null:(neg? q<=100 : q>=100);
-    return `<div style="${CARD}"><div style="font-size:12px;font-weight:600;color:var(--fg-muted)">${label}${unit?', '+unit:''}</div>
-      <div style="${MONO};font-size:26px;font-weight:600;line-height:1.2;margin-top:4px;${f==null?'color:var(--fg-muted)':''}">${fm(f)}</div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--fg-muted);margin-top:2px"><span>план ${fm(p)}</span><span style="font-weight:700;color:${good==null?'var(--fg-muted)':good?'var(--good,#2f7a4f)':'var(--bad,#b4402a)'}">${q==null?'':q+'%'}</span></div>
-      <div style="height:5px;border-radius:3px;background:var(--surface-2);margin-top:6px"><div style="height:5px;border-radius:3px;width:${Math.min(100,q||0)}%;background:${good===false?'var(--bad,#b4402a)':'var(--accent)'}"></div></div></div>`; };
+  // Кольцо: доли площадок по факту, в центре итог и % плана
+  const ring = ([met,label,unit])=>{
+    const parts = XM_SITES.map(([k,n,c])=>({n,c,v:Math.max(0,val(k,met,'f')||0)})); const T=parts.reduce((a,x)=>a+x.v,0);
+    const f=tot(met,'f'), p=tot(met,'p'), q=pct(f,p); const neg = met==='cost';
+    const R=52, C=2*Math.PI*R; let off=0;
+    const segs = T>0 ? parts.filter(x=>x.v>0).map(x=>{ const len=x.v/T*C; const s=`<circle r="${R}" cx="64" cy="64" fill="none" stroke="${x.c}" stroke-width="16" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 64 64)"></circle>`; off+=len; return s; }).join('') : '';
+    const qc = q==null?'var(--fg-muted)':((neg? q<=100 : q>=100)?'var(--good,#2f7a4f)':'var(--bad,#b4402a)');
+    return `<div style="${CARD};display:flex;flex-direction:column;align-items:center;gap:8px">
+      <div style="align-self:stretch;font-size:12px;font-weight:600;color:var(--fg-muted)">${label}, ${unit}</div>
+      <svg viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="${label}"><circle r="${R}" cx="64" cy="64" fill="none" stroke="var(--surface-2)" stroke-width="16"></circle>${segs}
+        <text x="64" y="62" text-anchor="middle" style="font:600 17px var(--mono);fill:var(--fg)">${fm(f,0)}</text>
+        <text x="64" y="80" text-anchor="middle" style="font:600 11px var(--mono);fill:${qc}">${q==null?'план '+fm(p,0):q+'% плана'}</text></svg>
+      <div style="align-self:stretch;display:grid;gap:2px">${parts.map(x=>`<div style="display:flex;justify-content:space-between;gap:6px;font-size:11.5px"><span style="display:flex;gap:5px;align-items:center;min-width:0"><span style="width:8px;height:8px;border-radius:2px;background:${x.c};flex:none"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.n}</span></span><span style="${MONO};color:var(--fg-muted)">${T>0?Math.round(x.v/T*100)+'%':'—'}</span></div>`).join('')}</div></div>`;
+  };
+  const siteTile = ([k,n,c])=>`<div style="${CARD};border-top:3px solid ${c}"><h3 style="margin:0 0 6px;font-size:15px">${n}</h3>
+    ${XM_MET.map(([m,l,u])=>{ if(edit && m!=='profit') return `<div style="display:grid;grid-template-columns:1fr 70px 70px;gap:4px;align-items:center;padding:3px 0;font-size:12.5px"><span>${l}</span>${inp(`sites.${k}.${m}.p`)}${inp(`sites.${k}.${m}.f`)}</div>`;
+      const f=val(k,m,'f'), p=val(k,m,'p'), q=pct(f,p);
+      return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-size:13px"><span>${l}<span style="color:var(--fg-muted)">, ${u}</span></span><span style="${MONO};white-space:nowrap"><b>${fm(f)}</b> <span style="color:var(--fg-muted)">/ ${fm(p)}${q==null?'':' · '+q+'%'}</span></span></div>`; }).join('')}
+    ${edit?'<div style="display:grid;grid-template-columns:1fr 70px 70px;gap:4px;font-size:11px;color:var(--fg-muted)"><span></span><span style="text-align:center">план</span><span style="text-align:center">факт</span></div>':''}</div>`;
+  // Списки (регистр): модальное окно с таблицей, правкой, добавлением и удалением строк
+  const LISTS = {
+    sales:{ title:'Продажи ВВ третьим сторонам', cols:[['client','Клиент','text'],['product','Продукт','sel',XM_PROD.map(x=>x[1])],['t','Тонн','num'],['rev','Выручка, млн ₸','num']], monthly:true },
+    recv:{ title:'Дебиторка', cols:[['client','Должник','text'],['amount','Сумма, млн ₸','num'],['since','Должен с','date']] },
+    clients:{ title:'Клиенты и карьеры', cols:[['client','Клиент','text'],['quarry','Карьер','text'],['site','Площадка','sel',XM_SITES.map(x=>x[1])]] },
+    staff:{ title:'Сотрудники', cols:[['name','ФИО','text'],['type','Тип','sel',['постоянный','временный']],['site','Площадка','sel',XM_SITES.map(x=>x[1]).concat(['Офис'])],['role','Должность','text']] },
+    incidents:{ title:'Журнал происшествий', cols:[['date','Дата','date'],['site','Площадка','sel',XM_SITES.map(x=>x[1])],['what','Что случилось','text']] }
+  };
+  const openList = (key, filter)=>{
+    const L=LISTS[key]; const all=(reg[key]||[]).map((r,i)=>({...r,__i:i}));
+    const rows = all.filter(r=>(!L.monthly||r.month===month)&&(!filter||Object.entries(filter).every(([a,b])=>r[a]===b)));
+    const bg=document.createElement('div'); bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
+    const cellIn=(c,v)=>{ const [k,,t,opt]=c; if(t==='sel') return `<select data-c="${k}" style="${INP}"><option value=""></option>${opt.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+      return `<input data-c="${k}" type="${t==='num'?'number':t==='date'?'date':'text'}" ${t==='num'?'step="any"':''} value="${esc(v??'')}" style="${INP};${t==='num'?'text-align:right':''}">`; };
+    const rowHtml=r=>`<tr data-i="${r.__i??''}">${L.cols.map(c=>`<td style="padding:4px">${cellIn(c,r[c[0]])}</td>`).join('')}<td style="padding:4px;width:30px"><button class="btn ghost" data-del aria-label="Удалить строку" style="padding:2px 8px">×</button></td></tr>`;
+    const totals = ()=> L.cols.filter(c=>c[2]==='num').map(c=>`${c[1]}: <b>${fm(sum(rows.map(r=>num(r[c[0]]))))}</b>`).join(' · ');
+    bg.innerHTML=`<div style="background:var(--bg);color:var(--fg);border-radius:16px;padding:18px;width:820px;max-width:100%;max-height:90vh;overflow:auto">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h3 style="margin:0">${L.title}${filter&&filter.product?' — '+esc(filter.product):''}</h3><span style="font-size:12.5px;color:var(--fg-muted)">${L.monthly?monthLabel(month)+' · ':''}записей: ${rows.length}${totals()?' · '+totals():''}</span></div>
+      <table style="border-collapse:collapse;width:100%;margin-top:10px"><tr>${L.cols.map(c=>`<th style="text-align:left;font-size:11px;color:var(--fg-muted);font-weight:600;padding:4px">${c[1]}</th>`).join('')}<th></th></tr><tbody id="lr">${rows.map(rowHtml).join('')}</tbody></table>
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px"><button class="btn ghost" id="lAdd">+ Строка</button><div style="display:flex;gap:8px"><button class="btn" id="lSv">Сохранить</button><button class="btn ghost" id="lX">Закрыть</button></div></div></div>`;
+    document.body.appendChild(bg); const close=()=>bg.remove(); bg.onclick=e=>{ if(e.target===bg) close(); };
+    const tb=bg.querySelector('#lr'); const bindDel=()=>tb.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>b.closest('tr').remove()); bindDel();
+    bg.querySelector('#lAdd').onclick=()=>{ tb.insertAdjacentHTML('beforeend', rowHtml(filter?{...filter}:{})); bindDel(); };
+    bg.querySelector('#lX').onclick=close;
+    bg.querySelector('#lSv').onclick=()=>{
+      const shown=new Set(rows.map(r=>r.__i)); const kept=all.filter(r=>!shown.has(r.__i)).map(({__i,...r})=>r);
+      const edited=[...tb.querySelectorAll('tr')].map(tr=>{ const o={}; tr.querySelectorAll('[data-c]').forEach(el=>{ const c=L.cols.find(x=>x[0]===el.dataset.c); o[el.dataset.c]= c[2]==='num' ? (el.value===''?null:+el.value) : el.value.trim(); }); if(L.monthly) o.month=month; return o; })
+        .filter(o=>L.cols.some(c=>o[c[0]]!==''&&o[c[0]]!=null));
+      const nreg=Object.assign({}, reg, {[key]: kept.concat(edited)});
+      db.collection('dash_assumptions').doc(REG).set(Object.assign({}, nreg, {direction:slug, kind:'registry', by:who(), ts:Date.now()}))
+        .then(close).catch(err=>alert('Не удалось сохранить: '+(err&&err.message||err)));
+    };
+  };
   const draw = ()=>{
     if(document.getElementById('panel')!==panel) return;
-    if(!edit && panel.contains(document.activeElement) && document.activeElement.tagName==='INPUT' && document.activeElement.id!=='xmMonth') return;
+    if(edit && panel.contains(document.activeElement) && document.activeElement.dataset && document.activeElement.dataset.p) return;
     const v=V(), d=docs[DOC(month)];
-    const TH='font-size:11px;font-weight:600;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;padding:6px 8px;text-align:right;border-bottom:1px solid var(--border)';
-    const TD='padding:6px 8px;border-bottom:1px solid var(--border);font-size:13px;text-align:right;'+MONO;
-    const mets = [...XM_MET, ['profit','Прибыль','млн ₸']];
-    const cell = (k,met)=>{ if(edit && met!=='profit') return `<td style="${TD}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${inp(`sites.${k}.${met}.p`)}${inp(`sites.${k}.${met}.f`)}</div></td>`;
-      const f=val(k,met,'f'), p=val(k,met,'p'); return `<td style="${TD}"><b>${fm(f)}</b> <span style="color:var(--fg-muted)">/ ${fm(p)}</span></td>`; };
-    const third = XM_PROD.map(([k,l])=>{ if(edit) return `<tr><td style="${TD};text-align:left;font-family:inherit">${l}</td><td style="${TD}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${inp(`third.${k}.t.p`)}${inp(`third.${k}.t.f`)}</div></td><td style="${TD}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${inp(`third.${k}.rev.p`)}${inp(`third.${k}.rev.f`)}</div></td></tr>`;
-      return `<tr><td style="${TD};text-align:left;font-family:inherit">${l}</td><td style="${TD}"><b>${fm(num(get(v,`third.${k}.t.f`)))}</b> <span style="color:var(--fg-muted)">/ ${fm(num(get(v,`third.${k}.t.p`)))}</span></td><td style="${TD}"><b>${fm(num(get(v,`third.${k}.rev.f`)))}</b> <span style="color:var(--fg-muted)">/ ${fm(num(get(v,`third.${k}.rev.p`)))}</span></td></tr>`; }).join('');
-    const big = (path,label)=> edit ? `<label style="display:grid;gap:3px;font-size:12px;color:var(--fg-muted)">${label}${inp(path)}</label>`
-      : `<div><div style="${MONO};font-size:24px;font-weight:600;${num(get(v,path))==null?'color:var(--fg-muted)':''}">${fm(num(get(v,path)),0)}</div><div style="font-size:12px;color:var(--fg-muted)">${label}</div></div>`;
-    // Безопасность: дата последнего происшествия — самая поздняя из всех месяцев
-    const lastInc = Object.values(docs).map(x=>x&&x.v&&x.v.safety&&x.v.safety.last).filter(Boolean).sort().pop();
+    const sales=(reg.sales||[]).filter(r=>r.month===month);
+    const recvT=sum((reg.recv||[]).map(r=>num(r.amount)));
+    const cl=reg.clients||[]; const nCl=new Set(cl.map(r=>r.client).filter(Boolean)).size, nQ=new Set(cl.map(r=>r.quarry).filter(Boolean)).size;
+    const st=reg.staff||[]; const perm=st.filter(r=>r.type==='постоянный').length, temp=st.filter(r=>r.type==='временный').length;
+    const inc=reg.incidents||[]; const lastInc=inc.map(r=>r.date).filter(Boolean).sort().pop(); const incM=inc.filter(r=>inMonth(r.date)).length;
     const daysNo = lastInc ? Math.max(0, Math.floor((Date.now()-new Date(lastInc+'T00:00:00').getTime())/86400000)) : null;
-    const perm=num(get(v,'staff.perm')), temp=num(get(v,'staff.temp'));
+    const prodRow = ([k,l])=>{ const L=sales.filter(r=>r.product===l); const t=sum(L.map(r=>num(r.t))), rv=sum(L.map(r=>num(r.rev)));
+      if(edit) return `<div style="display:grid;grid-template-columns:1fr 64px 64px 64px 64px;gap:4px;align-items:center;font-size:12.5px;padding:3px 0"><span>${l}</span>${inp(`third.${k}.t.p`)}<span style="${MONO};text-align:right">${fm(t)}</span>${inp(`third.${k}.rev.p`)}<span style="${MONO};text-align:right">${fm(rv)}</span></div>`;
+      return `<button type="button" data-prod="${l}" style="all:unset;cursor:pointer;display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:7px 4px;border-top:1px solid var(--border);font-size:13px"><span>${l} <span style="color:var(--fg-muted)">· клиентов ${new Set(L.map(r=>r.client)).size}</span></span><span style="${MONO}"><b>${fm(t)}</b> <span style="color:var(--fg-muted)">/ ${fm(num(get(v,`third.${k}.t.p`)))} т</span></span><span style="${MONO}"><b>${fm(rv)}</b> <span style="color:var(--fg-muted)">/ ${fm(num(get(v,`third.${k}.rev.p`)))} млн</span></span></button>`; };
+    const big=(n,l,color)=>`<div><div style="${MONO};font-size:24px;font-weight:600;${n==null?'color:var(--fg-muted)':color?'color:'+color:''}">${n==null?'—':fm(n,0)}</div><div style="font-size:12px;color:var(--fg-muted)">${l}</div></div>`;
+    const listTile=(key,title,body,cols)=>`<button type="button" data-list="${key}" style="all:unset;box-sizing:border-box;cursor:pointer;${CARD};display:grid;grid-template-columns:repeat(${cols||1},minmax(0,1fr));gap:10px;align-content:start"><div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0;font-size:15px">${title}</h3><span style="font-size:11.5px;color:var(--fg-muted)">список ›</span></div>${body}</button>`;
     panel.innerHTML = `<div>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input id="xmMonth" type="month" value="${month}" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit"><span style="font-size:13px;color:var(--fg-muted)">${monthLabel(month)} · факт / план</span></div>
-        <div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--fg-muted)">${d&&d.ts?'обновил '+(d.by||'')+', '+new Date(d.ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'данных за месяц нет'}</span>
-          ${edit?`<button class="btn" id="xmSave">Сохранить</button><button class="btn ghost" id="xmCancel">Отмена</button>`:`<button class="btn ghost" id="xmEdit">Ввести данные</button>`}</div></div>
-      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:12px">
-        ${tile('Горная масса','тыс. м³',tot('rock','f'),tot('rock','p'))}${tile('Бурение','пог. м',tot('drill','f'),tot('drill','p'))}${tile('ВВ','т',tot('vv','f'),tot('vv','p'))}
-        ${tile('Выручка','млн ₸',tot('rev','f'),tot('rev','p'))}${tile('Расходы','млн ₸',tot('cost','f'),tot('cost','p'),true)}${tile('Прибыль','млн ₸',tot('profit','f'),tot('profit','p'))}</div>
-      <div style="${CARD};margin-bottom:12px;overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0 0 6px;font-size:15px">По площадкам</h3><span style="font-size:12px;color:var(--fg-muted)">${edit?'в каждой ячейке: план | факт':'факт / план'}</span></div>
-        <table style="border-collapse:collapse;width:100%;min-width:760px"><tr><th style="${TH};text-align:left">Показатель</th>${XM_SITES.map(([,n])=>`<th style="${TH}">${n}</th>`).join('')}<th style="${TH}">Итого</th></tr>
-        ${mets.map(([k,l,u])=>`<tr><td style="${TD};text-align:left;font-family:inherit">${l}<span style="color:var(--fg-muted)">, ${u}</span></td>${XM_SITES.map(([s])=>cell(s,k)).join('')}<td style="${TD}"><b>${fm(tot(k,'f'))}</b> <span style="color:var(--fg-muted)">/ ${fm(tot(k,'p'))}</span></td></tr>`).join('')}</table></div>
+        <div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--fg-muted)">${d&&d.ts?'обновил '+esc(d.by||'')+', '+new Date(d.ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'данных за месяц нет'}</span>
+          ${edit?`<button class="btn" id="xmSave">Сохранить</button><button class="btn ghost" id="xmCancel">Отмена</button>`:`<button class="btn ghost" id="xmEdit">Ввести план и факт</button>`}</div></div>
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:12px">${XM_MET.map(ring).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:12px">${XM_SITES.map(siteTile).join('')}</div>
       <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px">
-        <div style="${CARD};grid-column:span 2;min-width:0;overflow-x:auto"><h3 style="margin:0 0 6px;font-size:15px">Продажи ВВ третьим сторонам</h3>
-          <table style="border-collapse:collapse;width:100%"><tr><th style="${TH};text-align:left">Продукт</th><th style="${TH}">тонн</th><th style="${TH}">выручка, млн ₸</th></tr>${third}</table></div>
-        <div style="${CARD};display:grid;gap:10px;align-content:start"><h3 style="margin:0;font-size:15px">Дебиторка</h3>${big('recv','млн ₸ на конец месяца')}</div>
-        <div style="${CARD};display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start"><h3 style="margin:0;font-size:15px;grid-column:1/-1">Клиенты и карьеры</h3>${big('clients','клиентов')}${big('quarries','карьеров')}</div>
-        <div style="${CARD};display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-content:start"><h3 style="margin:0;font-size:15px;grid-column:1/-1">Сотрудники</h3>
-          ${edit?'':`<div><div style="${MONO};font-size:24px;font-weight:600;${perm==null&&temp==null?'color:var(--fg-muted)':''}">${fm(sum([perm,temp]),0)}</div><div style="font-size:12px;color:var(--fg-muted)">всего</div></div>`}${big('staff.perm','постоянных')}${big('staff.temp','временных')}</div>
-        <div style="${CARD};display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start"><h3 style="margin:0;font-size:15px;grid-column:1/-1">Безопасность</h3>
-          ${edit?`<label style="display:grid;gap:3px;font-size:12px;color:var(--fg-muted)">Дата последнего происшествия<input data-p="safety.last" type="date" value="${get(v,'safety.last')||''}" style="${INP};text-align:left"></label>${big('safety.inc','происшествий за месяц')}`
-            :`<div><div style="${MONO};font-size:24px;font-weight:600;color:${daysNo==null?'var(--fg-muted)':'var(--good,#2f7a4f)'}">${daysNo==null?'—':fm(daysNo,0)}</div><div style="font-size:12px;color:var(--fg-muted)">дней без происшествий</div></div>${big('safety.inc','происшествий за месяц')}`}</div>
+        <div style="${CARD};grid-column:span 2"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0 0 4px;font-size:15px">Продажи ВВ третьим сторонам</h3><span style="font-size:11.5px;color:var(--fg-muted)">${edit?'план тонн | факт | план млн | факт':'нажмите на продукт'}</span></div>${XM_PROD.map(prodRow).join('')}</div>
+        ${listTile('recv','Дебиторка',big(recvT,'млн ₸ · должников '+(reg.recv||[]).length))}
+        ${listTile('clients','Клиенты и карьеры',big(cl.length?nCl:null,'клиентов')+big(cl.length?nQ:null,'карьеров'),2)}
+        ${listTile('staff','Сотрудники',big(st.length?perm+temp:null,'всего')+big(st.length?perm:null,'постоянных')+big(st.length?temp:null,'временных'),3)}
+        ${listTile('incidents','Безопасность',big(daysNo,'дней без происшествий',daysNo==null?'':'var(--good,#2f7a4f)')+big(incM,'происшествий за месяц'),2)}
       </div></div>`;
     const mi=panel.querySelector('#xmMonth'); mi.onchange=()=>{ if(mi.value){ month=mi.value; window.__xmMonth=month; edit=false; draw(); } };
     const e=panel.querySelector('#xmEdit'); if(e) e.onclick=()=>{ edit=true; draw(); };
     const c=panel.querySelector('#xmCancel'); if(c) c.onclick=()=>{ edit=false; draw(); };
+    panel.querySelectorAll('[data-prod]').forEach(b=>b.onclick=()=>openList('sales',{product:b.dataset.prod}));
+    panel.querySelectorAll('[data-list]').forEach(b=>b.onclick=()=>openList(b.dataset.list));
     const sv=panel.querySelector('#xmSave'); if(sv) sv.onclick=()=>{
       const nv=JSON.parse(JSON.stringify(V()));
-      panel.querySelectorAll('[data-p]').forEach(el=>{ const path=el.dataset.p.split('.'); let o=nv; path.slice(0,-1).forEach(k=>{ o[k]=o[k]&&typeof o[k]==='object'?o[k]:{}; o=o[k]; });
-        o[path[path.length-1]] = el.type==='date' ? (el.value||null) : (el.value===''?null:+el.value); });
-      let who=''; try{ who=isAdmin()?'Кайрат':((currentProfile&&(currentProfile.name||currentProfile.email))||''); }catch(x){}
+      panel.querySelectorAll('[data-p]').forEach(el=>{ const path=el.dataset.p.split('.'); let o=nv; path.slice(0,-1).forEach(k=>{ o[k]=o[k]&&typeof o[k]==='object'?o[k]:{}; o=o[k]; }); o[path[path.length-1]] = el.value===''?null:+el.value; });
       sv.disabled=true;
-      db.collection('dash_assumptions').doc(DOC(month)).set({ direction:slug, kind:'metrics', month, v:nv, by:who, ts:Date.now() })
+      db.collection('dash_assumptions').doc(DOC(month)).set({ direction:slug, kind:'metrics', month, v:nv, by:who(), ts:Date.now() })
         .then(()=>{ edit=false; draw(); }).catch(err=>{ sv.disabled=false; alert('Не удалось сохранить: '+(err&&err.message||err)); });
     };
   };
   unsubs['xmetrics']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(snap=>{
-    snap.docs.forEach(x=>{ if(x.id.startsWith(slug+'_metrics_')) docs[x.id]=x.data(); }); draw(); }, ()=>draw());
+    snap.docs.forEach(x=>{ if(x.id.startsWith(slug+'_metrics_')) docs[x.id]=x.data(); else if(x.id===REG) reg=x.data()||{}; }); draw(); }, ()=>draw());
   draw();
 }
 const EXPL_SITES = [
