@@ -8956,7 +8956,7 @@ function renderKB(panel, slug){
           ${c.use?`<div><span style="color:var(--fg-muted)">Где используется: </span>${esc(c.use)}</div>`:''}
           <div><span style="color:var(--fg-muted)">В Библии: </span>${used(c.id).map(sx=>`<a href="#" data-bgo="${sx.n}" style="color:#2f6fd0;white-space:nowrap">${sx.n}. ${esc(sx.title)}</a>`).join(', ')||'—'}</div></div>`
       :`<div style="color:var(--fg-muted);padding:20px 0">${kbs.length?'Ничего не найдено.':'Материалов пока нет. Категории созданы — наполним следующим шагом.'}</div>`;
-    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">База знаний</div><div style="font-size:13px;color:var(--fg-muted)">Статистика, методика, исследования, кейсы и стандарты, на которые опираются Библия и Atlas</div></div>
+    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">База знаний</div><div style="font-size:13px;color:var(--fg-muted)">${slug==='institute'?'Статистика, методика, исследования, кейсы и стандарты, на которые опираются Библия и Atlas':'Факты, нормы и источники, на которые опираются Библия проекта и допущения'}</div></div>
         <div style="display:flex;gap:8px;align-items:center"><input id="kbQ" type="search" placeholder="Поиск" value="${esc(q)}" style="${IN};width:200px"/>${adm?'<button class="btn" id="kbAdd">Добавить</button>':''}</div></div>
       <div style="display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:12px;align-items:start">
         <div class="card" style="margin:0;padding:8px 10px;position:sticky;top:8px;max-height:calc(100vh - 40px);overflow:auto">${toc}</div>
@@ -8968,7 +8968,7 @@ function renderKB(panel, slug){
     panel.querySelectorAll('[data-bgo]').forEach(a=>a.onclick=e=>{ e.preventDefault(); window.__bibCur=+a.dataset.bgo; location.hash='#'+slug+'/bible'; });
   }
   function draw(){
-    if(slug==='institute'){ if(window.__kbFocus){ window.__kbCur=window.__kbFocus; window.__kbFocus=null; } return drawDoc(); }
+    if(slug==='institute'||slug==='explosives'){ if(window.__kbFocus){ window.__kbCur=window.__kbFocus; window.__kbFocus=null; } return drawDoc(); }
     const used=id=>secs.filter(s=>(s.kb||[]).includes(id));
     const L=kbs.filter(k=>(!cat||k.cat===cat)&&(!q||(k.title+' '+k.fact+' '+k.src).toLowerCase().includes(q.toLowerCase())));
     const cnt=c=>kbs.filter(k=>k.cat===c).length;
