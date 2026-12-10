@@ -2954,12 +2954,13 @@ function render(){
   else if(state.tab==='bible' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='product' && dir.slug!=='afisha') panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Продукт</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='economy' && dir.slug==='afisha') renderAfishaEcon(panel, dir.slug);
+  else if(state.tab==='economy' && dir.slug==='explosives') renderExplosivesEcon(panel, dir.slug);
   else if(state.tab==='economy') renderFestivalPark(panel, dir.slug);
   else if(['entcity','academy','afisha','institute','explosives'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
   else if(['entcity','academy','afisha','institute','explosives'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='dashboard') renderAcademyDash(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='dashboard') renderAfishaDash(panel, dir.slug);
-  else if(dir.slug==='explosives' && state.tab==='dashboard') renderExplosivesDash(panel, dir.slug);
+  else if(dir.slug==='explosives' && state.tab==='dashboard') renderExplosivesMetrics(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='flows') renderAcademyFlows(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='econ') renderAcademyEcon(panel, dir.slug);
   else if(dir.slug==='entcity' && state.tab==='dashboard') fpMoney(panel, dir.slug, 'dash');
@@ -6724,14 +6725,102 @@ function renderAfishaDash(panel, slug, opts){
 // ---- Дашборд Взрывтехнологий (Кайрат, 07.12.2026): метрики подготовки к старту строительства — участки Хромтау, Коктас, МНС и итого по трём;
 // заказчики западного региона. Цифры вводятся в «Допущениях» (кто, когда, основание), поставщики оборудования — в «Справочниках».
 // Хранение: collection 'dash_assumptions', doc 'explosives_dash_assumptions' { direction, v:{sites:{hromtau|koktas|mns:{design,build,equip,tech,start,eq_def,eq_all}}, market:{build_q,ore_q,rock_m3,vv_t}, inv_got}, meta, dir:{suppliers:[]}, ts }
+// ---- Дашборд показателей Взрывтехнологий (Кайрат, 10.12.2026): план/факт за месяц по площадкам.
+// Объёмы (горная масса, бурение, ВВ), выручка, расходы, прибыль; дебиторка; клиенты и карьеры; продажи ВВ третьим сторонам;
+// персонал (постоянные/временные); безопасность (дни без происшествий, инциденты). Паспорт площадок — во вкладке «Экономика».
+// Хранение: collection 'dash_assumptions', doc '<slug>_metrics_<YYYY-MM>' { direction, kind:'metrics', month, v, by, ts }
+const XM_SITES = [['hromtau','Хромтау'],['koktas','Коктас'],['mns','МНС'],['mss','Завод МСС']];
+const XM_MET = [['rock','Горная масса','тыс. м³'],['drill','Бурение','пог. м'],['vv','ВВ','т'],['rev','Выручка','млн ₸'],['cost','Расходы','млн ₸']];
+const XM_PROD = [['bulk','Наливная'],['anfo','ANFO'],['patr','Патроны']];
+function renderExplosivesMetrics(panel, slug){
+  panel.innerHTML = '<div class="empty">Загружаю показатели…</div>';
+  const now = new Date();
+  let month = window.__xmMonth || `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  let edit = false; const docs = {};
+  const DOC = m=> `${slug}_metrics_${m}`;
+  const V = ()=> (docs[DOC(month)] && docs[DOC(month)].v) || {};
+  const get = (o,path)=> path.split('.').reduce((a,k)=> a==null?undefined:a[k], o);
+  const num = v=> v===null||v===undefined||v==='' ? null : +v;
+  const fm = (v,d)=> v==null ? '—' : (+v).toLocaleString('ru-RU',{maximumFractionDigits:d==null?1:d});
+  const sum = arr=>{ const xs=arr.filter(x=>x!=null); return xs.length? xs.reduce((a,b)=>a+b,0) : null; };
+  const pct = (f,p)=> (f!=null&&p) ? Math.round(f/p*100) : null;
+  const CARD='background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-width:0';
+  const MONO='font-family:var(--mono);font-variant-numeric:tabular-nums';
+  const INP='width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:12.5px;text-align:right';
+  const inp = path=> `<input data-p="${path}" type="number" step="any" value="${get(V(),path)??''}" style="${INP}">`;
+  const val = (site,met,pf)=>{ if(met==='profit'){ const r=num(get(V(),`sites.${site}.rev.${pf}`)), c=num(get(V(),`sites.${site}.cost.${pf}`)); return (r==null&&c==null)?null:(r||0)-(c||0); } return num(get(V(),`sites.${site}.${met}.${pf}`)); };
+  const tot = (met,pf)=> sum(XM_SITES.map(([k])=>val(k,met,pf)));
+  const monthLabel = m=>{ const [y,mo]=m.split('-'); return new Date(+y,+mo-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.',''); };
+  const tile = (label,unit,f,p,neg)=>{ const q=pct(f,p); const good = q==null?null:(neg? q<=100 : q>=100);
+    return `<div style="${CARD}"><div style="font-size:12px;font-weight:600;color:var(--fg-muted)">${label}${unit?', '+unit:''}</div>
+      <div style="${MONO};font-size:26px;font-weight:600;line-height:1.2;margin-top:4px;${f==null?'color:var(--fg-muted)':''}">${fm(f)}</div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--fg-muted);margin-top:2px"><span>план ${fm(p)}</span><span style="font-weight:700;color:${good==null?'var(--fg-muted)':good?'var(--good,#2f7a4f)':'var(--bad,#b4402a)'}">${q==null?'':q+'%'}</span></div>
+      <div style="height:5px;border-radius:3px;background:var(--surface-2);margin-top:6px"><div style="height:5px;border-radius:3px;width:${Math.min(100,q||0)}%;background:${good===false?'var(--bad,#b4402a)':'var(--accent)'}"></div></div></div>`; };
+  const draw = ()=>{
+    if(document.getElementById('panel')!==panel) return;
+    if(!edit && panel.contains(document.activeElement) && document.activeElement.tagName==='INPUT' && document.activeElement.id!=='xmMonth') return;
+    const v=V(), d=docs[DOC(month)];
+    const TH='font-size:11px;font-weight:600;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.03em;padding:6px 8px;text-align:right;border-bottom:1px solid var(--border)';
+    const TD='padding:6px 8px;border-bottom:1px solid var(--border);font-size:13px;text-align:right;'+MONO;
+    const mets = [...XM_MET, ['profit','Прибыль','млн ₸']];
+    const cell = (k,met)=>{ if(edit && met!=='profit') return `<td style="${TD}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${inp(`sites.${k}.${met}.p`)}${inp(`sites.${k}.${met}.f`)}</div></td>`;
+      const f=val(k,met,'f'), p=val(k,met,'p'); return `<td style="${TD}"><b>${fm(f)}</b> <span style="color:var(--fg-muted)">/ ${fm(p)}</span></td>`; };
+    const third = XM_PROD.map(([k,l])=>{ if(edit) return `<tr><td style="${TD};text-align:left;font-family:inherit">${l}</td><td style="${TD}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${inp(`third.${k}.t.p`)}${inp(`third.${k}.t.f`)}</div></td><td style="${TD}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${inp(`third.${k}.rev.p`)}${inp(`third.${k}.rev.f`)}</div></td></tr>`;
+      return `<tr><td style="${TD};text-align:left;font-family:inherit">${l}</td><td style="${TD}"><b>${fm(num(get(v,`third.${k}.t.f`)))}</b> <span style="color:var(--fg-muted)">/ ${fm(num(get(v,`third.${k}.t.p`)))}</span></td><td style="${TD}"><b>${fm(num(get(v,`third.${k}.rev.f`)))}</b> <span style="color:var(--fg-muted)">/ ${fm(num(get(v,`third.${k}.rev.p`)))}</span></td></tr>`; }).join('');
+    const big = (path,label)=> edit ? `<label style="display:grid;gap:3px;font-size:12px;color:var(--fg-muted)">${label}${inp(path)}</label>`
+      : `<div><div style="${MONO};font-size:24px;font-weight:600;${num(get(v,path))==null?'color:var(--fg-muted)':''}">${fm(num(get(v,path)),0)}</div><div style="font-size:12px;color:var(--fg-muted)">${label}</div></div>`;
+    // Безопасность: дата последнего происшествия — самая поздняя из всех месяцев
+    const lastInc = Object.values(docs).map(x=>x&&x.v&&x.v.safety&&x.v.safety.last).filter(Boolean).sort().pop();
+    const daysNo = lastInc ? Math.max(0, Math.floor((Date.now()-new Date(lastInc+'T00:00:00').getTime())/86400000)) : null;
+    const perm=num(get(v,'staff.perm')), temp=num(get(v,'staff.temp'));
+    panel.innerHTML = `<div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input id="xmMonth" type="month" value="${month}" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit"><span style="font-size:13px;color:var(--fg-muted)">${monthLabel(month)} · факт / план</span></div>
+        <div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--fg-muted)">${d&&d.ts?'обновил '+(d.by||'')+', '+new Date(d.ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'данных за месяц нет'}</span>
+          ${edit?`<button class="btn" id="xmSave">Сохранить</button><button class="btn ghost" id="xmCancel">Отмена</button>`:`<button class="btn ghost" id="xmEdit">Ввести данные</button>`}</div></div>
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:12px">
+        ${tile('Горная масса','тыс. м³',tot('rock','f'),tot('rock','p'))}${tile('Бурение','пог. м',tot('drill','f'),tot('drill','p'))}${tile('ВВ','т',tot('vv','f'),tot('vv','p'))}
+        ${tile('Выручка','млн ₸',tot('rev','f'),tot('rev','p'))}${tile('Расходы','млн ₸',tot('cost','f'),tot('cost','p'),true)}${tile('Прибыль','млн ₸',tot('profit','f'),tot('profit','p'))}</div>
+      <div style="${CARD};margin-bottom:12px;overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0 0 6px;font-size:15px">По площадкам</h3><span style="font-size:12px;color:var(--fg-muted)">${edit?'в каждой ячейке: план | факт':'факт / план'}</span></div>
+        <table style="border-collapse:collapse;width:100%;min-width:760px"><tr><th style="${TH};text-align:left">Показатель</th>${XM_SITES.map(([,n])=>`<th style="${TH}">${n}</th>`).join('')}<th style="${TH}">Итого</th></tr>
+        ${mets.map(([k,l,u])=>`<tr><td style="${TD};text-align:left;font-family:inherit">${l}<span style="color:var(--fg-muted)">, ${u}</span></td>${XM_SITES.map(([s])=>cell(s,k)).join('')}<td style="${TD}"><b>${fm(tot(k,'f'))}</b> <span style="color:var(--fg-muted)">/ ${fm(tot(k,'p'))}</span></td></tr>`).join('')}</table></div>
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px">
+        <div style="${CARD};grid-column:span 2;min-width:0;overflow-x:auto"><h3 style="margin:0 0 6px;font-size:15px">Продажи ВВ третьим сторонам</h3>
+          <table style="border-collapse:collapse;width:100%"><tr><th style="${TH};text-align:left">Продукт</th><th style="${TH}">тонн</th><th style="${TH}">выручка, млн ₸</th></tr>${third}</table></div>
+        <div style="${CARD};display:grid;gap:10px;align-content:start"><h3 style="margin:0;font-size:15px">Дебиторка</h3>${big('recv','млн ₸ на конец месяца')}</div>
+        <div style="${CARD};display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start"><h3 style="margin:0;font-size:15px;grid-column:1/-1">Клиенты и карьеры</h3>${big('clients','клиентов')}${big('quarries','карьеров')}</div>
+        <div style="${CARD};display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-content:start"><h3 style="margin:0;font-size:15px;grid-column:1/-1">Сотрудники</h3>
+          ${edit?'':`<div><div style="${MONO};font-size:24px;font-weight:600;${perm==null&&temp==null?'color:var(--fg-muted)':''}">${fm(sum([perm,temp]),0)}</div><div style="font-size:12px;color:var(--fg-muted)">всего</div></div>`}${big('staff.perm','постоянных')}${big('staff.temp','временных')}</div>
+        <div style="${CARD};display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start"><h3 style="margin:0;font-size:15px;grid-column:1/-1">Безопасность</h3>
+          ${edit?`<label style="display:grid;gap:3px;font-size:12px;color:var(--fg-muted)">Дата последнего происшествия<input data-p="safety.last" type="date" value="${get(v,'safety.last')||''}" style="${INP};text-align:left"></label>${big('safety.inc','происшествий за месяц')}`
+            :`<div><div style="${MONO};font-size:24px;font-weight:600;color:${daysNo==null?'var(--fg-muted)':'var(--good,#2f7a4f)'}">${daysNo==null?'—':fm(daysNo,0)}</div><div style="font-size:12px;color:var(--fg-muted)">дней без происшествий</div></div>${big('safety.inc','происшествий за месяц')}`}</div>
+      </div></div>`;
+    const mi=panel.querySelector('#xmMonth'); mi.onchange=()=>{ if(mi.value){ month=mi.value; window.__xmMonth=month; edit=false; draw(); } };
+    const e=panel.querySelector('#xmEdit'); if(e) e.onclick=()=>{ edit=true; draw(); };
+    const c=panel.querySelector('#xmCancel'); if(c) c.onclick=()=>{ edit=false; draw(); };
+    const sv=panel.querySelector('#xmSave'); if(sv) sv.onclick=()=>{
+      const nv=JSON.parse(JSON.stringify(V()));
+      panel.querySelectorAll('[data-p]').forEach(el=>{ const path=el.dataset.p.split('.'); let o=nv; path.slice(0,-1).forEach(k=>{ o[k]=o[k]&&typeof o[k]==='object'?o[k]:{}; o=o[k]; });
+        o[path[path.length-1]] = el.type==='date' ? (el.value||null) : (el.value===''?null:+el.value); });
+      let who=''; try{ who=isAdmin()?'Кайрат':((currentProfile&&(currentProfile.name||currentProfile.email))||''); }catch(x){}
+      sv.disabled=true;
+      db.collection('dash_assumptions').doc(DOC(month)).set({ direction:slug, kind:'metrics', month, v:nv, by:who, ts:Date.now() })
+        .then(()=>{ edit=false; draw(); }).catch(err=>{ sv.disabled=false; alert('Не удалось сохранить: '+(err&&err.message||err)); });
+    };
+  };
+  unsubs['xmetrics']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(snap=>{
+    snap.docs.forEach(x=>{ if(x.id.startsWith(slug+'_metrics_')) docs[x.id]=x.data(); }); draw(); }, ()=>draw());
+  draw();
+}
 const EXPL_SITES = [
   ['hromtau','Хромтау','Участок 1','30 га от акимата · заказчики: Донской ГОК, РМК'],
   ['koktas','Коктас','Участок 2','Центр БВР на инфраструктуре карьера Коктас'],
-  ['mns','МНС','Участок 3','Горнорудный карьер']
+  ['mns','МНС','Участок 3','Горнорудный карьер'],
+  ['mss','Завод МСС','Завод ВВ','Астана · наливная эмульсия, ANFO, патроны']
 ];
 const EXPL_LINES = [['design','Проектирование'],['build','Строительные работы'],['equip','Оборудование'],['tech','Техника']];
 const EXPL_MARKET = [['build_q','строительные карьеры',''],['ore_q','горнорудные карьеры',''],['rock_m3','горная масса','млн м³ в год'],['vv_t','потребность в ВВ','тыс. т в год']];
-function renderExplosivesDash(panel, slug){
+function renderExplosivesEcon(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
   const DOC = slug+'_dash_assumptions';
   const S = { doc:null };
@@ -6747,7 +6836,7 @@ function renderExplosivesDash(panel, slug){
   const CARD='background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;min-width:0';
   const MONO='font-family:var(--mono);font-variant-numeric:tabular-nums';
   const topBar = ()=>{ const ts=S.doc&&S.doc.ts; return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:0 0 14px">
-      <div style="display:flex;gap:8px">${[['dash','Дашборд'],['asm','Допущения'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-view="${k}" style="padding:6px 14px;${view===k?'border-color:var(--accent);font-weight:700;color:var(--accent)':''}">${l}</button>`).join('')}</div>
+      <div style="display:flex;gap:8px">${[['dash','Паспорт площадок'],['asm','Допущения'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-view="${k}" style="padding:6px 14px;${view===k?'border-color:var(--accent);font-weight:700;color:var(--accent)':''}">${l}</button>`).join('')}</div>
       <div style="font-size:13px;color:var(--fg-muted);white-space:nowrap">Подготовка к старту строительства · суммы в млн ₸ · обновлено ${ts?fmtWhen(ts):'—'}</div></div>`; };
   const bindTop = ()=> panel.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{ view=b.dataset.view; draw(); });
   const siteCard = (name, tag, sub, lines, inv, prog, dateLab, dateVal, total)=>{
@@ -6774,9 +6863,9 @@ function renderExplosivesDash(panel, slug){
     const got = num(V().inv_got);
     const m = V().market || {};
     panel.innerHTML = `<div>${topBar()}
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px">
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px">
         ${per.map(p=>siteCard(p.n,p.tag,p.sub,p.lines,p.inv,p.prog,'Старт строительства',fmtDate(p.s.start),false)).join('')}
-        ${siteCard('Итого 3 участка','Сводная','Хромтау + Коктас + МНС',totLines,totInv,totProg,'Получено инвестиций',`${fm(got==null?0:got)} из ${fm(totInv)} млн ₸`,true)}
+        ${siteCard('Итого','Сводная','Хромтау + Коктас + МНС + МСС',totLines,totInv,totProg,'Получено инвестиций',`${fm(got==null?0:got)} из ${fm(totInv)} млн ₸`,true)}
       </div>
       <div data-go-asm style="${CARD};cursor:pointer;display:flex;flex-direction:column;gap:12px">
         <h3 style="margin:0;font-size:16px">Заказчики западного региона</h3>
@@ -6797,7 +6886,7 @@ function renderExplosivesDash(panel, slug){
       ${meta[k]&&meta[k].basis?`<div style="font-size:12px;color:var(--fg-muted);margin-top:8px"><b>Основание:</b> ${lrnEsc(meta[k].basis)}</div>`:''}
       <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input data-basis placeholder="Основание: смета, КП, решение, дата" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--fg);font:inherit"><button class="btn" data-save="${k}">Сохранить</button></div></div>`;
     panel.innerHTML = `<div>${topBar()}
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px">
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px">
         ${EXPL_SITES.map(([k,n])=>{ const s=site(k); return block(k,n,
           EXPL_LINES.map(([f,l])=>row(l,fld(k,f,s[f]),'млн ₸')).join('')+
           row('Позиций оборудования и техники определено',fld(k,'eq_def',s.eq_def,null,70),'')+
