@@ -1280,7 +1280,7 @@ const EXPL_OFF_TABS = ['marketing','sales','finance'];
 function tabOff(slug,k){ return slug==='explosives' && !isAdmin() && EXPL_OFF_TABS.includes(k); }
 const DIR_GEN = {academy:'Академии',institute:'Института',afisha:'Афиши',entcity:'Entertainment City',explosives:'Взрывтехнологий',production:'Продюсирования',slt:'СЛТ',eventchat:'Eventer App',artist:'Менеджмента артиста',events:'Ивентов и концертов'};
 const TAB_ORDER = ['bible','kb','decisions','context','dashboard','flows','economy','econ','festival','design','product','special','learning','home','tasks','calendar','messages','marketing','sales','factory','finance','team','accounting','apps','processes'];
-const TAB_GROUP = k => ['bible','kb','decisions','context','dashboard','flows','economy','econ','festival','design','product','special','learning'].includes(k) ? 1 : (['home','tasks','calendar','messages'].includes(k) ? 2 : 3);
+const TAB_GROUP = (k,slug) => (slug==='explosives' && k==='product') ? 2 : ['bible','kb','decisions','context','dashboard','flows','economy','econ','festival','design','product','special','learning'].includes(k) ? 1 : (['home','tasks','calendar','messages'].includes(k) ? 2 : 3);
 function tabsForDir(slug){
   const old = tabsForDirOld(slug);
   const d = DIRECTIONS.find(x=>x.slug===slug);
@@ -1294,7 +1294,10 @@ function tabsForDir(slug){
   if(!t.some(x=>x[0]==='kb')) t.push(['kb','База знаний']);
   if(!t.some(x=>x[0]==='econ'||x[0]==='festival')) t.push(['economy','Экономика']);
   if(!t.some(x=>x[0]==='product'||x[0]==='design')) t.push(['product','Продукт']);
-  return t.map((x,i)=>[x,i]).sort((a,b)=>{ const ia=TAB_ORDER.indexOf(a[0][0]), ib=TAB_ORDER.indexOf(b[0][0]); return ((ia<0?99:ia)-(ib<0?99:ib)) || a[1]-b[1]; }).map(x=>x[0]);
+  t = t.map((x,i)=>[x,i]).sort((a,b)=>{ const ia=TAB_ORDER.indexOf(a[0][0]), ib=TAB_ORDER.indexOf(b[0][0]); return ((ia<0?99:ia)-(ib<0?99:ib)) || a[1]-b[1]; }).map(x=>x[0]);
+  // Взрывтехнологии: «Продукт» сразу после «Сообщений» (Кайрат, 10.12.2026)
+  if(slug==='explosives'){ const p=t.find(x=>x[0]==='product'); if(p){ t=t.filter(x=>x!==p); const m=t.findIndex(x=>x[0]==='messages'); t.splice(m>=0?m+1:t.length,0,p); } }
+  return t;
 }
 function tabsForDirOld(slug){
   const base = tabsForDirBase(slug);
@@ -2904,7 +2907,7 @@ function render(){
         <h1>${dir.name}</h1>
       </div>
     </div>
-    <div class="tabs">${tabs.map(([k,label],i)=>`<button class="tab ${state.tab===k?'active':''}${tabOff(dir.slug,k)?' off':''}" ${(!dir.service && i>0 && TAB_GROUP(k)!==TAB_GROUP(tabs[i-1][0]))?'style="margin-left:18px" ':''}data-tab="${k}"${tabOff(dir.slug,k)?' title="Пока недоступно"':''}>${label}${k==='processes'?'<span class="tab-badge" hidden></span>':''}</button>`).join('')}</div>
+    <div class="tabs">${tabs.map(([k,label],i)=>`<button class="tab ${state.tab===k?'active':''}${tabOff(dir.slug,k)?' off':''}" ${(!dir.service && i>0 && TAB_GROUP(k,dir.slug)!==TAB_GROUP(tabs[i-1][0],dir.slug))?'style="margin-left:18px" ':''}data-tab="${k}"${tabOff(dir.slug,k)?' title="Пока недоступно"':''}>${label}${k==='processes'?'<span class="tab-badge" hidden></span>':''}</button>`).join('')}</div>
     <div id="panel"></div>
   `;
   main.querySelectorAll('.tab').forEach(el=>{
