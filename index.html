@@ -8512,7 +8512,16 @@ function fpMoney(body, slug, mode, only){
       const EVL=only?allEv.filter(e=>e.id===only):allEv;
       const tot=sum(EVL,e=>inc(e).total);
       const mt=(l,v,big)=>`<div style="flex:${big?'1.4':'1'} 1 0;min-width:0;padding:10px 14px;border-radius:12px;background:${big?'rgba(70,140,230,.14)':'rgba(128,128,128,.08)'}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600;white-space:nowrap">${l}</div><div style="font-size:${big?24:18}px;font-weight:800;white-space:nowrap">${fm(v)} ₸</div><div style="font-size:12px;color:var(--fg-muted)">${big?'за год':(tot?Math.round(v/tot*100)+'%':'—')}</div></div>`;
-      h+=`<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:10px;flex-wrap:wrap">${mt('Доходы всего',tot,true)}${SRC.map(([k,l])=>mt(l,sum(EVL,e=>inc(e)[k]||0))).join('')}</div></div>`;
+      { const PAL=['#2E5E9E','#1F8A6E','#C0592F','#8E5BB5','#D4A017','#3A9BC1','#B5485D','#6B8E23','#E07B39','#5C6BC0','#7F8C8D'];
+        const fmB=n=>{ const a=Math.abs(n); return a>=1e9?(n/1e9).toFixed(2).replace('.',',')+' млрд':a>=1e6?(n/1e6).toFixed(1).replace('.',',')+' млн':fm(n); };
+        const ring=(title,rows,total,off)=>{ let acc=0; const cg=rows.map((r,ix)=>{ if(!r[1]) return ''; const f=acc; acc+=r[1]; return `${PAL[(ix+off)%PAL.length]} ${total?f/total*100:0}% ${total?acc/total*100:0}%`; }).filter(Boolean).join(',')||'rgba(128,128,128,.15) 0% 100%';
+          return `<div style="min-width:0"><h3 style="margin:0 0 10px;font-size:15px">${title}</h3><div style="display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap"><div style="width:200px;height:200px;border-radius:50%;background:conic-gradient(${cg});position:relative;flex:none"><div style="position:absolute;inset:34px;border-radius:50%;background:var(--bg,#fff);display:grid;place-items:center;text-align:center"><div><div style="font-size:19px;font-weight:800;white-space:nowrap">${fmB(total)}</div><div style="font-size:12px;color:var(--fg-muted)">₸ за год</div></div></div></div><div style="min-width:0;font-size:12.5px"><div style="display:grid;grid-template-columns:auto auto;justify-content:start;column-gap:14px">${rows.length?rows.map((r,ix)=>`<div ${r[2]?`data-xgo="${r[2]}" title="Открыть" `:''}style="display:contents;${r[2]?'cursor:pointer':''}${r[1]?'':';color:var(--fg-muted)'}"><span style="min-width:0;margin-bottom:${rows.length>12?3:6}px;${r[2]?'cursor:pointer':''}"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${r[1]?PAL[(ix+off)%PAL.length]:'rgba(128,128,128,.3)'};margin-right:7px"></span>${r[0]}</span><span style="white-space:nowrap;text-align:right;margin-bottom:${rows.length>12?3:6}px">${r[1]?`<b>${fmB(r[1])}</b> <span style="color:var(--fg-muted)">${total?Math.round(r[1]/total*100):0}%</span>`:'—'}</span></div>`).join(''):'<div style="color:var(--fg-muted)">Статьи добавляются</div>'}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">${rows.some(r=>!r[1])?'«—» — статья ещё не посчитана, заполняется по мере разбора':''}</div></div></div></div>`; };
+        const isF=e=>FP_FLAG.includes(e.id), sI=(k,f)=>sum(EVL.filter(f),e=>inc(e)[k]||0);
+        const evR=[['Билеты · флагманы',sI('tk',isF)],['Билеты · другие события',sI('tk',e=>!isF(e))],['Спонсорство · флагманы',sI('sp',isF)],['Спонсорство · другие события',sI('sp',e=>!isF(e))]].filter(x=>x[1]>0);
+        const tEv=evR.reduce((q,x)=>q+x[1],0);
+        const parkR=[['Доходы событий',tEv],['Еда и напитки',sI('fb',()=>1)],['Торговля и мерч',sI('tr',()=>1)],['Платные активности',sI('act',()=>1)],['Реклама',sI('adv',()=>1)],['Парковка',sI('pk',()=>1)]];
+        const tAll=parkR.reduce((q,x)=>q+x[1],0);
+        h+=`<div class="card" style="margin-bottom:12px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:24px">${ring(only?'Доходы события':'Все доходы парка',parkR,tAll,0)}${ring('Доходы событий: билеты и спонсорство',evR,tEv,6)}</div></div>`; }
       h+=real.map(([k,l])=>{ const list=by(k).filter(e=>!only||e.id===only); if(!list.length) return '';
         const rows=list.map((e,n)=>{ const i=inc(e);
           return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}</td><td style="${TD};text-align:right">${fm(vis(e))}</td>${FXT(e.id,'tk',i.tk)}${FXT(e.id,'sp',i.sp)}${['fb','tr','act','adv','pk'].map(x=>`<td style="${TD};text-align:right">${fm(i[x])}</td>`).join('')}<td style="${TD};text-align:right;font-weight:700">${fm(i.total)}</td></tr>`; }).join('');
@@ -9555,7 +9564,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612101055';
+const APP_VERSION = '202612101130';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
