@@ -1286,12 +1286,13 @@ function tabsForDir(slug){
   if(slug==='workspace' || !d || d.service) return old;
   let t = old.map(x=>x);
   if(t.some(x=>x[0]==='home')) t = t.filter(x=>x[0]!=='tasks').map(x=>x[0]==='home' ? ['home','Задачи'] : x);
-  t = t.map(x=>x[0]==='sales' ? ['sales','Коммерция'] : (x[0]==='bible' ? ['bible','Библия проекта'] : (x[0]==='festival' ? ['festival','Экономика '+(DIR_GEN[slug]||d.name)] : x)));
+  t = t.map(x=>x[0]==='sales' ? ['sales','Коммерция'] : (x[0]==='bible' ? ['bible','Библия проекта'] : (x[0]==='festival' ? ['festival','Экономика'] : (x[0]==='econ' ? ['econ','Экономика'] : (x[0]==='design' ? ['design','Продукт'] : x)))));
   if(!t.some(x=>x[0]==='decisions')) t.push(['decisions','Решения']);
   if(!t.some(x=>x[0]==='context')) t.push(['context','Контекст']);
   if(!t.some(x=>x[0]==='bible')) t.push(['bible','Библия проекта']);
   if(!t.some(x=>x[0]==='kb')) t.push(['kb','База знаний']);
-  if(!t.some(x=>x[0]==='econ'||x[0]==='festival')) t.push(['economy','Экономика '+(DIR_GEN[slug]||d.name)]);
+  if(!t.some(x=>x[0]==='econ'||x[0]==='festival')) t.push(['economy','Экономика']);
+  if(!t.some(x=>x[0]==='product'||x[0]==='design')) t.push(['product','Продукт']);
   return t.map((x,i)=>[x,i]).sort((a,b)=>{ const ia=TAB_ORDER.indexOf(a[0][0]), ib=TAB_ORDER.indexOf(b[0][0]); return ((ia<0?99:ia)-(ib<0?99:ib)) || a[1]-b[1]; }).map(x=>x[0]);
 }
 function tabsForDirOld(slug){
@@ -2947,6 +2948,7 @@ function render(){
   else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
   else if(state.tab==='bible' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
+  else if(state.tab==='product' && dir.slug!=='afisha') panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Продукт</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='economy' && dir.slug==='afisha') renderAfishaEcon(panel, dir.slug);
   else if(state.tab==='economy') renderFestivalPark(panel, dir.slug);
   else if(['entcity','academy','afisha','institute','explosives'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
