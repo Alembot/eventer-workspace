@@ -675,8 +675,9 @@ const DIRECTIONS = [
   {slug:'institute', n:'02', name:'Институт'},
   {slug:'afisha', n:'03', name:'Афиша'},
   {slug:'eventchat', n:'04', name:'Eventer App', hidden:true},
-  {slug:'entcity', n:'05', name:'Entertainment City'},
-  {slug:'explosives', n:'06', name:'Взрывтехнологии'},
+  {slug:'entcity', n:'04', name:'Entertainment City'},
+  {slug:'explosives', n:'05', name:'Взрывтехнологии'},
+  {slug:'greenconstruction', n:'06', name:'Green Construction'},
   {slug:'artist', n:'08', name:'Менеджмент артиста', hidden:true},
   {slug:'events', n:'09', name:'Ивенты и концерты', hidden:true},
   // Keep the legacy slug so existing records and links stay in place.
@@ -1272,8 +1273,8 @@ function openBugReport(){
     }catch(e){ note.textContent = 'Не отправилось, попробуйте ещё раз.'; }
   };
 }
-const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives','entcity','institute'];
-const DIRS_WITH_MARKETING = ['academy','explosives','afisha','entcity','institute'];
+const DIRS_WITH_FINANCE_AND_MESSAGES = ['academy','afisha','explosives','entcity','institute','greenconstruction'];
+const DIRS_WITH_MARKETING = ['academy','explosives','afisha','entcity','institute','greenconstruction'];
 // Вкладки, которые у руководителя Взрывтехнологий показаны серыми (пока недоступны); у админа активны
 const EXPL_OFF_TABS = ['marketing','sales','finance'];
 function tabOff(slug,k){ return slug==='explosives' && !isAdmin() && EXPL_OFF_TABS.includes(k); }
@@ -2402,7 +2403,7 @@ function renderProcesses(panel){
 // svc:<служба>, rm:<направление-проект>. Формат сообщения менеджера из чата Claude (пишет прямо в базу):
 //   collection 'messages', direction, chat:true, thread ('g:<slug>' или 'dm:<ключ1>|<ключ2>' — ключи по алфавиту),
 //   participants (только для личного), author, authorKey, text, ts, ask:true (если нужно согласование Кайрата).
-const DIR_HOME_SLUGS = ['afisha','academy','explosives','entcity','institute','production'];
+const DIR_HOME_SLUGS = ['afisha','academy','explosives','entcity','institute','production','greenconstruction'];
 function defTab(slug){ return DIR_HOME_SLUGS.includes(slug) ? 'home' : (slug==='finance' && isRealAdmin() ? 'alem' : 'tasks'); }
 const CHAT_RMS = { afisha:[['rm:afisha-app','Менеджер фронта'],['rm:afisha-db','Менеджер бэка'],['rm:afisha-marketing','Маркетолог'],['rm:afisha-content','Продюсер контент-фабрики'],['rm:afisha-special','Продюсер спецпроектов'],['rm:afisha-journal','Главный редактор журнала'],['rm:afisha-design','Веб-дизайнер'],['rm:afisha-partners','Менеджер по партнёрам'],['rm:afisha-eventer','Менеджер Eventer']],
   academy:[['rm:academy-gm','РМ Академии'],['rm:academy-methodology','Менеджер методологии'],['rm:academy-center','Менеджер учебного центра'],['rm:academy-marketing','Менеджер маркетинга и продаж'],['rm:academy-backoffice','Менеджер бэк-офиса'],['rm:academy-career','Менеджер центра карьеры']] };
@@ -2462,7 +2463,7 @@ function chatMarkSeen(slug, threadId, ts){
 const ACAD_ORGANIC_START = new Date(2026,11,17).getTime(); // старт органики Академии — 17.12.2026 (Кайрат, 07.12.2026)
 function launchSkipHolidays(ms){ if(ms==null) return ms; const d=new Date(ms), m=d.getMonth(), day=d.getDate(); if(m===11 && day>=30) return new Date(d.getFullYear()+1,0,11).getTime(); if(m===0 && day<=10) return new Date(d.getFullYear(),0,11).getTime(); return ms; }
 // Направления, где на главной только задачи, без колонки чатов (как в Академии)
-const DH_NO_CHAT = ['academy','explosives','afisha','entcity','institute','production'];
+const DH_NO_CHAT = ['academy','explosives','afisha','entcity','institute','production','greenconstruction'];
 function renderDirHome(panel, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const me = chatMyKey();
