@@ -6735,7 +6735,7 @@ const XM_SITES = [['hromtau','Хромтау','#c4621a'],['koktas','Коктас
 const XM_MET = [['rock','Горная масса','тыс. м³'],['drill','Бурение','пог. м'],['vv','ВВ','т'],['rev','Выручка','млн ₸'],['cost','Расходы','млн ₸'],['profit','Прибыль','млн ₸']];
 // Порядок колец (Кайрат, 10.12.2026): капзатраты, прибыль, выручка, расходы, горная масса, бурение, ВВ
 const XM_RING_ORDER = ['capex','profit','rev','cost','rock','drill','vv'];
-const XM_CAPEX_LINES = [['design','Проектирование'],['build','Строительные работы'],['equip','Оборудование'],['tech','Техника']];
+const XM_CAPEX_LINES = [['design','Проектирование'],['build','Строительные работы'],['equip','Оборудование'],['tech','Техника'],['rail','Ж/д тупик']];
 const XM_PROD = [['bulk','Наливная'],['anfo','ANFO'],['patr','Патроны']];
 function renderExplosivesMetrics(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю показатели…</div>';
@@ -6896,6 +6896,10 @@ const EXPL_SITES = [
   ['mss','Завод МСС','Завод ВВ','Астана · наливная эмульсия, ANFO, патроны']
 ];
 const EXPL_LINES = [['design','Проектирование'],['build','Строительные работы'],['equip','Оборудование'],['tech','Техника']];
+// Хромтау: свой ж/д тупик под приём матрицы с МСС (Кайрат, 11.12.2026)
+const EXPL_EXTRA = { hromtau:[['rail','Ж/д тупик']] };
+const EXPL_LINES_OF = k=> EXPL_LINES.concat(EXPL_EXTRA[k]||[]);
+const EXPL_LINES_ALL = EXPL_LINES.concat([['rail','Ж/д тупик']]);
 const EXPL_MARKET = [['build_q','строительные карьеры',''],['ore_q','горнорудные карьеры',''],['rock_m3','горная масса','млн м³ в год'],['vv_t','потребность в ВВ','тыс. т в год']];
 function renderExplosivesEcon(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
@@ -6933,8 +6937,8 @@ function renderExplosivesEcon(panel, slug){
       </div></div>`;
   };
   const drawDash = ()=>{
-    const per = EXPL_SITES.map(([k,n,tag,sub])=>{ const s=site(k); const lines=EXPL_LINES.map(([f,l])=>[l,num(s[f])]); return { k,n,tag,sub,s,lines, inv:sumOrNull(lines.map(x=>x[1])), prog:{def:num(s.eq_def),all:num(s.eq_all)} }; });
-    const totLines = EXPL_LINES.map(([f,l],i)=>[l, sumOrNull(per.map(p=>p.lines[i][1]))]);
+    const per = EXPL_SITES.map(([k,n,tag,sub])=>{ const s=site(k); const lines=EXPL_LINES_OF(k).map(([f,l])=>[l,num(s[f])]); return { k,n,tag,sub,s,lines, inv:sumOrNull(lines.map(x=>x[1])), prog:{def:num(s.eq_def),all:num(s.eq_all)} }; });
+    const totLines = EXPL_LINES_ALL.map(([f,l])=>[l, sumOrNull(per.map(p=>num(p.s[f])))]);
     const totInv = sumOrNull(per.map(p=>p.inv));
     const totProg = { def:sumOrNull(per.map(p=>p.prog.def)), all:sumOrNull(per.map(p=>p.prog.all)) };
     const got = num(V().inv_got);
@@ -6965,7 +6969,7 @@ function renderExplosivesEcon(panel, slug){
     panel.innerHTML = `<div>${topBar()}
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px">
         ${EXPL_SITES.map(([k,n])=>{ const s=site(k); return block(k,n,
-          EXPL_LINES.map(([f,l])=>row(l,fld(k,f,s[f]),'млн ₸')).join('')+
+          EXPL_LINES_OF(k).map(([f,l])=>row(l,fld(k,f,s[f]),'млн ₸')).join('')+
           row('Позиций оборудования и техники определено',fld(k,'eq_def',s.eq_def,null,70),'')+
           row('Позиций всего',fld(k,'eq_all',s.eq_all,null,70),'')+
           row('Старт строительства',fld(k,'start',s.start,'date',150),'')); }).join('')}
@@ -6974,7 +6978,7 @@ function renderExplosivesEcon(panel, slug){
         ${block('market','Заказчики западного региона', EXPL_MARKET.map(([f,l,u])=>row(l[0].toUpperCase()+l.slice(1),fld('market',f,m[f]),u||'шт.')).join(''))}
         ${block('inv','Инвестиции', row('Получено инвестиций',fld('inv','inv_got',V().inv_got),'млн ₸'))}
       </div>
-      <div style="font-size:12px;color:var(--fg-muted);margin-top:10px">Дашборд берёт цифры отсюда. Инвестиции участка = проектирование + стройработы + оборудование + техника. Пустое поле на дашборде — «—».</div></div>`;
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:10px">Дашборд берёт цифры отсюда. Инвестиции участка = сумма строк участка (проектирование, стройработы, оборудование, техника; у Хромтау ещё ж/д тупик). Пустое поле на дашборде — «—».</div></div>`;
     bindTop();
     panel.querySelectorAll('[data-save]').forEach(btn=>btn.onclick=()=>{ const k=btn.dataset.save, card=panel.querySelector(`[data-blk="${k}"]`);
       const v=JSON.parse(JSON.stringify(V())); v.sites=v.sites||{}; v.market=v.market||{};
