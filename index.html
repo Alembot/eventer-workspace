@@ -7681,23 +7681,23 @@ const FP_ADD={n:40,cy:120,sl:20,ni:2,pr:100000,oc:50,cn:60,cp:150000,co:40,an:8,
 function fpAdP(asm){ const x=(asm&&asm.ad)||{}; const g=k=>(x[k]!=null&&x[k]!=='')?+x[k]:FP_ADD[k]; const o={m:Object.assign({},FP_ADD.m,x.m||{})}; ['n','cy','sl','ni','pr','oc','cn','cp','co','an','ap','ao'].forEach(k=>o[k]=g(k)); o.sa=Math.max(0,(o.sl>0?Math.floor(o.cy/o.sl):0)-o.ni); return o; }
 function fpAdArena(asm,dd){ const A=fpAdP(asm); return A.an*A.ap*A.ao/100*dd; }
 function fpAdSeason(asm,sn){ const A=fpAdP(asm), m=+A.m[sn]||0; return (A.n*A.sa*A.pr*A.oc/100 + A.cn*A.cp*A.co/100)*m; }
-const FP_NT_TYPES=['Фестиваль','Церемония','Ивент'];
+const FP_NT_TYPES=['Фестиваль 2 дня','Ивент','Уикенд'];
 const FP_NT_DEF={ tech:{
-  'Фестиваль':{sound:2000000,light:2000000,video:1500000,bl:500000,sfx:2000000,rig:1000000,lift:300000,stage:3000000,crew:1500000,power:1500000,stream:1000000},
-  'Церемония':{sound:500000,light:800000,video:500000,bl:0,sfx:3000000,rig:300000,lift:150000,stage:1500000,crew:700000,power:600000,stream:500000},
-  'Ивент':{sound:0,light:100000,video:0,bl:100000,sfx:0,rig:0,lift:50000,stage:0,crew:300000,power:300000,stream:0} },
+  'Фестиваль 2 дня':{sound:2000000,light:2000000,video:1500000,bl:500000,sfx:2000000,rig:1000000,lift:300000,stage:3000000,crew:1500000,power:1500000,stream:1000000},
+  'Ивент':{sound:500000,light:800000,video:500000,bl:0,sfx:3000000,rig:300000,lift:150000,stage:1500000,crew:700000,power:600000,stream:500000},
+  'Уикенд':{sound:0,light:100000,video:0,bl:100000,sfx:0,rig:0,lift:50000,stage:0,crew:300000,power:300000,stream:0} },
  decor:{
-  'Фестиваль':{portal:5000000,vcont:2000000,gate:3000000,artobj:4000000,photo:1500000,nav:1500000,brand:3000000,unif:2000000,rfid:6000000,print:1000000},
-  'Церемония':{portal:1500000,vcont:1000000,gate:500000,artobj:2000000,photo:500000,nav:300000,brand:1000000,unif:300000,rfid:0,print:300000},
-  'Ивент':{portal:0,vcont:200000,gate:0,artobj:500000,photo:300000,nav:100000,brand:200000,unif:0,rfid:0,print:100000} } };
+  'Фестиваль 2 дня':{portal:5000000,vcont:2000000,gate:3000000,artobj:4000000,photo:1500000,nav:1500000,brand:3000000,unif:2000000,rfid:6000000,print:1000000},
+  'Ивент':{portal:1500000,vcont:1000000,gate:500000,artobj:2000000,photo:500000,nav:300000,brand:1000000,unif:300000,rfid:0,print:300000},
+  'Уикенд':{portal:0,vcont:200000,gate:0,artobj:500000,photo:300000,nav:100000,brand:200000,unif:0,rfid:0,print:100000} } };
 const FP_NT_UNIT={tech:'day',decor:'event'};
 const FP_FLAG=['fp_ev_summer_05','fp_ev_summer_13'];
 const FP_AUD_DEF=[{n:'Алматы и агломерация',sh:55,ch:'Таргет, блогеры, наружка'},{n:'Рядом: Алматинская обл., Жетысу, Жамбылская',sh:10,ch:'Таргет по регионам, пакеты с трансфером'},{n:'Кыргызстан: Бишкек и Чуйская обл.',sh:10,ch:'Таргет, блогеры КР, автобусные туры'},{n:'Астана, Шымкент, другие города РК',sh:15,ch:'Пакеты: авиа или поезд + проживание'},{n:'Международные туристы и фанаты артистов',sh:10,ch:'Туроператоры, авиа, отели, фан-сообщества'}];
 const FP_MK_DEF={pf:10,pp:7,cer:5000000,ivt:1000000,fest0:3000000,sp:{content:15,tgt:30,blog:20,out:10,media:5,pr:5,land:3,btl:2,promo:5,raff:5}};
 function fpMk(asm){ const o=(asm&&asm.mk)||{}; const g=k=>(o[k]!=null&&o[k]!=='')?+o[k]:FP_MK_DEF[k]; return {pf:g('pf'),pp:g('pp'),cer:g('cer'),ivt:g('ivt'),fest0:g('fest0'),sp:Object.assign({},FP_MK_DEF.sp,o.sp||{})}; }
-function fpMkItems(asm,e,tk){ const M=fpMk(asm); let tot; if(tk>0) tot=tk*(FP_FLAG.includes(e.id)?M.pf:M.pp)/100; else if(e.type==='Церемония') tot=M.cer; else if(e.type==='Ивент') tot=M.ivt; else tot=M.fest0; const ss=Object.values(M.sp).reduce((a,v)=>a+(+v||0),0)||1; const r={}; Object.entries(M.sp).forEach(([k,v])=>{ const x=tot*(+v||0)/ss; if(x) r[k]=Math.round(x); }); return r; }
+function fpMkItems(asm,e,tk){ const M=fpMk(asm); let tot; if(tk>0) tot=tk*(FP_FLAG.includes(e.id)?M.pf:M.pp)/100; else if(e.type==='Ивент') tot=M.cer; else if(e.type==='Уикенд') tot=M.ivt; else tot=M.fest0; const ss=Object.values(M.sp).reduce((a,v)=>a+(+v||0),0)||1; const r={}; Object.entries(M.sp).forEach(([k,v])=>{ const x=tot*(+v||0)/ss; if(x) r[k]=Math.round(x); }); return r; }
 function fpDays(e){ if(e.series) return fpSerN(e)*2; if(e.start){ if(!e.end) return 1; const d=Math.round((new Date(e.end)-new Date(e.start))/86400000)+1; return d>0?d:1; } return +e.dplan||0; }
-function fpNormDay(asm,k,type){ const t=FP_NT_TYPES.includes(type)?type:'Фестиваль'; const d=(FP_NT_DEF[k]||{})[t]||{}; const o=(asm&&asm.nt&&asm.nt[k]&&asm.nt[k][t])||{}; const r={}; Object.keys(Object.assign({},d,o)).forEach(q=>{ const v=(o[q]!=null&&o[q]!=='')?+o[q]:+(d[q]||0); if(v) r[q]=v; }); return r; }
+function fpNormDay(asm,k,type){ const t=FP_NT_TYPES.includes(type)?type:'Фестиваль 2 дня'; const d=(FP_NT_DEF[k]||{})[t]||{}; const o=(asm&&asm.nt&&asm.nt[k]&&asm.nt[k][t])||{}; const r={}; Object.keys(Object.assign({},d,o)).forEach(q=>{ const v=(o[q]!=null&&o[q]!=='')?+o[q]:+(d[q]||0); if(v) r[q]=v; }); return r; }
 const FP_HR_DEF={ 'H|int':{dress:300000,cater:500000,water:50000,asec:300000,gtr:200000,amed:50000,guest:200000,oth:100000},
   'S|int':{dress:100000,cater:200000,water:20000,asec:100000,gtr:100000,amed:20000,guest:100000,oth:50000},
   'W|int':{dress:30000,cater:50000,water:10000,asec:0,gtr:30000,amed:0,guest:20000,oth:10000},
@@ -7705,9 +7705,9 @@ const FP_HR_DEF={ 'H|int':{dress:300000,cater:500000,water:50000,asec:300000,gtr
   'S|loc':{dress:25000,cater:40000,water:5000,asec:20000,gtr:20000,amed:0,guest:10000,oth:0},
   'W|loc':{dress:10000,cater:15000,water:3000,asec:0,gtr:10000,amed:0,guest:2000,oth:0} };
 const FP_HR_COLS=[['H|int','Headliner'],['S|int','Sub'],['W|int','Warm-up'],['H|loc','Headliner'],['S|loc','Sub'],['W|loc','Warm-up']];
-const FP_LUT_DEF={'Фестиваль':{H:1,S:2,W:5},'Церемония':{H:1,S:1,W:2},'Ивент':{H:0,S:1,W:2}};
+const FP_LUT_DEF={'Фестиваль 2 дня':{H:1,S:2,W:5},'Ивент':{H:1,S:1,W:2},'Уикенд':{H:0,S:1,W:2}};
 function fpHrRate(asm,t,k){ const o=asm&&asm.hrn&&asm.hrn[t]; return (o&&o[k]!=null&&o[k]!=='')?+o[k]:(FP_HR_DEF[t][k]||0); }
-function fpLut(asm,type,t){ const ty=FP_NT_TYPES.includes(type)?type:'Фестиваль'; const o=asm&&asm.lut&&asm.lut[ty]; return (o&&o[t]!=null&&o[t]!=='')?+o[t]:FP_LUT_DEF[ty][t]; }
+function fpLut(asm,type,t){ const ty=FP_NT_TYPES.includes(type)?type:'Фестиваль 2 дня'; const o=asm&&asm.lut&&asm.lut[ty]; return (o&&o[t]!=null&&o[t]!=='')?+o[t]:FP_LUT_DEF[ty][t]; }
 function fpArtistDays(asm,e,card){ const L=card&&Array.isArray(card.lu)?card.lu:[]; const r={}; FP_HR_COLS.forEach(([c])=>r[c]=0); if(L.length){ L.forEach(x=>{ const c=x.tier+'|'+(x.o==='int'?'int':'loc'); if(r[c]!=null) r[c]+=(+x.n||0); }); return r; } const dd=e.series?2:fpDays(e); ['H','S','W'].forEach(t=>r[t+'|loc']=fpLut(asm,e.type,t)*dd); return r; }
 const FP_CSP_DEF={csfb:['fb',15],cstr:['tr',10],csact:['act',20]};
 function fpCsp(asm,k){ const o=asm&&asm.csp; return (o&&o[k]!=null&&o[k]!=='')?+o[k]:FP_CSP_DEF[k][1]; }
@@ -7809,14 +7809,14 @@ function fpTmParts(asm,cx,guests){ const T=fpTm(asm), maf=fpCxItem(cx,'c07_1'), 
    ['Санитарная обработка (подряд)',T.sanM*12+T.tick,`${fm(T.sanM)} ₸ × 12 мес + клещи ${fm(T.tick)} ₸`]]; }
 function fpTmCost(asm,cx,guests){ return fpTmParts(asm,cx,guests).reduce((q,p)=>q+p[1],0); }
 function fpStHeads(asm,e){ const ti=fpStIx(e); const g=Math.max(+e.d1||0,+e.d2||0,+e.d3||0)/1000; let n=0; FP_ITEMS.staff.forEach(([q])=>{ if(q==='meal'||(q==='ctrl'&&e.entry==='Бесплатный')) return; const S=fpSt(asm,q); n+=Math.max(0,Math.ceil(S.f[ti]+S.k[ti]*g)-(S.st||0)); }); return n; }
-const FP_ST_COLS=['Фестиваль','Церемония','Ивент','Флагман'];
-function fpStIx(e){ return FP_FLAG.includes(e.id)?3:Math.max(0,FP_NT_TYPES.indexOf(e.type)); }
+const FP_ST_COLS=['Фестиваль 2 дня','Ивент','Уикенд','Фестиваль 3 дня'];
+function fpStIx(e){ return (FP_FLAG.includes(e.id)||e.type==='Фестиваль 3 дня')?3:Math.max(0,FP_NT_TYPES.indexOf(e.type)); }
 function fpSt(asm,q){ const d=FP_ST_DEF[q]||{}; const o=(asm&&asm.stn&&asm.stn[q])||{}; const f=(d.f||[0,0,0,0]).map((v,i)=>(o.f&&o.f[i]!=null&&o.f[i]!=='')?+o.f[i]:v); const dk=Array.isArray(d.k)?d.k:[d.k||0,d.k||0,d.k||0,d.k||0]; const k=dk.map((v,i)=>Array.isArray(o.k)?((o.k[i]!=null&&o.k[i]!=='')?+o.k[i]:v):((o.k!=null&&o.k!==''&&i<3)?+o.k:v)); return {f, k, r:(o.r!=null&&o.r!=='')?+o.r:(d.r||0), st:(o.st!=null&&o.st!=='')?+o.st:(d.st||0)}; }
 function fpGuestsDay(e){ if(e.series) return fpSerBase(e)/2; const n=Math.max(1,Math.min(3,fpDays(e)||1)); return [1,2,3].slice(0,n).reduce((a,k)=>a+(+e['d'+k]||0),0)/n; }
 function fpNormItems(asm,e,k,card){ if(k==='evo') return fpEvoItems(asm,e); if(k==='staff'){ const ti=fpStIx(e); const dd=e.series?2:fpDays(e); const g=fpGuestsDay(e)/1000; const r={}; let ppl=0; FP_ITEMS.staff.forEach(([q])=>{ if(q==='meal'||(q==='ctrl'&&e.entry==='Бесплатный')) return; const S=fpSt(asm,q); const n=Math.max(0,Math.ceil(S.f[ti]+S.k[ti]*g)-(S.st||0)); ppl+=n; const v=n*S.r*dd; if(v) r[q]=v; }); const m=ppl*fpSt(asm,'meal').r*dd; if(m) r.meal=m; return r; }
   if(k==='hr'){ const ad=fpArtistDays(asm,e,card); const r={}; FP_ITEMS.hr.forEach(([q])=>{ const v=FP_HR_COLS.reduce((a,[c])=>a+ad[c]*fpHrRate(asm,c,q),0); if(v) r[q]=v; }); return r; }
   if(!FP_NT_DEF[k]) return null; const dd=FP_NT_UNIT[k]==='event'?1:(e.series?2:fpDays(e)); const D=fpNormDay(asm,k,e.type); const r={}; Object.entries(D).forEach(([q,v])=>r[q]=v*dd); return r; }
-function fpRank(e){ return ({'Церемония':0,'Фестиваль':1,'Ивент':2})[e.type]??1; }
+function fpRank(e){ return ({'Ивент':0,'Фестиваль 3 дня':1,'Фестиваль 2 дня':1,'Уикенд':2})[e.type]??1; }
 function fpSerW(e){ return Array.isArray(e.wk)?e.wk:[]; }
 function fpSerN(e){ const W=fpSerW(e); return W.length||(+e.cnt||0); }
 function fpSerBase(e){ return (+e.d1||0)+(+e.d2||0); }
@@ -8026,7 +8026,7 @@ function fpAsm(body, slug, mode){
         <table style="border-collapse:collapse;font-size:13px;width:100%;margin-top:8px"><tr><th style="${th}">₸ за день</th>${FP_NT_TYPES.map(t=>`<th style="${th}">${t}</th>`).join('')}</tr>${[['liab','Гражданская ответственность перед гостями'],['equip','Оборудование и груз']].map(([k,l])=>`<tr><td style="${TD}">${l}</td>${[0,1,2].map(i=>`<td style="${TD}">${ii(`data-in="${k}|${i}"`,I[k][i])}</td>`).join('')}</tr>`).join('')}</table></div>`; })()+
       (()=>{ const M=fpMk(A); const mi=(k,v,w)=>`<input type="number" step="any" data-mk="${k}" value="${v}" style="${IN};width:${w||110}px"/>`;
         return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Маркетинг событий</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-        <div>${R('Флагманы, % от билетов',mi('pf',M.pf,70))}${R('Платные события, % от билетов',mi('pp',M.pp,70))}${R('Фестиваль без билетов, ₸',mi('fest0',M.fest0))}${R('Церемония, ₸',mi('cer',M.cer))}${R('Ивент, ₸ за уикенд',mi('ivt',M.ivt))}</div>
+        <div>${R('Фестивали 3 дня, % от билетов',mi('pf',M.pf,70))}${R('Платные события, % от билетов',mi('pp',M.pp,70))}${R('Фестиваль 2 дня без билетов, ₸',mi('fest0',M.fest0))}${R('Ивент без билетов, ₸',mi('cer',M.cer))}${R('Уикенд, ₸ за уикенд',mi('ivt',M.ivt))}</div>
         <div><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${th}">Канал</th><th style="${th}">Доля, %</th></tr>${FP_ITEMS.mkt.map(([k,l])=>`<tr><td style="${TD}">${esc(l)}</td><td style="${TD}"><input type="number" step="any" data-mks="${k}" value="${M.sp[k]||0}" style="${IN};width:100%;min-width:56px"/></td></tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${Object.values(M.sp).reduce((q,v)=>q+(+v||0),0)}%</td></tr></table></div></div></div>`; })()+
       (()=>{ const AU=Array.isArray(A.aud)&&A.aud.length?A.aud:FP_AUD_DEF; const FL=FP_FLAG.map(id=>{ const ev=asmEvs.find(x=>x.id===id)||{}; const f=asmFin[id]||{}; const tf=f.tf||{}; return {n:ev.name||id, pq:Math.round((+tf.cap||50000)*((tf.ps!=null&&tf.ps!=='')?+tf.ps:80)/100)}; });
         const tot=AU.reduce((q,x)=>q+(+x.sh||0),0);
@@ -8315,7 +8315,7 @@ function fpCards(body, slug){
 function fpCalendar(body, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const SEAS = [['summer','Лето 2028 · май – октябрь'],['winter','Зима 2028–29 · декабрь – февраль'],['spring','Весна 2029 · Nauryz Park (22 марта – 22 апреля)']];
-  const TYPES = ['Фестиваль','Церемония','Ивент'];
+  const TYPES = ['Фестиваль 3 дня','Фестиваль 2 дня','Уикенд','Ивент'];
   const MG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   const dR=(a,b)=>{ if(!a) return '—'; const [y1,m1,d1]=a.split('-').map(Number); if(!b||b===a) return `${d1} ${MG[m1-1]}`; const [y2,m2,d2]=b.split('-').map(Number); return m1===m2?`${d1}–${d2} ${MG[m1-1]}`:`${d1} ${MG[m1-1]} – ${d2} ${MG[m2-1]}`; };
   const ENTRY = ['Платный','Бесплатный','Гибрид'];
@@ -8344,7 +8344,7 @@ function fpCalendar(body, slug){
         const sl=x=>x[1].split(' · ')[0];
         const G=real.map((x,ix)=>[sl(x),sb(x[0]),SC[ix%3]]), E=real.map((x,ix)=>[sl(x),nEv(by(x[0])),SC[ix%3]]);
         const isF=e=>FP_FLAG.includes(e.id);
-        const TY=[['Флагманы',all.filter(e=>!e.series&&isF(e)).length,TC[0]],['Фестивали',all.filter(e=>!e.series&&e.type==='Фестиваль'&&!isF(e)).length,TC[1]],['Церемонии',all.filter(e=>!e.series&&e.type==='Церемония').length,TC[2]],['Ивенты (уикенды)',all.filter(e=>e.series).reduce((a,e)=>a+fpSerN(e),0)+all.filter(e=>!e.series&&e.type==='Ивент').length,TC[3]]];
+        const TY=[['Фестивали 3 дня',all.filter(e=>!e.series&&isF(e)).length,TC[0]],['Фестивали 2 дня',all.filter(e=>!e.series&&e.type==='Фестиваль 2 дня'&&!isF(e)).length,TC[1]],['Ивенты',all.filter(e=>!e.series&&e.type==='Ивент').length,TC[2]],['Уикенды',all.filter(e=>e.series).reduce((a,e)=>a+fpSerN(e),0)+all.filter(e=>!e.series&&e.type==='Уикенд').length,TC[3]]];
         return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px">${ring('Гости',G,fm(totB),'за 2028–2029')}${ring('События',E,nEv(all),`за год · ${totDays} дней`)}${ring('Типы событий',TY,nEv(all),'событий')}</div>`; })()}</div>
 
       ${SEAS.map(([k,l])=>{ const list=by(k); return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="display:flex;gap:22px;align-items:baseline;flex-wrap:wrap">${admin?`<button class="btn ghost" data-add="${k}" style="padding:4px 10px;font-size:12.5px">+ Событие</button>`:''}<span style="font-size:14px">Событий: <b style="font-size:20px">${list.reduce((a,e)=>a+(e.series?fpSerN(e):1),0)}</b></span><span style="font-size:14px">Дней с мероприятиями: <b style="font-size:20px">${sd(k)}</b></span><span style="font-size:14px">Гостей: <b style="font-size:26px">${fm(sb(k))}</b></span></span></div>
@@ -8358,7 +8358,7 @@ function fpCalendar(body, slug){
         </div>`; }).join('')}`;
     body.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>db.collection('fp_events').doc(el.dataset.id).update({[el.dataset.f]:el.dataset.num?(+el.value||0):el.value}).catch(()=>alert('Не сохранилось')));
     body.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{ if(confirm('Удалить событие?')) db.collection('fp_events').doc(el.dataset.del).delete().catch(()=>{}); });
-    body.querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{ const k=el.dataset.add; const tp = 'Фестиваль';
+    body.querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{ const k=el.dataset.add; const tp = 'Фестиваль 2 дня';
       db.collection('fp_events').add({direction:slug,season:k,name:'',type:tp,start:k==='winter'?'2028-12-01':'',end:'',d1:0,d2:0,d3:0,entry:'',note:'',order:Date.now(),ts:Date.now()}).catch(()=>alert('Не сохранилось')); });
   }
   body.innerHTML = '<div class="empty">Загрузка…</div>';
@@ -8656,7 +8656,7 @@ function fpMoney(body, slug, mode, only){
     const e=evs.find(x=>x.id===id); if(!e) return; const i=inc(e), x=exp(e), f=fin[e.id]||{}; const {ov,close}=mkOv();
     const AS=t=>`<a href="#" data-gasm="1" style="color:#2f6fd0">Допущения → ${t}</a>`, PS=t=>`<a href="#" data-gpp="1" style="color:#2f6fd0">Паспорт → ${t}</a>`;
     const line=(l,v,sub,b)=>`<div style="${b?'font-weight:700':''}">${l}${sub?`<div style="font-size:12px;line-height:16px;color:var(--fg-muted);font-weight:400">${sub}</div>`:''}</div><div style="text-align:right;${b?'font-weight:700':''}">${fm(v)}</div>`;
-    const v=vis(e), dd=e.series?2:days(e), N=e.series?fpSerN(e):1, SER=e.series?` · типовой уикенд × ${N}`:'', ty=e.type||'Фестиваль';
+    const v=vis(e), dd=e.series?2:days(e), N=e.series?fpSerN(e):1, SER=e.series?` · типовой уикенд × ${N}`:'', ty=e.type||'Фестиваль 2 дня';
     const sn=(SEAS.find(z=>z[0]===e.season)||['',''])[1].split(' · ')[0];
     let ttl='', rows='', tot=0, note='', bg='rgba(70,140,230,.12)';
     if(kind==='inc'){ ttl='Доходы'; tot=i.total;
@@ -8673,7 +8673,7 @@ function fpMoney(body, slug, mode, only){
         hr:()=>`артисто-дни × норма на артиста · ${AS('Бытовой райдер')}`,
         decor:()=>`бюджет «${ty}» за ${e.series?'уикенд':'событие'}${SER}${e.series&&fpSerAdd(e)?' + темы '+fm(fpSerAdd(e)):''} · ${AS('Декор и оформление')}`,
         mkt:()=>{ const M=fpMk(asm); return (tix(e).tk>0?`${FP_FLAG.includes(e.id)?M.pf:M.pp}% от выручки билетов`:'фикс для бесплатного события')+SER+' · '+AS('Маркетинг событий'); },
-        staff:()=>`роли: фикс по ${FP_FLAG.includes(e.id)?'профилю «Флагман»':'типу'} + на 1 000 гостей (${fm(fpGuestsDay(e))} в день) × ставка × ${dd} дн.${SER} · ${AS('Дополнительный персонал')}`,
+        staff:()=>`роли: фикс по ${FP_FLAG.includes(e.id)?'профилю «Фестиваль 3 дня»':'типу'} + на 1 000 гостей (${fm(fpGuestsDay(e))} в день) × ставка × ${dd} дн.${SER} · ${AS('Дополнительный персонал')}`,
         ins:()=>`% от бюджета + % от гонораров + ставки × дни · ${AS('Страхование')}`,
         evo:()=>`охрана, медицина, клининг от гостей + hospitality, разрешения · ${AS('Прочие расходы')}` };
       rows=ART.map(([a,l])=>line(l,x[a],own(a)?PS('Расходы: своя расшифровка'):(src[a]?src[a]():''))).join('')
@@ -8800,13 +8800,13 @@ function fpMoney(body, slug, mode, only){
     const tile=(lab,val,extra,go)=>`<div ${go?`data-go="${go}"`:''} style="${CARD};padding:12px 14px;min-width:0;${go?LK:''}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="font-size:20px;font-weight:700;margin-top:4px;white-space:nowrap">${val}${extra?` <span style="font-size:12px;color:var(--fg-muted);font-weight:600">${extra}</span>`:''}</div></div>`;
     const small=(k,lab,val)=>`<div ${k==='capex'?'data-go="capex"':`data-dk="${k}"`} style="${CARD};padding:8px 12px;${LK}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${lab}</div><div style="font-size:18px;font-weight:700;margin-top:2px;white-space:nowrap">${val}</div></div>`;
     const nT=(L,t)=>L.filter(e=>e.type===t&&!e.series).length, nW=L=>L.filter(e=>e.series).reduce((q,e)=>q+fpSerN(e),0);
-    const EV=[['Фестивали',nT(allEv,'Фестиваль'),'#1F8A6E'],['Церемонии',nT(allEv,'Церемония'),'#C0592F'],['Ивенты (уикенды)',nW(allEv),'#2E5E9E']], EVT=EV.reduce((q,r)=>q+r[1],0);
+    const EV=[['Фестивали 3 дня',nT(allEv,'Фестиваль 3 дня'),'#8E5BB5'],['Фестивали 2 дня',nT(allEv,'Фестиваль 2 дня'),'#1F8A6E'],['Уикенды',nW(allEv),'#2E5E9E'],['Ивенты',nT(allEv,'Ивент'),'#C0592F']], EVT=EV.reduce((q,r)=>q+r[1],0);
     let acc=0; const cg=EV.map(r=>{ const f=acc; acc+=r[1]; return `${r[2]} ${EVT?f/EVT*100:0}% ${EVT?acc/EVT*100:0}%`; }).join(',');
     const dAll=sum(allEv,days);
     const evCard=`<div style="${CARD};min-width:0"><h3 style="margin:0 0 10px;font-size:16px">Всего событий: ${EVT}</h3><div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap"><div style="width:160px;height:160px;border-radius:50%;background:conic-gradient(${cg});position:relative;flex:none"><div style="position:absolute;inset:36px;border-radius:50%;background:var(--bg,#fff);display:grid;place-items:center;font-size:26px;font-weight:800">${EVT}</div></div><div style="flex:1;min-width:180px;font-size:13px">${EV.map(r=>`<div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:7px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r[2]};margin-right:8px"></span>${r[0]}</span><span><b>${r[1]}</b> <span style="color:var(--fg-muted)">${EVT?Math.round(r[1]/EVT*100):0}%</span></span></div>`).join('')}<div style="border-top:1px solid var(--border);padding-top:7px;display:flex;justify-content:space-between"><span>Дней с мероприятиями</span><b>${dAll}</b></div></div></div></div>`;
     const SP={spring:'22 марта – 22 апреля',summer:'май – октябрь',winter:'декабрь – февраль'};
     const kv=(l,v)=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:5px"><span>${l}</span><b style="white-space:nowrap">${v}</b></div>`;
-    const cnt3=L=>`<div style="display:flex;gap:16px;margin:8px 0">${[['Церемоний',nT(L,'Церемония')],['Фестивалей',nT(L,'Фестиваль')],['Ивентов',nW(L)]].map(([l,v])=>`<div style="font-size:12px;color:var(--fg-muted)">${l}<b style="display:block;font-size:20px;color:var(--fg)">${v}</b></div>`).join('')}</div>`;
+    const cnt3=L=>`<div style="display:flex;gap:16px;margin:8px 0">${[['Фестивалей 3 дня',nT(L,'Фестиваль 3 дня')],['Фестивалей 2 дня',nT(L,'Фестиваль 2 дня')],['Уикендов',nW(L)],['Ивентов',nT(L,'Ивент')]].map(([l,v])=>`<div style="font-size:12px;color:var(--fg-muted)">${l}<b style="display:block;font-size:20px;color:var(--fg)">${v}</b></div>`).join('')}</div>`;
     const seaCards=real.map(x=>{ const L=allEv.filter(e=>e.season===x[0]); const R=I.filter(r=>r.e.season===x[0]); const a=R.reduce((q,r)=>q+r.i.total,0), b2=R.reduce((q,r)=>q+r.x.total,0); return `<div style="${CARD};min-width:0"><h4 style="margin:0 0 2px;font-size:15px">${esc(x[1].split(' · ')[0])}</h4><div style="font-size:12px;color:var(--fg-muted)">${SP[x[0]]||''}</div>${cnt3(L)}${kv('Гостей',fm(R.reduce((q,r)=>q+r.v,0)))}${kv('Доходы',fmM(a))}${kv('Прибыль',fmM(a-b2))}</div>`; }).join('');
     const DEPN={}; hrD.forEach(d=>{ if(d.deputy) DEPN[d.deputy]=(DEPN[d.deputy]||0)+1; });
     const depRows=Object.entries(DEPN).map(([rid,n])=>{ const r=hrR.find(x=>x.id===rid); const nm=r?String(r.name||'').replace(/^Руководитель\s+департамента/i,'Департамент'):'—'; return [nm?nm[0].toUpperCase()+nm.slice(1):'—',n]; }).sort((x,y)=>y[1]-x[1]);
@@ -9969,7 +9969,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612110805';
+const APP_VERSION = '202612110830';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
