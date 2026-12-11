@@ -7751,6 +7751,7 @@ function fpRing(rows,cTop,cSub,opt){ opt=opt||{}; const R=rows.filter(r=>r[1]>0)
   const leg=rows.map(r=>`<div ${r[4]?r[4]:''} style="display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;${r[4]?'cursor:pointer':''}"><span style="min-width:0;flex:1 1 auto;line-height:1.3"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r[2]};margin-right:7px"></span>${r[0]}</span><span style="white-space:nowrap;flex:none"><b>${r[3]!=null?r[3]:Math.round(r[1]).toLocaleString('ru-RU')}</b>${T&&!opt.noPct?` <span style="color:var(--fg-muted)">${Math.round(r[1]/T*100)}%</span>`:''}</span></div>`).join('');
   return `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="width:${D}px;height:${D}px;border-radius:50%;background:conic-gradient(${st});position:relative;flex:none"><div style="position:absolute;inset:${W}px;border-radius:50%;background:var(--bg,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4px"><div style="font-size:${cfs}px;font-weight:800;line-height:1.1;white-space:nowrap;color:${opt.cCol||'inherit'}">${cTop}</div><div style="font-size:11px;color:var(--fg-muted);margin-top:2px">${cSub||''}</div></div></div><div style="flex:1 1 170px;max-width:300px;min-width:0;font-size:13px">${leg}${opt.after||''}</div></div>`; }
 function fpWc(asm){ if(asm&&Array.isArray(asm.wcParts)&&asm.wcParts.length) return asm.wcParts.reduce((q,x)=>q+(+x.usd||0),0); return (asm&&asm.wc!=null)?+asm.wc:0; }
+function fpSpRound(v){ v=+v||0; if(v<=0) return 0; const st=v<=20e6?5e6:10e6; return Math.ceil(v/st-1e-9)*st; }
 function fpCxTotal(cx){ if(!cx||!Array.isArray(cx.items)) return 0; return cx.items.reduce((q,it)=>{ const pr=+it.pr||0; const n=(it.qty===''||it.qty==null)?1:(+it.qty||0); return q+pr*n; },0); }
 function fpCxG(cx,keys){ if(!cx||!Array.isArray(cx.items)) return 0; return cx.items.filter(it=>keys.some(k=>it.g===k||it.id===k||(k.length===1&&String(it.g||'').startsWith(k)))).reduce((q,it)=>{ const pr=+it.pr||0; const n=(it.qty===''||it.qty==null)?1:(+it.qty||0); return q+pr*n; },0); }
 const FP_OH={
@@ -8433,7 +8434,7 @@ function fpMoney(body, slug, mode, only){
     r.act=0; r.actcg=0; actList(e).forEach(a=>{ const q=v*a.sh/100*a.ck; r.act+=q; r.actcg+=q*a.cg/100; });
     r.spbase=ART.reduce((q,a)=>q+xval(e,a[0]),0)*(1+cpOf(e)/100); r.spcov=false;
     const fl7=['fp_ev_summer_05','fp_ev_summer_13'];
-    r.sp=Array.isArray(f.sps)?f.sps.reduce((q,c)=>q+(+c.amt||0)*(c.qty===''||c.qty==null?1:(+c.qty||0)),0):((+f.sp>0)?+f.sp:(e.entry==='Бесплатный'?r.spbase*((asm&&asm.spFree!=null&&asm.spFree!=='')?+asm.spFree:100)/100:(fl7.includes(e.id)?((asm&&asm.spFlag!=null&&asm.spFlag!=='')?+asm.spFlag:100000000):0)));
+    r.sp=Array.isArray(f.sps)?f.sps.reduce((q,c)=>q+(+c.amt||0)*(c.qty===''||c.qty==null?1:(+c.qty||0)),0):((+f.sp>0)?+f.sp:(e.entry==='Бесплатный'?fpSpRound(r.spbase*((asm&&asm.spFree!=null&&asm.spFree!=='')?+asm.spFree:100)/100):(fl7.includes(e.id)?((asm&&asm.spFlag!=null&&asm.spFlag!=='')?+asm.spFlag:100000000):0)));
     r.adv=adsL().filter(a=>a.where===e.id).reduce((q,a)=>q+(+a.sold||0)*(+a.price||0),0);
     { const sd=evs.filter(x=>x.season===e.season).reduce((q,x)=>q+days(x),0); r.advp=sd?fpAdSeason(asm,e.season)*days(e)/sd:0; r.adva=fpAdArena(asm,days(e)); r.adv+=r.advp+r.adva; }
     const PK=A(e.season,'pk'); r.pk=(+PK[1]>0)?v*(+PK[0]||0)/100/(+PK[1])*(+PK[2]||0):0;
@@ -8662,7 +8663,7 @@ function fpMoney(body, slug, mode, only){
     let ttl='', rows='', tot=0, note='', bg='rgba(70,140,230,.12)';
     if(kind==='inc'){ ttl='Доходы'; tot=i.total;
       const tkS=i.tk?(f.tmode==='fest'?PS('Доходы: конструктор билетов'):PS('Доходы: сетка билетов'))+` · ${fm(i.tq)} билетов × ${fm(i.tq?i.tk/i.tq:0)} ₸`:'вход свободный';
-      const spS=Array.isArray(f.sps)?PS(`Доходы: спонсоры (${f.sps.length})`):(e.entry==='Бесплатный'?AS('Билеты и спонсорство')+` · ${(asm&&asm.spFree!=null)?asm.spFree:100}% расходов события`:(FP_FLAG.includes(e.id)?AS('Билеты и спонсорство')+' · спонсорство флагмана по умолчанию':'нет'));
+      const spS=Array.isArray(f.sps)?PS(`Доходы: спонсоры (${f.sps.length})`):(e.entry==='Бесплатный'?AS('Билеты и спонсорство')+` · ${(asm&&asm.spFree!=null)?asm.spFree:100}% расходов события, округление вверх: до 20 млн — до 5 млн, выше — до 10 млн`:(FP_FLAG.includes(e.id)?AS('Билеты и спонсорство')+' · спонсорство флагмана по умолчанию':'нет'));
       const cm=k=>{ const [sh,ck]=Ao(e,k); return `${fm(v)} гостей × ${sh}% × чек ${fm(ck)} ₸ · `+(isOv(e,k)?PS('своё значение'):AS(k==='fb'?'Еда и напитки':'Торговля и мерч')+' ('+sn+')'); };
       const PK=A(e.season,'pk');
       rows=line('Билеты',i.tk,tkS)+line('Спонсорство',i.sp,spS)+line('Еда и напитки',i.fb,cm('fb'))+line('Торговля и мерч',i.tr,cm('tr'))+line('Платные активности',i.act,`${fm(v)} гостей × список активностей сезона · ${isOv(e,'act')?PS('своё значение'):'Коммерция → Платные активности'}`)
@@ -8699,7 +8700,7 @@ function fpMoney(body, slug, mode, only){
     const e=evs.find(x=>x.id===id); if(!e) return; const f=fin[id]||{}, v=vis(e), isT=kind==='tk';
     const {ov,close}=mkOv(); const BI=IN+';font-size:14px;padding:5px 6px';
     const SPT=['Титульный','Генеральный','Официальный'];
-    let cur; const cv={on:false}; const base=inc(e).spbase; const FREE=e.entry==='Бесплатный'; const FL7=['fp_ev_summer_05','fp_ev_summer_13'].includes(e.id); const dflt=t=>FREE?Math.round(base*({'Титульный':.5,'Генеральный':.3,'Официальный':.2}[t]||0)):(SPP[t]||0);
+    let cur; const cv={on:false}; const base=inc(e).spbase; const FREE=e.entry==='Бесплатный'; const FL7=['fp_ev_summer_05','fp_ev_summer_13'].includes(e.id); const dflt=t=>FREE?fpSpRound(base*({'Титульный':.5,'Генеральный':.3,'Официальный':.2}[t]||0)):(SPP[t]||0);
     const ZONES=[{k:'z1',name:'Platinum',cap:2200,pct:80,pr:121000},{k:'z2',name:'VIP',cap:5200,pct:80,pr:97500},{k:'z3',name:'Admission+',cap:8600,pct:80,pr:58500},{k:'z4',name:'General Admission',cap:14000,pct:80,pr:39000}];
     if(isT){ cur=Array.isArray(f.tc)&&f.tc.length?f.tc.map(c=>Object.assign({},c)):ZONES.map(z=>Object.assign({},z)); }
     else { cur=Array.isArray(f.sps)?f.sps.map(c=>Object.assign({},c)):((+f.sp>0)?[{k:'s1',name:'Спонсорство',type:SPT[0],amt:+f.sp}]:SPT.map((t,q)=>({k:'s'+(q+1),name:'',type:t,amt:dflt(t),qty:(FREE||FL7)?1:0}))); }
@@ -9993,7 +9994,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612110850';
+const APP_VERSION = '202612110905';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
