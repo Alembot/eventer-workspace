@@ -7951,7 +7951,7 @@ function fpAsm(body, slug, mode){
   let asmEvs=[], asmFin={};
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   if(!isAdmin()){ body.innerHTML='<div class="card"><div class="empty">Раздел доступен только владельцу</div></div>'; return; }
-  const SEAS=[['spring','Весна'],['summer','Лето'],['winter','Зима']];
+  const SEAS=[['summer','Лето'],['winter','Зима'],['spring','Весна']];
   const TIERS=[['H','Headliner'],['S','Sub-Headliner'],['W','Warm-up']];
   const GN={art:'Гонорар артистов (landed)',tech:'Технический райдер',hr:'Бытовой райдер',decor:'Декор и оформление',mkt:'Маркетинг',staff:'Дополнительный персонал',csfb:'Персонал: еда и напитки',cstr:'Персонал: торговля и мерч',csact:'Персонал: платные активности',ins:'Страхование',evo:'Прочие расходы'};
   const DEF={ spring:{fb:[40,5000],tr:[14,5900],pk:[30,3,1000]}, summer:{fb:[50,7500],tr:[16,7600],pk:[30,3,1500]}, winter:{fb:[60,5000],tr:[24,11750],pk:[30,3,1000]} };
@@ -8101,7 +8101,7 @@ function fpCards(body, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const fm = n=>Math.round(+n||0).toLocaleString('ru-RU');
   if(!isAdmin()){ body.innerHTML='<div class="card"><div class="empty">Раздел доступен только владельцу</div></div>'; return; }
-  const SEAS = [['spring','Весна 2028 · Nauryz Park'],['summer','Лето 2028'],['winter','Зима 2028–29']];
+  const SEAS = [['summer','Лето 2028'],['winter','Зима 2028–29'],['spring','Весна 2029 · Nauryz Park']];
   const TIERS = [['H','Headliner'],['S','Sub-Headliner'],['W','Warm-up']];
   const ORIG = [['loc','Локальный'],['int','Международный']];
   const IN='padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;font:inherit;box-sizing:border-box';
@@ -8314,7 +8314,7 @@ function fpCards(body, slug){
 }
 function fpCalendar(body, slug){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const SEAS = [['spring','Весна 2028 · Nauryz Park (22 марта – 23 апреля)'],['summer','Лето 2028 · май – октябрь'],['winter','Зима 2028–29 · декабрь – февраль']];
+  const SEAS = [['summer','Лето 2028 · май – октябрь'],['winter','Зима 2028–29 · декабрь – февраль'],['spring','Весна 2029 · Nauryz Park (22 марта – 22 апреля)']];
   const TYPES = ['Фестиваль','Церемония','Ивент'];
   const MG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   const dR=(a,b)=>{ if(!a) return '—'; const [y1,m1,d1]=a.split('-').map(Number); if(!b||b===a) return `${d1} ${MG[m1-1]}`; const [y2,m2,d2]=b.split('-').map(Number); return m1===m2?`${d1}–${d2} ${MG[m1-1]}`:`${d1} ${MG[m1-1]} – ${d2} ${MG[m2-1]}`; };
@@ -8381,7 +8381,7 @@ function renderCommerce(panel, slug){
 
 function fpMoney(body, slug, mode, only){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const SEAS = [['spring','Весна 2028 · Nauryz Park'],['summer','Лето 2028'],['winter','Зима 2028–29']];
+  const SEAS = [['summer','Лето 2028'],['winter','Зима 2028–29'],['spring','Весна 2029 · Nauryz Park']];
   const STR = [['act','Платные активности и прокат'],['fb','Еда и напитки'],['tr','Торговля и мерч (киоски)']];
   const SKEY = {fb:'csfb',tr:'cstr',act:'csact'};
   const ART = [['art','Гонорар артистов (landed)'],['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['evo','Прочие расходы']];
@@ -9969,7 +9969,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612102040';
+const APP_VERSION = '202612110805';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
