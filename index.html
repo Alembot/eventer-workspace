@@ -9301,7 +9301,7 @@ function renderAfishaProduct(panel, slug){
   function draw(){
     if(document.getElementById('panel')!==panel) return;
     window.__afpSub=sub;
-    panel.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:12px">${[['db','База'],['src','Источники'],['vitrina','Витрина'],['robots','Роботы'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-s="${k}" style="padding:6px 14px;${sub===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}</div><div id="afpBody"></div>`;
+    panel.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:12px">${[['db','База'],['vitrina','Витрина'],['src','Источники'],['robots','Роботы'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-s="${k}" style="padding:6px 14px;${sub===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}</div><div id="afpBody"></div>`;
     panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; draw(); });
     const body=panel.querySelector('#afpBody');
     if(sub==='dir'){ body.innerHTML='<div id="dirA"></div><div id="dirB" style="margin-top:12px;max-width:1150px"></div>'; renderAfishaDash(body.querySelector('#dirA'), slug, { view:'dir', embed:true, part:'product' });
@@ -10316,7 +10316,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122001';
+const APP_VERSION = '202612122002';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
