@@ -2976,7 +2976,7 @@ function render(){
 const EXPL_PEOPLE = [{name:'Даурен Ахметов',email:'ads.akhmetov@gmail.com'},{name:'Нариман'},{name:'Тимур'},{name:'Кайрат'}];
 const DEPT_DIRS = ['afisha','academy'];
 const isDept = slug => DEPT_DIRS.includes(slug);
-const PROJECT_ORDER = { afisha:['Афиша Фронт','Eventer DataBase','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
+const PROJECT_ORDER = { afisha:['Афиша Витрина','Афиша База данных','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
 PROJECT_ORDER.entcity = ['Проектирование','Festival Park'];
 function projectNamesFor(slug, names){ const o=PROJECT_ORDER[slug]||[]; const u=[...new Set(names.filter(Boolean))]; return u.sort((a,b)=>{ const ia=o.indexOf(a), ib=o.indexOf(b); if(ia<0&&ib<0) return a.localeCompare(b,'ru'); if(ia<0) return 1; if(ib<0) return -1; return ia-ib; }); }
 const TASK_FILTERS = [['active','Активные'],['all','Все'],['overdue','Просроченные'],['postponed','Отложенные']];
@@ -6360,7 +6360,7 @@ function renderAfishaDash(panel, slug, opts){
   const TD='padding:6px 8px;border-top:1px solid var(--border);font-size:13px';
   const TH=`${TD};color:var(--fg-muted);font-weight:600;border-top:none`;
   // Допущения дашборда (07.12.2026): хранятся в Workspace, collection 'dash_assumptions'; плитки берут значения отсюда
-  const ASM_DEF = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.4,1.13,2.73], cost_m:200, team_share:50, arpu_user:1, arpu_biz:35, poster_target:90, owner_target:20, min_shelf:6 };
+  const ASM_DEF = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.17,1.19,2.79], cost_m:170, team_share:56, arpu_user:1, arpu_biz:35, poster_target:90, owner_target:20, min_shelf:6 };
   const ASM_SRC = {
     goals:'Решение «Фокус Афиши — Алматы и Астана, 3 млн пользователей за 3 года» (06.12.2026)',
     money:'Решение «Фокус Афиши — Алматы и Астана» (06.12.2026): 200 млн ₸ в год, половина команда, половина маркетинг; $1 с пользователя, $40 с партнёра',
@@ -6521,8 +6521,7 @@ function renderAfishaDash(panel, slug, opts){
       ${subs.map(d=>`<div data-sub="${lrnEsc(d.id)}" style="display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;gap:6px;align-items:center;font-size:12px;padding:3px 0;border-top:1px solid var(--border);cursor:pointer" title="${lrnEsc(SUB_ST[d.st][0]+(d.note?' · '+d.note:''))}"><span style="width:8px;height:8px;border-radius:50%;background:${SUB_ST[d.st][1]}"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lrnEsc(d.name)}</span><span style="color:var(--fg-muted);white-space:nowrap">${subAmt(d)}</span><span style="white-space:nowrap;min-width:44px;text-align:right;color:${SUB_ST[d.st][1]}">${d.st==='empty'?'баланс 0':d.st==='nodata'?'—':subDate(d)}</span></div>`).join('')||'<div style="font-size:12px;color:var(--fg-muted)">Загружаю…</div>'}
     </div>`;
     const right = `<div style="display:grid;gap:10px;align-content:start">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div data-k="money" style="${CARD};cursor:pointer;min-width:0">${lab('Деньги 2027')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(50,'#2E5E9E',38,'',9,'#1F8A6E')}<div><div style="font-size:16px;font-weight:700;line-height:1.1;white-space:nowrap">${G.costM} М ₸</div><div style="font-size:10.5px;color:var(--bad)">${fm(G.ebitdaUsd[0]*(+G.raw.fx||500))} М ₸</div></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr;gap:10px">
         <div data-k="staff" style="${CARD};cursor:pointer;min-width:0">${lab('Сотрудники')}<div style="display:flex;gap:7px;align-items:center;margin-top:4px">${ring(staffP,'var(--accent)',38,'',6)}<div><div style="font-size:17px;font-weight:700;line-height:1.1">${fT}/${aT}</div><div style="font-size:10.5px;color:var(--fg-muted)">занято</div></div></div></div>
       </div>
       <div data-k="ads" style="${CARD};cursor:pointer;opacity:.75;display:flex;justify-content:space-between;align-items:center;padding:8px 13px"><b style="font-size:13.5px">Таргет</b><span style="font-size:11.5px;color:var(--fg-muted)">CPL · охват · расход — скоро</span></div>
@@ -6546,9 +6545,8 @@ function renderAfishaDash(panel, slug, opts){
     const startTile=`<div style="${CARD};${LKB};padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center">
         <div data-k="start" style="cursor:pointer;min-width:0">${lab('Старт рекламы')}<div style="font-size:18px;font-weight:700;margin-top:3px;white-space:nowrap">${start}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${open.length?'стоп-факторов: '+open.length:''}</div></div>
         <div data-k="ready" style="cursor:pointer;display:flex;align-items:center;gap:7px;border-left:1px solid var(--border);padding-left:10px">${ring(pct==null?0:pct,lvl(pct,85,50),40,(pct==null?0:pct)+'%',6)}<div style="font-size:11px;color:var(--fg-muted);line-height:1.2">готовность<br>${doneN} из ${rows.length}</div></div></div>`;
-    const moneyStrip=`<div style="display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;grid-template-rows:auto auto;gap:8px 10px;margin-bottom:10px">
-      ${cxPay}${mt('res','Результат 2027',kUsd(e0.res),'по модели',0,e0.res<0?'var(--bad)':'var(--good)')}${mt('inc','Доходы 2027',kUsd(e0.rev),'по модели')}${mt('exp','Расходы 2027',fm(G.costM)+' М ₸','в год')}
-      ${startTile}${pft('users','Активные пользователи 2027',G.users[0],0)}${pft('biz','Партнёры 2027',G.biz[0],0)}${mt('arpu','Доход на пользователя 2027',e0.uAvg?fm(e0.rev/e0.uAvg*FX)+' ₸':'—','в год')}
+    const moneyStrip=`<div style="display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px 10px;margin-bottom:10px">
+      ${startTile}${pft('users','Активные пользователи 2027',G.users[0],0)}${pft('biz','Партнёры 2027',G.biz[0],0)}
     </div>`;
     const GR=(S.asm&&S.asm.growth)||{}, chT=(GR.channels||{});
     const CHN=[['target','Таргет'],['reels','Reels'],['bank','Банк'],['outdoor','Наружная'],['word','Сарафан']];
@@ -9336,7 +9334,7 @@ function renderAfishaProduct(panel, slug){
 // пользователи платят с года, который начинается после порога (500 тыс.), партнёры — после 10 тыс. (решение 09.12.2026).
 function renderAfishaEcon(panel, slug){
   const SUBS=[['grow','План роста'],['cards','Паспорта продуктов'],['inc','Доходы'],['exp','Расходы'],['pl','P&L'],['asm','Допущения'],['capex','CAPEX'],['dir','Справочники']];
-  const DEF={ users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.4,1.13,2.73], cost_m:200, team_share:50, arpu_user:1, arpu_biz:35, fx:500, pay_from:500000, biz_pay_from:10000 };
+  const DEF={ users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.17,1.19,2.79], cost_m:170, team_share:56, arpu_user:1, arpu_biz:35, fx:500, pay_from:500000, biz_pay_from:10000 };
   const YRS=['2027','2028','2029'];
   const CAPEX_DEF=[
     {k:'dev', name:'Разработка приложения и базы', note:'фронт, бэк, Eventer Data Base'},
@@ -9424,7 +9422,18 @@ function renderAfishaEcon(panel, slug){
     capex(){ const items=(doc&&doc.capex)||[]; const val=(k,f)=>{ const x=items.find(i=>i.k===k); return x&&x[f]!=null&&x[f]!==''?x[f]:''; }; const adm=isAdmin();
       const inp='width:110px;padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg,#fff);color:var(--fg);font:inherit;text-align:right';
       const sum=f=>items.reduce((t,i)=>t+(+i[f]||0),0);
-      return card(`<h3 style="margin:0 0 8px">CAPEX — затраты на запуск</h3>`+tbl(['Статья, тыс. ₸','Уже потрачено','Ещё до запуска','Итого'],[
+      // сводка (решение 12.12.2026: «Деньги 2027» и CAPEX с окупаемостью — в «Экономике», не на дашборде)
+      const a=A(), R=calc(), cxT=(sum('spent')+sum('plan'))*1000, cxS=sum('spent')*1000;
+      let cum=-cxT/+a.fx, payY=null; if(cxT){ for(let i=0;i<R.length;i++){ const prev=cum; cum+=R[i].res; if(cum>=0&&payY==null) payY=i+(R[i].res>0?(-prev)/R[i].res:1); } }
+      const B=(doc&&doc.budget2027)||null, team=+a.cost_m*+a.team_share/100;
+      const tile=(l,v,sub)=>`<div class="card" style="padding:10px 14px;min-width:0"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)">${l}</div><div style="font-size:21px;font-weight:700;margin-top:3px;white-space:nowrap">${v}</div><div style="font-size:11.5px;color:var(--fg-muted)">${sub}</div></div>`;
+      const top=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;max-width:1150px;margin-bottom:12px">
+        ${tile('CAPEX',cxT?fm(cxS/1e6)+' / '+fm(cxT/1e6)+' М ₸':'—','потрачено / всего до запуска')}
+        ${tile('Окупаемость',payY==null?(cxT?'позже 2029':'—'):(2027+payY).toFixed(1).replace('.',',')+' г.','CAPEX покрывается накопленным результатом')}
+        ${tile('Деньги 2027',fm(+a.cost_m)+' М ₸','расходы за год, доходов в 2027 нет')}
+        ${tile('Команда',fm(team)+' М ₸',`${a.team_share}% расходов · остальное, включая маркетинг, ${fm(+a.cost_m-team)} М ₸`)}
+      </div>${B?card(`<h3 style="margin:0 0 8px">Расходы 2027 по статьям, млн ₸</h3>`+tbl(['Статья','2027','в месяц'],[...B.map(x=>({c:[x.name,f1(+x.m),f1(+x.m/12)]})),{c:['Итого',f1(B.reduce((t,x)=>t+(+x.m||0),0)),f1(B.reduce((t,x)=>t+(+x.m||0),0)/12)],bold:1}])):''}`;
+      return top+card(`<h3 style="margin:0 0 8px">CAPEX — затраты на запуск</h3>`+tbl(['Статья, тыс. ₸','Уже потрачено','Ещё до запуска','Итого'],[
         ...CAPEX_DEF.map(c=>({c:[`${c.name}${c.note?`<div style="font-size:11.5px;color:var(--fg-muted)">${c.note}</div>`:''}`,
           adm?`<input data-cx="${c.k}" data-f="spent" type="number" value="${val(c.k,'spent')}" style="${inp}">`:fm(+val(c.k,'spent')||null),
           adm?`<input data-cx="${c.k}" data-f="plan" type="number" value="${val(c.k,'plan')}" style="${inp}">`:fm(+val(c.k,'plan')||null),
@@ -10316,7 +10325,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122002';
+const APP_VERSION = '202612122003';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
