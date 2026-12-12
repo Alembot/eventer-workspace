@@ -9150,7 +9150,7 @@ function renderAfishaProduct(panel, slug){
     const W=80, R=[42,33,24], SW=7;
     const arc=(r,p,c)=>{ const L=2*Math.PI*r; return `<circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(128,128,128,.15)" stroke-width="${SW}"/>${p?`<circle cx="48" cy="48" r="${r}" fill="none" stroke="${c}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${L*Math.min(p,100)/100} ${L}" transform="rotate(-90 48 48)"/>`:''}`; };
     const tri=o=>`<svg width="${W}" height="${W}" viewBox="0 0 96 96" style="flex:none">${K.slice(0,2).map(([k,,c],i)=>arc(R[i]-(i?3:0),o[k],c)).join('')}</svg>`; // участники — вторым планом (12.12.2026): в кольцах только события и места
-    const donut=()=>{ const tot=E.n+P.n, r=38, L=2*Math.PI*r; let off=0; return `<svg width="${W}" height="${W}" viewBox="0 0 96 96" style="flex:none"><circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(128,128,128,.15)" stroke-width="12"/>${K.slice(0,2).map(([k,,c,d])=>{ const len=tot?L*d.n/tot:0; const s=`<circle cx="48" cy="48" r="${r}" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${len} ${L}" stroke-dashoffset="${-off}" transform="rotate(-90 48 48)"/>`; off+=len; return s; }).join('')}<text x="48" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">${fm(tot)}</text></svg>`; };
+    const donut=()=>{ const tot=E.n+P.n, r=38, L=2*Math.PI*r; let off=0; return `<svg width="${W}" height="${W}" viewBox="0 0 96 96" style="flex:none"><circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(128,128,128,.15)" stroke-width="12"/>${K.slice(0,2).map(([k,,c,d])=>{ const len=tot?L*d.n/tot:0; const s=`<circle cx="48" cy="48" r="${r}" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${len} ${L}" stroke-dashoffset="${-off}" transform="rotate(-90 48 48)"/>`; off+=len; return s; }).join('')}<text x="48" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">${fm(tot+S.n)}</text></svg>`; };
     const leg=vals=>K.map(([k,l,c])=>`<div style="display:flex;justify-content:space-between;gap:6px;font-size:12px;margin-top:3px;${k==='sb'?'opacity:.55;font-size:11px;border-top:1px dashed var(--border);padding-top:3px':''}"><span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c};margin-right:5px"></span>${l}</span><b>${vals[k]}</b></div>`).join('');
     const ring=(key,t,svg,vals,hint)=>`<div data-m="${key}" style="${CARD};cursor:pointer;display:flex;gap:10px;align-items:center">${svg}<div style="flex:1;min-width:0">${lab(t)}${leg(vals)}${hint?`<div style="font-size:10.5px;color:var(--fg-muted);margin-top:4px">${hint}</div>`:''}</div></div>`;
     const p_=o=>({ev:o.ev==null?'—':o.ev+'%',pl:o.pl==null?'—':o.pl+'%',sb:o.sb==null?'—':o.sb+'%'});
@@ -9273,8 +9273,9 @@ function renderAfishaProduct(panel, slug){
   }
   draw();
   const loadStats=()=>{ st=null; err=''; if(sub==='db') draw();
-    Promise.all([rpcAt(AFL_URL,AFL_KEY,'workspace_db_stats',{p_scope:scope}), rpcAt(EDB_SC_URL,EDB_SC_KEY,'workspace_db_stats',{p_scope:scope})])
-      .then(([L,E])=>{ st=Object.assign({},L,{subjects:E.subjects}); if(sub==='db') draw(); }).catch(e=>{ err=e.message||String(e); if(sub==='db') draw(); }); };
+    const EMPTY_SB={n:0,who:0,does:0,where:0,terms:0,value:0,ready:0,fresh:0,clean:0,sg_total:0,sg_in:0,almaty:0,astana:0};
+    Promise.all([rpcAt(AFL_URL,AFL_KEY,'workspace_db_stats',{p_scope:scope}), rpcAt(EDB_SC_URL,EDB_SC_KEY,'workspace_subjects_stats',{p_scope:scope}).catch(()=>null)])
+      .then(([L,SB])=>{ st=Object.assign({},L,{subjects:SB||EMPTY_SB, sbErr:!SB}); if(sub==='db') draw(); }).catch(e=>{ err=e.message||String(e); if(sub==='db') draw(); }); };
   loadStats(); rpcAt(EDB_SC_URL,EDB_SC_KEY,'workspace_statgov_counts').then(j=>{ SGC=j||{}; }).catch(()=>{ SGC={}; });
   unsubs['afp_s']=db.collection('product_sources').where('direction','==',slug).onSnapshot(sn=>{ SRC=sn.docs.map(d=>d.data()).sort((a,b)=>(a.no||99)-(b.no||99)); if(sub==='src') draw(); },()=>{});
   rpcAt(AFL_URL,AFL_KEY,'workspace_sources_stats').then(j=>{ LIVE=j||[]; if(sub==='src') draw(); }).catch(()=>{ LIVE=[]; });
@@ -10268,7 +10269,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612121700';
+const APP_VERSION = '202612121730';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
