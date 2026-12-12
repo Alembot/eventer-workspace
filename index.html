@@ -9225,13 +9225,14 @@ function renderAfishaProduct(panel, slug){
         B.querySelectorAll('[data-ty]').forEach(el=>el.onclick=()=>showList(el.dataset.ty)); B.querySelectorAll('[data-sg]').forEach(el=>el.onclick=()=>showStat(el.dataset.sg.split(','),el.dataset.sgt)); };
       const showStat=(codes,ty)=>{ B.innerHTML='<div class="empty">Загрузка…</div>'; fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_statgov_list',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_codes:codes})}).then(r=>r.ok?r.json():[]).then(L=>{ const h=L.filter(x=>x.has_place).length;
         B.innerHTML=`<div style="margin-bottom:8px"><button class="btn ghost" id="tmBack" style="padding:4px 10px">← Типы</button> <b style="margin-left:6px">${esc(ty)} · Бюро статистики: ${L.length}, из них с карточкой места у нас: ${h}</b></div><table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)"><th style="text-align:left;padding:5px">Организация</th><th style="text-align:left;padding:5px">Адрес</th><th style="text-align:right;padding:5px">У нас</th></tr>${L.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${esc(x.name)}</td><td style="padding:5px;color:var(--fg-muted)">${esc(x.addr||'')}</td><td style="text-align:right;padding:5px;color:${x.has_place?'var(--good)':'var(--fg-muted)'}">${x.has_place?esc(x.place||'есть'):'нет места'}</td></tr>`).join('')}</table><div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Все организации из этого списка есть в базе как участники. «Нет места» — у организации нет своей карточки площадки: это может быть труппа, продюсерский центр или пропущенная площадка — проверьте глазами.</div>`; B.querySelector('#tmBack').onclick=showTypes; }); };
-      let sortK='name', sortD=1;
-      const showList=ty=>{ const L=R.places.filter(x=>x.type===ty).slice(); const v=(x,k)=>k==='fill'?x.fill:k==='ready'?(x.fill===5?1:0):k==='verified'?(x.verified||''):k==='showcase'?(x.showcase?1:0):String(x[k]||'').toLowerCase();
+      let sortK='name', sortD=1, cityF='all';
+      const showList=ty=>{ const L0=R.places.filter(x=>x.type===ty), L=L0.filter(x=>cityF==='all'||x.city===cityF).slice(); const v=(x,k)=>k==='fill'?x.fill:k==='showcase'?(x.showcase?1:0):String(x[k]||'').toLowerCase();
         L.sort((a,b)=>{ const A=v(a,sortK), B=v(b,sortK); return (A<B?-1:A>B?1:0)*sortD; });
-        const H=[['name','Название'],['address','Адрес'],['fill','Заполнено'],['ready','Готова'],['verified','Проверена'],['showcase','Витрина']];
-        B.innerHTML=`<div style="margin-bottom:8px"><button class="btn ghost" id="tmBack" style="padding:4px 10px">← Типы</button> <b style="margin-left:6px">${esc(ty)} · ${L.length}</b></div><table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)">${H.map(([k,l],i)=>`<th data-sk="${k}" style="text-align:${i<2?'left':'right'};padding:5px;cursor:pointer;white-space:nowrap">${l}${sortK===k?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
-          ${L.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px"><span data-pid="${x.id}" style="cursor:pointer;text-decoration:underline;font-weight:600">${esc(x.name)}</span></td><td style="padding:5px;color:var(--fg-muted)">${esc(x.address||'—')}</td><td style="text-align:right;padding:5px;color:${col(x.fill*20)}">${x.fill} из 5</td><td style="text-align:right;padding:5px">${x.fill===5?'<span style="color:var(--good)">да</span>':'нет'}</td><td style="text-align:right;padding:5px;color:var(--fg-muted)">${x.verified?new Date(x.verified).toLocaleDateString('ru-RU'):'—'}</td><td style="text-align:right;padding:5px">${x.showcase?'да':''}</td></tr>`).join('')}</table><div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Нажмите на заголовок колонки — сортировка по ней, на название — откроется карточка места.</div>`;
+        const H=[['name','Название'],['city','Город'],['fill','Заполнено'],['showcase','Витрина']];
+        B.innerHTML=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn ghost" id="tmBack" style="padding:4px 10px">← Типы</button> <b style="margin:0 8px 0 4px">${esc(ty)} · ${L.length}</b>${[['all','Все'],['Алматы','Алматы'],['Астана','Астана']].map(([k,l])=>`<button class="btn ghost" data-cf="${k}" style="padding:3px 10px;${cityF===k?'border-color:var(--accent);font-weight:600':''}">${l} · ${k==='all'?L0.length:L0.filter(x=>x.city===k).length}</button>`).join('')}</div><table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)">${H.map(([k,l],i)=>`<th data-sk="${k}" style="text-align:${i<2?'left':'right'};padding:5px;cursor:pointer;white-space:nowrap">${l}${sortK===k?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
+          ${L.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px"><span data-pid="${x.id}" style="cursor:pointer;text-decoration:underline;font-weight:600">${esc(x.name)}</span></td><td style="padding:5px;color:var(--fg-muted)">${esc(x.city||'—')}</td><td style="text-align:right;padding:5px;color:${col(x.fill*20)}">${x.fill} из 5</td><td style="text-align:right;padding:5px">${x.showcase?'да':''}</td></tr>`).join('')}</table><div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Нажмите на заголовок колонки — сортировка по ней, на название — откроется карточка места (адрес, дата проверки и всё остальное — там).</div>`;
         B.querySelector('#tmBack').onclick=showTypes; B.querySelectorAll('[data-sk]').forEach(el=>el.onclick=()=>{ const k=el.dataset.sk; if(sortK===k) sortD=-sortD; else { sortK=k; sortD=1; } showList(ty); });
+        B.querySelectorAll('[data-cf]').forEach(el=>el.onclick=()=>{ cityF=el.dataset.cf; showList(ty); });
         B.querySelectorAll('[data-pid]').forEach(el=>el.onclick=()=>placeCard(el.dataset.pid)); };
       showTypes();
      }).catch(e=>{ B.innerHTML=`<div class="empty">Не удалось загрузить: ${esc(e.message||e)}</div>`; });
@@ -9253,20 +9254,26 @@ function renderAfishaProduct(panel, slug){
         ${(C.events||[]).length?`<div style="margin-top:10px;font-weight:700">События места</div><ul style="margin:4px 0 0;padding-left:18px;font-size:12.5px">${C.events.map(e=>`<li>${esc(e.title)} <span style="color:var(--fg-muted)">· ${esc(e.status)}</span></li>`).join('')}</ul>`:''}`;
     }).catch(e=>{ ov.firstChild.innerHTML=`<div class="empty">Не удалось открыть карточку: ${esc(e.message||e)}</div>`; });
   }
-  let SRC=[], LIVE=null;
+  let SRC=[], LIVE=null, COV=null;
+  const CAT_ALIAS={'Рестораны, кафе и бары':'Рестораны и бары'};
   // группы источников (решение 12.12.2026): в плитке — группа и цифра, по нажатию — список. Instagram, Telegram, TikTok, Threads, Facebook — отдельно.
   const SG={ tickets:['Билетные площадки',x=>x.group==='ticket_platform',1], sites:['Сайты площадок и организаторов',x=>x.channel==='website'&&(x.group==='official_site'||x.group==='industry_site')],
     instagram:['Instagram',x=>x.channel==='instagram'], telegram:['Telegram',x=>x.channel==='telegram'], tiktok:['TikTok',x=>x.channel==='tiktok'], threads:['Threads',x=>x.channel==='threads'], facebook:['Facebook',x=>x.channel==='facebook'],
     gis:['2ГИС',x=>x.group==='map',1], catalogs:['Каталоги и гиды',x=>x.group==='catalog',1], media:['Городские медиа и паблики',x=>x.group==='city_media',1], stat:['Бюро национальной статистики',null],
     ai:['ИИ-поиск',null], olx:['OLX',x=>/olx/i.test(x.url||x.name||'')], naimi:['Naimi.kz',x=>/naimi/i.test(x.url||x.name||'')], kaspi:['Kaspi — услуги',x=>/kaspi/i.test(x.url||x.name||'')],
     market:['Маркетплейсы экскурсий',x=>/tripster|sputnik8|weatlas/i.test(x.url||x.name||'')], nature:['Природные места и маршруты',null], manual:['Подборки вручную',null] };
-  const srcList=(cat,k)=>{ const g=SG[k]; if(!g||!g[1]) return []; return (LIVE||[]).filter(x=>g[1](x)&&((x.cat||'')===cat||(g[2]&&!x.cat))); };
+  const srcList=(cat,k)=>{ const g=SG[k]; if(!g||!g[1]) return []; return (LIVE||[]).filter(x=>g[1](x)&&((x.cat||'')===cat||(x.cat||'')===CAT_ALIAS[cat]||(g[2]&&!x.cat))); };
   function srcView(){
     const tg=(t,c)=>`<span style="font-size:10px;border:1px solid var(--border);border-radius:8px;padding:0 5px;margin-left:4px;color:${c||'var(--fg-muted)'}">${t}</span>`;
-    const cards=SRC.map(d=>`<div style="${CARD}"><div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px"><b style="font-size:13.5px">${d.cat}</b><span style="font-size:10.5px;color:var(--fg-muted)">${d.status||''}</span></div>
+    const covOf=c=>(COV||[]).find(x=>x.cat===c||x.cat===CAT_ALIAS[c]);
+    const gen=d=>{ if(d.cat==='Досуг дома'||d.cat==='Организовать: участники') return ''; const c=covOf(d.cat), L=(LIVE||[]); const chan=L.filter(x=>((x.cat||'')===d.cat||(x.cat||'')===CAT_ALIAS[d.cat])&&(x.channel==='telegram'||x.group==='city_media')).length;
+      const r=(l,v,h,c2)=>`<div style="display:flex;justify-content:space-between;gap:6px;font-size:12px;padding:2px 0"><span>${l}${h?`<div style="font-size:10.5px;color:var(--fg-muted)">${h}</div>`:''}</span><b style="white-space:nowrap;color:${c2||'inherit'}">${v}</b></div>`;
+      return `<div style="background:rgba(128,128,128,.07);border-radius:8px;padding:5px 8px;margin-bottom:6px"><div style="font-size:10.5px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">Генераторы событий</div>
+        ${r('Места',c?`${c.read} из ${c.ig}`:'—',c?`Instagram есть у ${c.ig} из ${c.n} мест`:'',c?col(pc(c.read,c.ig)):'')}${r('Организаторы','—','нужна разметка по категориям (№517)')}${r('Артисты','—','нужна разметка по жанрам (№517)')}${r('Каналы и медиа',String(chan),'')}${r('Государство и некоммерческие','0','нужно завести источники')}</div>`; };
+    const cards=SRC.map(d=>`<div style="${CARD}"><div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px"><b style="font-size:13.5px">${d.cat}</b><span style="font-size:10.5px;color:var(--fg-muted)">${d.status||''}</span></div>${gen(d)}
       ${(d.items||[]).map(it=>{ const g=SG[it.k]||[it.k,null]; const L=srcList(d.cat,it.k); const n=g[1]?L.length:null;
         return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;padding:2px 0;border-top:1px solid rgba(128,128,128,.12)"><span>${g[0]}${it.role?tg(it.role,/эталон/.test(it.role)?'#E8208A':''):''}</span>${n==null?'<span style="color:var(--fg-muted)">—</span>':`<b data-sl="${d.cat}|${it.k}" style="cursor:pointer;min-width:26px;text-align:right;color:${n?'var(--accent)':'var(--fg-muted)'};text-decoration:${n?'underline':'none'}">${n}</b>`}</div>`; }).join('')}</div>`).join('');
-    return `<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Карта источников: 14 категорий досуга и «Организовать». Цифра — сколько источников роботы уже читают, нажмите — откроется список. Прочерк — источник без робота (сверка, проверка, вручную). Черновик — правим голосом.</div>
+    return `<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Карта источников: 14 категорий досуга и «Организовать». Сверху — генераторы событий: сколько из них роботы читают. Ниже — группы источников: цифра — сколько уже читаем, нажмите — откроется список. Прочерк — источник без робота (сверка, проверка, вручную). Черновик — правим голосом.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${cards||'<div class="empty">Загрузка…</div>'}</div>`;
   }
   function srcModal(key){
@@ -9304,6 +9311,7 @@ function renderAfishaProduct(panel, slug){
   loadStats(); rpcAt(EDB_SC_URL,EDB_SC_KEY,'workspace_statgov_counts').then(j=>{ SGC=j||{}; }).catch(()=>{ SGC={}; });
   unsubs['afp_s']=db.collection('product_sources').where('direction','==',slug).onSnapshot(sn=>{ SRC=sn.docs.map(d=>d.data()).sort((a,b)=>(a.no||99)-(b.no||99)); if(sub==='src') draw(); },()=>{});
   rpcAt(AFL_URL,AFL_KEY,'workspace_sources_stats').then(j=>{ LIVE=j||[]; if(sub==='src') draw(); }).catch(()=>{ LIVE=[]; });
+  rpcAt(AFL_URL,AFL_KEY,'workspace_source_coverage',{p_scope:'aa'}).then(j=>{ COV=j||[]; if(sub==='src') draw(); }).catch(()=>{ COV=[]; });
   unsubs['afp_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const d=sn.docs.find(x=>x.id===slug+'_dash_assumptions'); doc=d?d.data():null; if(sub==='db') draw(); },()=>{});
 }
 
@@ -10294,7 +10302,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612121800';
+const APP_VERSION = '202612121900';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
