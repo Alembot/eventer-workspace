@@ -2926,6 +2926,7 @@ function render(){
   if(state.tab==='home' && DIR_HOME_SLUGS.includes(dir.slug)) renderDirHome(panel, dir.slug);
   else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinanceHub(panel, dir.slug);
   else if(state.tab==='sales' && dir.slug==='entcity') renderCommerce(panel, dir.slug);
+  else if(state.tab==='marketing' && dir.slug==='explosives') renderExplosivesMarket(panel, dir.slug);
   else if((state.tab==='marketing' || state.tab==='sales' || state.tab==='factory') && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug, state.tab);
   else if(state.tab==='learning' && dir.slug==='academy') renderLearning(panel, dir.slug);
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
@@ -6901,6 +6902,107 @@ const EXPL_EXTRA = { hromtau:[['rail','Ж/д тупик']] };
 const EXPL_LINES_OF = k=> EXPL_LINES.concat(EXPL_EXTRA[k]||[]);
 const EXPL_LINES_ALL = EXPL_LINES.concat([['rail','Ж/д тупик']]);
 const EXPL_MARKET = [['build_q','строительные карьеры',''],['ore_q','горнорудные карьеры',''],['rock_m3','горная масса','млн м³ в год'],['vv_t','потребность в ВВ','тыс. т в год']];
+// ===== Взрывтехнологии: Маркетинг = исследование рынка БВР (Кайрат, 12.12.2026) =====
+// Данные: dash_assumptions/explosives_market {v:{dash:{key:{v,src,asof}}, regions:{key:{...}}}}; пока документа нет — показываем стартовый срез XMK_SEED
+const XMK_WEST = ['aktobe','zko','atyrau','mangystau','kostanay'];
+const XMK_REG = [['aktobe','Актюбинская'],['zko','Западно-Казахстанская'],['atyrau','Атырауская'],['mangystau','Мангистауская'],['kostanay','Костанайская'],
+  ['akmola','Акмолинская'],['karaganda','Карагандинская'],['ulytau','Улытауская'],['pavlodar','Павлодарская'],['sko','Северо-Казахстанская'],
+  ['vko','Восточно-Казахстанская'],['abay','Абайская'],['almaty','Алматинская'],['zhetysu','Жетысуская'],['zhambyl','Жамбылская'],['turkestan','Туркестанская'],['kyzylorda','Кызылординская']];
+// Стартовый срез из открытых источников (Claude, 12.12.2026). opi — недропользователей/лицензий+контрактов ОПИ, stone — из них строительный камень (щебень), vol — щебень тыс. м³/год
+const XMK_SEED = {
+  regions:{
+    aktobe:{opi:'>56 месторождений', stone:'', vol:'', asof:'2023', src:'Казинформ: 40 компаний по 56 месторождениям ОПИ не рекультивировали', note:'Лид: Бершогырский щебзавод (ТОО «Қамқор жылу», диабаз, ДСК 250–280 т/ч, ст. Биршогыр, Шалкарский р-н)', st:'частично'},
+    kostanay:{opi:'41 контракт', stone:'8', vol:'', asof:'2019', src:'Управление природных ресурсов акимата', note:'Камень: Алюминий Казахстана (Увальненское), Адаевский КДСМ, Жол Снаб (Городищенское), Ресурс KST и др.', st:'устарело'},
+    mangystau:{opi:'25 только в Шетпе (20 контр. + 5 лиц.)', stone:'', vol:'', asof:'2025', src:'Акимат Мангистауской обл.', note:'Шетпе — главный щебёночный узел области', st:'частично'},
+    akmola:{opi:'170 месторождений в разработке', stone:'', vol:'', asof:'—', src:'Управление предпринимательства акимата', note:'Основная часть вокруг Астаны', st:'частично'},
+    karaganda:{opi:'~60', stone:'', vol:'', asof:'05.2026', src:'Акимат Карагандинской обл.', note:'75% карьеров без весов', st:'частично'},
+    vko:{opi:'32 лицензии + 8 разрешений', stone:'', vol:'', asof:'08.2025', src:'inbusiness.kz', note:'В резерве 17 месторождений строительного камня', st:'частично'},
+    zhambyl:{opi:'138 контрактов + 51 лицензия', stone:'', vol:'', asof:'12.2021', src:'Казинформ', note:'', st:'устарело'},
+    turkestan:{opi:'198 (все ПИ: 74 контр. + 124 лиц.)', stone:'', vol:'', asof:'2025', src:'Казправда', note:'Без разбивки на ОПИ', st:'частично'},
+    kyzylorda:{opi:'99 месторождений (61 контр. + 38 лиц.)', stone:'', vol:'', asof:'09.2026', src:'Акимат Кызылординской обл.', note:'Скального камня мало', st:'есть'}
+  },
+  dash:{
+    rock_kz:{v:'500–650', src:'оценка по добыче угля и руд 2025', asof:'2025'},
+    vv_kz:{v:'200–350', src:'оценка: 0,6–0,9 кг/м³', asof:'2025'},
+    imp_kz:{v:'3–4', src:'OEC: $14,2 млн, 94% Россия', asof:'2022'},
+    crushed_kz:{v:'≈40', src:'cementinfo: 17,5 млн м³ за янв–май 2024, годовой пересчёт', asof:'2024'},
+    comp_interrin:{v:'>50', src:'AMM: 6 мини-заводов', asof:'—'}
+  }
+};
+const XMK_DASH = [
+  ['Рынок страны',[['rock_kz','Горная масса РК','млн м³/год'],['vv_kz','Потребность в ВВ РК','тыс. т/год'],['crushed_kz','Щебень и гравий РК','млн м³/год'],['imp_kz','Импорт готовых ВВ','тыс. т/год']]],
+  ['Рынок Запада',[['rock_w','Горная масса Запада','млн м³/год'],['vv_w','Потребность в ВВ Запада','тыс. т/год'],['users_w','Скальные карьеры Запада','шт.'],['share_w','Наша доля','%']]],
+  ['Заказчики Запада',[['f_base','В базе','компаний'],['f_cont','Контакт есть','компаний'],['f_kp','КП отправлено','шт.'],['f_tender','Тендеры','шт.'],['f_deal','Договоры','шт.']]],
+  ['Конкуренты',[['comp_interrin','Интеррин','тыс. т/год'],['comp_orica','Orica','тыс. т/год'],['comp_maxam','MAXAM','тыс. т/год'],['comp_other','Прочие','тыс. т/год']]],
+  ['Цены',[['p_bvr','БВР под ключ','₸/м³'],['p_vv','Эмульсионное ВВ','₸/т'],['p_anfo','ANFO','₸/т'],['p_an','Аммиачная селитра','₸/т']]]
+];
+const XMK_STUDIES = [
+  ['crushed','Щебень по областям','Недропользователи ОПИ и объёмы щебня по 17 областям','в работе'],
+  ['west','Карьеры Запада поштучно','Актюбинская, ЗКО, Атырау, Мангистау, Костанай: горная масса и ВВ каждого карьера по экологическим документам','следующее'],
+  ['vv','Импорт и производство ВВ','Кто, сколько и по какой цене поставляет ВВ в РК','план'],
+  ['comp','Конкуренты и цены','Интеррин, Orica, MAXAM: площадки, продукты, цены, тендеры','план']
+];
+function renderExplosivesMarket(panel, slug){
+  const DOC = slug+'_market';
+  let S = { doc:null, sub: window.__xmkSub||'dash', edit:false };
+  const esc = v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const CARD='background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-width:0';
+  const INP='width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:12.5px';
+  const data = ()=>{ const v=(S.doc&&S.doc.v)||{}; return { regions:Object.assign({}, XMK_SEED.regions, v.regions||{}), dash:Object.assign({}, XMK_SEED.dash, v.dash||{}) }; };
+  const who = ()=>{ try{ return isAdmin()?'Кайрат':((currentProfile&&(currentProfile.name||currentProfile.email))||''); }catch(x){ return ''; } };
+  const save = v=> db.collection('dash_assumptions').doc(DOC).set({ direction:slug, kind:'market', v, by:who(), ts:Date.now() }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e)));
+  const nav = ()=> `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <div class="yeartabs" style="margin:0">${[['dash','Дашборд рынка'],['research','Исследования']].map(([k,l])=>`<button data-xsub="${k}" class="${S.sub===k?'active':''}">${l}</button>`).join('')}</div>
+      <button class="btn" id="xmkEdit">${S.edit?'Сохранить':'Вносить данные'}</button></div>`;
+  const dashView = ()=>{
+    const d=data().dash; let filled=0, all=0;
+    const blocks = XMK_DASH.map(([title,items])=>{
+      const west = title==='Рынок Запада'||title==='Заказчики Запада';
+      return `<div style="margin-bottom:16px"><h3 style="margin:0 0 8px;font-size:15px">${title}</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${items.map(([k,l,u])=>{ const x=d[k]||{}; all++; if(x.v) filled++;
+          return `<div style="${CARD}${west?';border-color:color-mix(in srgb,var(--accent) 40%,var(--border))':''}">
+            <div style="font-size:12px;color:var(--fg-muted);font-weight:600">${l}</div>
+            ${S.edit ? `<input data-dk="${k}" data-df="v" value="${esc(x.v)}" placeholder="значение" style="${INP};margin:6px 0 4px;font-size:15px">
+                       <input data-dk="${k}" data-df="src" value="${esc(x.src)}" placeholder="источник" style="${INP};margin-bottom:4px">
+                       <input data-dk="${k}" data-df="asof" value="${esc(x.asof)}" placeholder="на дату" style="${INP}">`
+                     : `<div style="font:600 24px var(--mono);margin:6px 0 2px;${x.v?'':'color:var(--fg-muted);opacity:.5'}">${x.v?esc(x.v):'—'}</div>
+                        <div style="font-size:11.5px;color:var(--fg-muted)">${u}${x.asof?' · '+esc(x.asof):''}</div>
+                        <div style="font-size:11.5px;color:var(--fg-muted);margin-top:4px">${x.v?esc(x.src||''):'не собрано'}</div>`}
+          </div>`; }).join('')}</div></div>`; }).join('');
+    return `<div class="banner" style="margin:0 0 14px">Собрано ${filled} из ${all} показателей. Пустые карточки — что ещё нужно найти. Источник и дату пишем к каждой цифре.</div>${blocks}`;
+  };
+  const researchView = ()=>{
+    const R=data().regions;
+    const st = s=> ({'есть':'var(--good,#2f7a4f)','частично':'#c48a1a','устарело':'#b4402a'})[s]||'var(--fg-muted)';
+    const TH='text-align:left;font-size:11.5px;color:var(--fg-muted);font-weight:600;padding:6px;border-bottom:1px solid var(--border);white-space:nowrap';
+    const TD='padding:7px 6px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top';
+    const F=[['opi','Недропользователей ОПИ',150],['stone','Из них камень (щебень)',90],['vol','Щебень, тыс. м³/год',90],['asof','Данные на',70],['src','Источник',160],['note','Заметки',220],['st','Статус',80]];
+    const row = (k,n)=>{ const x=R[k]||{}; const w=XMK_WEST.includes(k);
+      return `<tr${w?' style="background:color-mix(in srgb,var(--accent) 7%,transparent)"':''}><td style="${TD};font-weight:600;white-space:nowrap">${n}${w?' <span style="font-size:10.5px;color:var(--accent)">Запад</span>':''}</td>${F.map(([f,,wd])=> S.edit
+        ? `<td style="${TD}"><input data-rk="${k}" data-rf="${f}" value="${esc(x[f])}" style="${INP};min-width:${Math.min(wd,140)}px"></td>`
+        : `<td style="${TD};${f==='st'?'color:'+st(x.st)+';font-weight:600':''}${f==='note'||f==='src'?';color:var(--fg-muted);font-size:12px':''}">${x[f]?esc(x[f]):(f==='st'?'запрос в акимат':'—')}</td>`).join('')}</tr>`; };
+    const got = XMK_REG.filter(([k])=>R[k]&&R[k].opi).length;
+    const studies = XMK_STUDIES.map(([k,t,dsc,s])=>`<div style="${CARD}${k==='crushed'?';border:2px solid var(--accent)':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${t}</b><span style="font-size:11.5px;color:${s==='в работе'?'var(--accent)':'var(--fg-muted)'}">${s}</span></div><div style="font-size:12.5px;color:var(--fg-muted);margin-top:6px">${dsc}</div></div>`).join('');
+    return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:18px">${studies}</div>
+      <h3 style="margin:0 0 4px">Щебень по областям</h3>
+      <div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:10px">Есть хоть что-то по ${got} из 17 областей. Нам важен только строительный камень: песок, ПГС и глина взрывных работ не требуют. Полные списки лицензий ОПИ с видом сырья и объёмами есть у управлений недропользования акиматов — запрос официальным письмом.</div>
+      <div style="overflow-x:auto;${CARD};padding:6px 10px"><table style="border-collapse:collapse;width:100%"><tr><th style="${TH}">Область</th>${F.map(([,l])=>`<th style="${TH}">${l}</th>`).join('')}</tr>${XMK_REG.map(([k,n])=>row(k,n)).join('')}</table></div>`;
+  };
+  const draw = ()=>{
+    if(!panel.isConnected) return;
+    panel.innerHTML = `<div style="max-width:1320px">${nav()}${S.sub==='dash'?dashView():researchView()}</div>`;
+    panel.querySelectorAll('[data-xsub]').forEach(b=> b.onclick=()=>{ S.sub=window.__xmkSub=b.dataset.xsub; draw(); });
+    panel.querySelector('#xmkEdit').onclick=()=>{
+      if(!S.edit){ S.edit=true; draw(); return; }
+      const cur=data(); const v={ regions:JSON.parse(JSON.stringify(cur.regions)), dash:JSON.parse(JSON.stringify(cur.dash)) };
+      panel.querySelectorAll('[data-dk]').forEach(i=>{ const k=i.dataset.dk; v.dash[k]=v.dash[k]||{}; v.dash[k][i.dataset.df]=i.value.trim(); });
+      panel.querySelectorAll('[data-rk]').forEach(i=>{ const k=i.dataset.rk; v.regions[k]=v.regions[k]||{}; v.regions[k][i.dataset.rf]=i.value.trim(); });
+      S.edit=false; S.doc={v}; draw(); save(v);
+    };
+  };
+  draw();
+  unsubs['xmarket']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(snap=>{ const d=snap.docs.find(x=>x.id===DOC); if(d) S.doc=d.data(); if(!S.edit) draw(); }, ()=>draw());
+}
 function renderExplosivesEcon(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
   const DOC = slug+'_dash_assumptions';
