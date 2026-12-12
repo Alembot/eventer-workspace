@@ -2950,7 +2950,7 @@ function render(){
   else if(dir.slug==='institute' && ['dashboard','econ','accounting'].includes(state.tab)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${({dashboard:'Дашборд',econ:'Экономика Института',accounting:'Бухгалтерия'})[state.tab]}</h3><div class="empty">Раздел в подготовке.</div></div>`;
   else if(state.tab==='apps') renderApps(panel, dir.slug);
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
-  else if(dir.slug==='afisha' && state.tab==='product') renderTasks(panel, dir.slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'});
+  else if(dir.slug==='afisha' && state.tab==='product') renderAfishaProduct(panel, dir.slug);
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
   else if(state.tab==='bible' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='product' && dir.slug!=='afisha') panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Продукт</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
@@ -9116,6 +9116,71 @@ function fpMoney(body, slug, mode, only){
   unsubs[UK+'fin']=db.collection('fin_fp').where('direction','==','finance').onSnapshot(s=>{ fin={}; cards={}; asm=null; tpl=null; dirDoc=null; adsDoc=null; s.docs.forEach(d=>{ const x=d.data(); if(x.dir!==slug) return; if(x.kind==='dir') dirDoc=x; else if(x.kind==='ads') adsDoc=x; else if(x.kind==='capex') cxDoc=x; else if(x.kind==='asm') asm=x; else if(x.kind==='tpl') tpl=x; else if(x.kind==='card') cards[x.ev]=x; else if(x.ev) fin[x.ev]=x; }); draw(); },()=>{});
 }
 
+// ---- Афиша → Продукт: дашборд базы (решение 12.12.2026) ----
+// Карточка базы — три вида: событие (с сеансами), место, участник; у каждого пять сущностей.
+// Данные — RPC workspace_db_stats в Eventer Data Base; эталоны охвата и выборочная проверка — в dash_assumptions (afisha_dash_assumptions: etalon, sample).
+function renderAfishaProduct(panel, slug){
+  let sub = window.__afpSub || 'db', st=null, err='', doc=null;
+  const fm=n=>n==null||isNaN(n)?'—':Math.round(n).toLocaleString('ru-RU');
+  const pc=(a,b)=>b?Math.round(a/b*100):null;
+  const col=p=>p==null?'var(--fg-muted)':p>=80?'var(--good)':p>=50?'var(--warn)':'var(--bad)';
+  const CARD='background:var(--card,#fff);border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0';
+  const lab=t=>`<div style="font-size:11.5px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.4px">${t}</div>`;
+  const tile=(t,v,s,p)=>`<div style="${CARD}">${lab(t)}<div style="font-size:24px;font-weight:700;margin-top:3px;color:${p==null?'inherit':col(p)}">${v}</div><div style="font-size:11.5px;color:var(--fg-muted)">${s||''}</div></div>`;
+  const bar=(l,a,n,note)=>{ const p=pc(a,n); return `<div style="display:grid;grid-template-columns:150px 1fr 70px;gap:8px;align-items:center;font-size:12.5px;margin-top:6px"><span>${l}</span><div style="height:9px;background:rgba(128,128,128,.15);border-radius:5px;overflow:hidden"><div style="height:100%;width:${p||0}%;background:${col(p)}"></div></div><b style="text-align:right;color:${col(p)}">${p==null?'—':p+'%'}</b></div>${note?`<div style="font-size:11px;color:var(--fg-muted);margin-left:158px">${note}</div>`:''}`; };
+  function dbView(){
+    if(err) return `<div class="card"><div class="empty">Не удалось получить данные базы: ${err}</div></div>`;
+    if(!st) return '<div class="empty">Загрузка…</div>';
+    const E=st.events, P=st.places, S=st.subjects, ET=(doc&&doc.etalon)||{}, SM=(doc&&doc.sample)||{}, adm=isAdmin();
+    const total=E.n+P.n+S.n, ready=E.ready+P.ready+S.ready, fresh=E.fresh+P.fresh+S.fresh;
+    const etT=Object.values(ET).reduce((t,x)=>t+(+x.pl||0)+(+x.ev||0),0), ourT=st.cats.reduce((t,c)=>t+(ET[c.name]?((+ET[c.name].pl?c.pl:0)+(+ET[c.name].ev?c.ev:0)):0),0);
+    const cov = etT?pc(ourT,etT):null, smp = SM.checked?pc(SM.found,SM.checked):null;
+    const inp='width:70px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg,#fff);color:var(--fg);font:inherit;text-align:right';
+    const ag=(doc&&doc.agents)||null;
+    return `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px">
+        ${tile('Карточек базы',fm(total),`события ${fm(E.n)} · места ${fm(P.n)} · участники ${fm(S.n)}`)}
+        ${tile('Охват',cov==null?(smp==null?'—':smp+'%'):cov+'%',cov==null?(smp==null?'эталоны не заданы':'по выборочной проверке'):'против эталона'+(smp!=null?` · выборка ${smp}%`:''),cov==null?smp:cov)}
+        ${tile('Готовы к показу',pc(ready,total)+'%',`все пять сущностей · ${fm(ready)}`,pc(ready,total))}
+        ${tile('Свежесть',pc(fresh,total)+'%',`актуальны · ${fm(fresh)}`,pc(fresh,total))}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px">
+        <div style="${CARD}"><b>События · ${fm(E.n)}</b>${bar('Кто ведёт',E.who,E.n,'связь с участником')}${bar('Где',E.where,E.n)}${bar('Когда',E.when,E.n,'есть будущий сеанс')}${bar('Условия входа',E.terms,E.n)}${bar('Название и программа',E.name,E.n,'описание от 80 знаков')}<div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">С несколькими сеансами: ${fm(E.multi)} · групп дублей: ${fm(E.dup_groups)}</div></div>
+        <div style="${CARD}"><b>Места · ${fm(P.n)}</b>${bar('Что это',P.what,P.n,'название и категория')}${bar('Где',P.where,P.n,'адрес и точка на карте')}${bar('Когда открыто',P.hours,P.n)}${bar('Условия',P.terms,P.n,'чек или условия')}${bar('Чем ценно',P.value,P.n,'есть фото')}<div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Подтверждены владельцем: ${fm(P.owner)}</div></div>
+        <div style="${CARD}"><b>Участники · ${fm(S.n)}</b>${bar('Кто это',S.who,S.n,'имя и роль')}${bar('Что делает',S.does,S.n)}${bar('Где работает',S.where,S.n,`Алматы ${fm(S.almaty)} · Астана ${fm(S.astana)}`)}${bar('Условия',S.terms,S.n,'поля цены и заказа в базе пока нет — в готовность не входит')}${bar('Чем ценен',S.value,S.n,'фото и Instagram или сайт')}</div>
+      </div>
+      <div class="card" style="padding:12px 14px;overflow-x:auto;margin-bottom:12px"><h3 style="margin:0 0 8px">По категориям · Алматы</h3>
+        <table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)"><th style="text-align:left;padding:5px">Категория</th><th style="text-align:right;padding:5px">События</th><th style="text-align:right;padding:5px">готовы</th><th style="text-align:right;padding:5px">эталон</th><th style="text-align:right;padding:5px">Места</th><th style="text-align:right;padding:5px">готовы</th><th style="text-align:right;padding:5px">эталон</th><th style="text-align:right;padding:5px">охват мест</th></tr>
+        ${st.cats.map(c=>{ const e=ET[c.name]||{}; const cp=+e.pl?pc(c.pl,+e.pl):null; return `<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${c.name}</td><td style="text-align:right;padding:5px">${fm(c.ev)}</td><td style="text-align:right;padding:5px;color:${col(pc(c.ev_ready,c.ev))}">${c.ev?pc(c.ev_ready,c.ev)+'%':'—'}</td><td style="text-align:right;padding:5px">${adm?`<input data-et="${c.name}|ev" type="number" value="${e.ev||''}" style="${inp}">`:fm(e.ev||null)}</td><td style="text-align:right;padding:5px">${fm(c.pl)}</td><td style="text-align:right;padding:5px;color:${col(pc(c.pl_ready,c.pl))}">${c.pl?pc(c.pl_ready,c.pl)+'%':'—'}</td><td style="text-align:right;padding:5px">${adm?`<input data-et="${c.name}|pl" type="number" value="${e.pl||''}" style="${inp}">`:fm(e.pl||null)}</td><td style="text-align:right;padding:5px;font-weight:700;color:${col(cp)}">${cp==null?'—':cp+'%'}</td></tr>`; }).join('')}</table>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12.5px">${adm?`<span>Выборочная проверка: проверили <input id="smC" type="number" value="${SM.checked||''}" style="${inp}"> нашли у нас <input id="smF" type="number" value="${SM.found||''}" style="${inp}"></span><button class="btn" id="etSave">Сохранить</button>`:(SM.checked?`Выборочная проверка: ${fm(SM.found)} из ${fm(SM.checked)}`:'')}</div>
+        <div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Эталон мест — 2ГИС, событий — билетные площадки (Ticketon, Kassir, Яндекс Афиша) и афиши площадок; природные и необычные места сверяем отдельно. Выборочная проверка — раз в неделю около 50 реальных событий и мест. Астана в базе событий и мест пока не собирается.</div></div>
+      <div class="card" style="padding:12px 14px"><h3 style="margin:0 0 8px">Люди и агенты</h3>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+          ${tile('Заходов всего',ag?fm(ag.total):'0','за 30 дней')}
+          ${tile('Люди',ag?pc(ag.people,ag.total)+'%':'—','живые пользователи')}
+          ${tile('Агенты',ag?pc(ag.agents,ag.total)+'%':'—','ChatGPT, Claude, Gemini, Perplexity, поисковые боты')}
+          ${tile('Действие после агента',ag?fm(ag.actions):'—','переход, бронь, покупка')}
+        </div>
+        <div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Начнёт считать после запуска (конец января 2027). Агентов отличаем по подписи бота, подключению через MCP и переходам с сайтов ИИ. Ниже появятся: какие агенты и какие карточки и категории они запрашивают чаще всего.</div></div>
+      <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Обновлено: ${new Date(st.at).toLocaleString('ru-RU')}. Считаем действующие карточки (без архива и скрытых). Свежесть: событие — есть будущий сеанс или проверено за 7 дней, место — за 90 дней, участник — за 180 дней.</div>`;
+  }
+  function draw(){
+    if(document.getElementById('panel')!==panel) return;
+    window.__afpSub=sub;
+    panel.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:12px">${[['db','База'],['tasks','Задачи']].map(([k,l])=>`<button class="btn ghost" data-s="${k}" style="padding:6px 14px;${sub===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}</div><div id="afpBody"></div>`;
+    panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; draw(); });
+    const body=panel.querySelector('#afpBody');
+    if(sub==='tasks'){ renderTasks(body, slug, {projects:['Афиша Фронт','Eventer DataBase'], def:'Афиша Фронт'}); return; }
+    body.innerHTML=dbView();
+    const sv=body.querySelector('#etSave'); if(sv) sv.onclick=()=>{ const et={}; body.querySelectorAll('[data-et]').forEach(el=>{ const [c,k]=el.dataset.et.split('|'); if(el.value!==''){ et[c]=et[c]||{}; et[c][k]=+el.value; } });
+      const sample={ checked:+(body.querySelector('#smC').value||0)||null, found:+(body.querySelector('#smF').value||0)||null, at:Date.now() };
+      db.collection('dash_assumptions').doc(slug+'_dash_assumptions').set(Object.assign({}, doc||{}, { direction:slug, etalon:et, sample, ts:Date.now() })).then(()=>{ sv.textContent='Сохранено'; setTimeout(()=>{ sv.textContent='Сохранить'; },1500); }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
+  }
+  draw();
+  fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_db_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
+    .then(r=>r.ok?r.json():r.text().then(t=>{throw new Error(t.slice(0,200));})).then(j=>{ st=j; if(sub==='db') draw(); }).catch(e=>{ err=e.message||String(e); if(sub==='db') draw(); });
+  unsubs['afp_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const d=sn.docs.find(x=>x.id===slug+'_dash_assumptions'); doc=d?d.data():null; if(sub==='db'&&!panel.querySelector('#etSave:focus')) draw(); },()=>{});
+}
+
 // ---- «Экономика Афиши» (решение 09.12.2026): 8 кнопок по образцу «Экономики событий» Entertainment City.
 // Цифры считаются из «Допущений» (collection dash_assumptions, doc afisha_dash_assumptions) — тот же источник, что у дашборда.
 // Допущения — меняющиеся параметры, Справочники — устоявшиеся правила; справочники продукта главные в Eventer Data Base.
@@ -10102,7 +10167,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612110925';
+const APP_VERSION = '202612121000';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
