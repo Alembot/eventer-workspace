@@ -2927,6 +2927,7 @@ function render(){
   else if(state.tab==='finance' && DIRS_WITH_FINANCE_AND_MESSAGES.includes(dir.slug)) renderFinanceHub(panel, dir.slug);
   else if(state.tab==='sales' && dir.slug==='entcity') renderCommerce(panel, dir.slug);
   else if(state.tab==='marketing' && dir.slug==='explosives') renderExplosivesMarket(panel, dir.slug);
+  else if(state.tab==='marketing' && dir.slug==='afisha'){ panel.innerHTML='<div id="afMktTop"></div><div id="afMktMain"></div>'; renderAfishaDash(panel.querySelector('#afMktTop'), dir.slug, {embed:true, part:'mkt'}); renderMarketing(panel.querySelector('#afMktMain'), dir.slug, state.tab); }  // 12.12.2026: хит-парад Reels и таргет — в «Маркетинге»
   else if((state.tab==='marketing' || state.tab==='sales' || state.tab==='factory') && DIRS_WITH_MARKETING.includes(dir.slug)) renderMarketing(panel, dir.slug, state.tab);
   else if(state.tab==='learning' && dir.slug==='academy') renderLearning(panel, dir.slug);
   else if(state.tab==='budgets' && dir.slug==='finance') renderBudgetsTab(panel);
@@ -6463,8 +6464,9 @@ function renderAfishaDash(panel, slug, opts){
       </table>
     </div>`;
     const SHORTN={'Экскурсии и путешествия':'Экскурсии','Развитие и мастер-классы':'Мастер-классы','Занимательный шопинг':'Шопинг','Клубы по интересам и хобби':'Хобби и клубы','Рестораны, кафе и бары':'Рестораны и бары'};
-    const vitEv = vcard('cats','Витрина событий',fEv,pEv,pcE,'ev','plan_ev');
-    const vitPl = vcard('cats','Витрина мест',fPl,pPl,pcP,'pl','plan_pl');
+    const vtile=(title,f,p,pct_)=>`<div data-k="cats" style="${CARD};cursor:pointer;min-width:0"><h4 style="margin:0 0 6px;font-size:15px">${title}</h4><div style="display:flex;align-items:center;gap:12px">${ring(pct_,lvl(pct_,85,40),56,pct_+'%',7)}<div><div style="font-size:22px;font-weight:700;line-height:1.1">${C?fm(f):W} <span style="font-size:13px;color:var(--fg-muted);font-weight:600">из ${fm(p)}</span></div><div style="font-size:11px;color:var(--fg-muted)">по категориям — по клику</div></div></div></div>`;
+    const vitEv = vtile('Витрина событий',fEv,pEv,pcE);
+    const vitPl = vtile('Витрина мест',fPl,pPl,pcP);
     // база: события по периодам и места
     const bs=(k,v,l,red_)=>`<div data-k="${k}" style="cursor:pointer;min-width:0"><div style="font-size:21px;font-weight:700;line-height:1.1;${red_?'color:var(--bad)':''}">${v}</div><div style="font-size:11px;color:var(--fg-muted);line-height:1.2">${l}</div></div>`;
     const pImg=C&&C.places?Math.round((C.pl_img||0)/C.places*100):0;
@@ -6545,8 +6547,8 @@ function renderAfishaDash(panel, slug, opts){
     const startTile=`<div style="${CARD};${LKB};padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center">
         <div data-k="start" style="cursor:pointer;min-width:0">${lab('Старт рекламы')}<div style="font-size:18px;font-weight:700;margin-top:3px;white-space:nowrap">${start}</div><div style="font-size:11px;color:var(--fg-muted);white-space:nowrap">${open.length?'стоп-факторов: '+open.length:''}</div></div>
         <div data-k="ready" style="cursor:pointer;display:flex;align-items:center;gap:7px;border-left:1px solid var(--border);padding-left:10px">${ring(pct==null?0:pct,lvl(pct,85,50),40,(pct==null?0:pct)+'%',6)}<div style="font-size:11px;color:var(--fg-muted);line-height:1.2">готовность<br>${doneN} из ${rows.length}</div></div></div>`;
-    const moneyStrip=`<div style="display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px 10px;margin-bottom:10px">
-      ${startTile}${pft('users','Активные пользователи 2027',G.users[0],0)}${pft('biz','Партнёры 2027',G.biz[0],0)}
+    const moneyStrip=`<div style="display:grid;grid-template-columns:1.15fr 1fr;gap:8px 10px;margin-bottom:10px">
+      ${startTile}${pft('users','Активные пользователи 2027',G.users[0],0)}
     </div>`;
     const GR=(S.asm&&S.asm.growth)||{}, chT=(GR.channels||{});
     const CHN=[['target','Таргет'],['reels','Reels'],['bank','Банк'],['outdoor','Наружная'],['word','Сарафан']];
@@ -6568,18 +6570,21 @@ function renderAfishaDash(panel, slug, opts){
     // пользователи этого месяца (план — помесячный план 2027 из «Плана роста»)
     const MK=['фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'], mk=yNow===2027&&mIdx>=1?MK[mIdx-1]:null;
     const mauPlan = mk&&GR.m2027&&GR.m2027.mau ? GR.m2027.mau[mk] : null;
-    const usersCard=kcard('kusers','Пользователи месяца',null, kv2('Активные: план',mauPlan!=null?fm(mauPlan):'—')+kv2('Активные: факт','—')+kv2('Новые за неделю','—')+kv2('Вернулись через 30 дней','—'),'Факт — после запуска приложения. План месяца — из «Плана роста».');
+    const rcard=(k,title,p,rows,hint)=>`<div data-k="${k}" style="${CARD};cursor:pointer;min-width:0"><h4 style="margin:0 0 6px;font-size:15px">${title}</h4><div style="display:flex;align-items:center;gap:12px">${ring(p==null?0:p,PACE(p),56,p==null?'—':p+'%',7)}<div style="flex:1;min-width:0">${rows}</div></div>${hint?`<div style="font-size:11px;color:var(--fg-muted);margin-top:6px">${hint}</div>`:''}</div>`;
+    const usersCard=rcard('kusers','Пользователи месяца',null, kv2('План',mauPlan!=null?fm(mauPlan):'—')+kv2('Факт','—'),'Факт — после запуска приложения.');
     const cacPlan = G.users[0]? G.costM*1e6*(100-G.teamShare)/100/G.users[0] : null;
-    const cacCard=kcard('kcac','Цена пользователя',null, kv2('План',cacPlan?fm(cacPlan)+' ₸':'—')+kv2('Факт','—')+kv2('Бюджет маркетинга 2027',fm(G.costM*(100-G.teamShare)/100)+' М ₸'),'План = бюджет маркетинга / цель активных на 2027.');
+    const cacCard=rcard('kcac','Цена пользователя',null, kv2('План',cacPlan?fm(cacPlan)+' ₸':'—')+kv2('Факт','—'),'Факт — после запуска.');
     const PF=(S.asm&&S.asm.partners)||{};
-    const partCard=kcard('kpart','Партнёры: воронка',null, kv2('В переговорах',PF.talks!=null?fm(PF.talks):'—')+kv2('Подключено',PF.connected!=null?fm(PF.connected):'—')+kv2('Платят',PF.paying!=null?fm(PF.paying):'—')+kv2('Цель 2027',fm(G.biz[0])),'Нужно, чтобы менеджеры отмечали статус партнёра.');
+    const bizPlanNow = (GR.m2027&&GR.m2027.biz&&mk&&GR.m2027.biz[mk]!=null) ? +GR.m2027.biz[mk] : (yNow>=2027 ? Math.round(G.biz[0]*(mIdx+1)/12) : 0);
+    const bizFact = PF.connected!=null ? +PF.connected : null;
+    const bizP = bizPlanNow && bizFact!=null ? Math.round(bizFact/bizPlanNow*100) : null;
+    const partCard=rcard('kpart','Партнёры',bizP, kv2('План на сегодня',bizPlanNow?fm(bizPlanNow):'с 2027')+kv2('Факт',bizFact!=null?fm(bizFact):'—'),'Нажмите — воронка, переходы и заказы.');
     const asstCard=kcard('kasst','Ассистент',null, kv2('Вопросов за 7 дней','—')+kv2('Без ответа, доля','—'),'Журнал ассистента подключим к дашборду отдельно.');
-    const mktCard=`<div data-k="mkt" style="${CARD};cursor:pointer;min-width:0"><h4 style="margin:0 0 4px;font-size:15px">Маркетинг 2027</h4>${[['Бюджет',fm(G.costM*(100-G.teamShare)/100)+' М ₸'],...CHN.map(([k,l])=>[l,(chT[k]&&chT[k]['2027']!=null)?chT[k]['2027']+'%':'—'])].map(([a,b])=>kv2(a,b)).join('')}</div>`;
-    const yearsRow=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:10px">${plan3}${moneyCard}${usersCard}${cacCard}${partCard}${asstCard}${mktCard}</div>`;
+    const yearsRow=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:10px">${usersCard}${cacCard}${partCard}${asstCard}</div>`;
     M.kmoney={ t:'Деньги', go:['finance','Финансы'], c:note('Потрачено и поступило — платежи Афиши со статусом «Оплачено» во вкладке «Финансы». Хватит на = остаток / средние траты за последние 3 месяца. Цвет: зелёный — в плане, жёлтый — небольшой перерасход, красный — сильный.') };
     M.kusers={ t:'Пользователи месяца', c:note('Активные — зашли хотя бы раз за месяц. Вернулись через 30 дней — доля новых, кто вернулся. Появится после запуска.') };
     M.kcac={ t:'Цена пользователя', c:note('Сколько стоит привлечь одного активного пользователя. Факт = расходы на маркетинг / новые активные.') };
-    M.kpart={ t:'Партнёры: воронка', c:note('Площадки, организаторы, артисты и специалисты: в переговорах → подключено → платят.') };
+    M.kpart={ t:'Партнёры', c:tbl(['',''],[['План на сегодня',fm(bizPlanNow)],['Цель на конец 2027',fm(G.biz[0])],['В переговорах',PF.talks!=null?fm(PF.talks):'—'],['Подключено',PF.connected!=null?fm(PF.connected):'—'],['Подтвердили профиль',PF.verified!=null?fm(PF.verified):'—'],['Платят',PF.paying!=null?fm(PF.paying):'—'],['Переходов к партнёрам за 30 дней',K?fm(K.out30):'—'],['Заказов',PF.orders!=null?fm(PF.orders):'—']])+((M.clicks&&K&&K.out_by&&K.out_by.length)?'<div style="margin-top:10px;font-weight:700">Переходы по видам</div>'+M.clicks.c:'') };
     M.kasst={ t:'Ассистент', c:note('Сколько вопросов задают «Спросите Афишу» и экспертам и какую долю ассистент не смог закрыть.') };
     const ecT=tbl(['млн ₸',...YR],[['Доходы',...EC.map(r=>fm(r.rev*FX/1e6))],['Расходы',...EC.map(r=>fm(-r.cost*FX/1e6))],['Результат',...EC.map(r=>fm(r.res*FX/1e6))],['Покрытие расходов',...EC.map(r=>r.cost?Math.round(r.rev/r.cost*100)+'%':'—')]]);
     M.capex={ t:'CAPEX — затраты на запуск', c:(CX.length?tbl(['Статья, тыс. ₸','Потрачено','Ещё до запуска'],CX.map(c=>[lrnEsc(c.name||c.k),fm(c.spent),fm(c.plan)])):note('Суммы не внесены.'))+note('Вносятся в «Экономика Афиши» → CAPEX.') };
@@ -6588,17 +6593,20 @@ function renderAfishaDash(panel, slug, opts){
     M.inc={ t:'Доходы по годам', c:ecT }; M.exp={ t:'Расходы 2027', go:['finance','Финансы'], c:M.money?M.money.c:ecT };
     M.arpu={ t:'Доход на пользователя', c:tbl(['',...YR],[['Средне активных',...EC.map(r=>fm(r.uAvg))],['Доход на пользователя, ₸',...EC.map(r=>r.uAvg?fm(r.rev/r.uAvg*FX):'—')]]) };
     M.years={ t:'Три года', c:ecT }; M.mkt={ t:'Маркетинг', c:note('Доля каналов задаётся в «Экономика Афиши» → План роста.') };
+    const DB=S.dbs, rdE=DB&&DB.events&&DB.events.n?Math.round(DB.events.ready/DB.events.n*100):null, rdP=DB&&DB.places&&DB.places.n?Math.round(DB.places.ready/DB.places.n*100):null;
+    const dbRing=(p,l,n)=>`<div style="display:flex;align-items:center;gap:8px">${ring(p==null?0:p,lvl(p,85,50),52,p==null?'…':p+'%',7)}<div><div style="font-size:12.5px;font-weight:600">${l}</div><div style="font-size:11px;color:var(--fg-muted)">${n!=null?fm(n)+' карточек':''}</div></div></div>`;
+    const dbTile=`<div data-k="kbase" style="${CARD};cursor:pointer;min-width:0"><h4 style="margin:0 0 6px;font-size:15px">База · готовы к показу</h4><div style="display:flex;gap:18px;flex-wrap:wrap">${dbRing(rdE,'События',DB&&DB.events&&DB.events.n)}${dbRing(rdP,'Места',DB&&DB.places&&DB.places.n)}</div></div>`;
+    M.kbase={ t:'База', go:['product','Продукт → База'], c:note('Подробный дашборд базы — в разделе «Продукт», кнопка «База»: охват, готовность, актуальность, чистота, источники.') };
     const rp = pct==null?0:pct;
     const updTxt = C ? new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : (S.scErr||'загружаю…');
+    if(opts.part==='mkt'){ panel.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;max-width:1150px;margin-bottom:14px">${reelsCard}${adsCard.replace('opacity:.75','')}</div>`; panel.querySelectorAll('[data-k]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); modal(el.dataset.k); }); return; }
     panel.innerHTML = `<div>
       ${topBar(updTxt)}
       ${moneyStrip}
       ${yearsRow}
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.05fr) minmax(220px,.85fr);gap:10px;align-items:start">
-        ${vitEv}${vitPl}
-        <div style="display:grid;gap:10px;align-content:start">${baseCard}${placesCard}${reelsCard}${outCard}</div>
-        ${right}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start">
+        ${vitEv}${vitPl}${dbTile}
       </div>
     </div>`;
     panel.querySelectorAll('[data-k]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); if(el.dataset.k==='plan') planEdit(cats.map(c=>({name:c.name,ev:c.plan_ev,pl:c.plan_pl,shelves:+c.shelves||1,wpl:c._wpl||1})),totEv,totPl,spread); else modal(el.dataset.k); });
@@ -6720,6 +6728,7 @@ function renderAfishaDash(panel, slug, opts){
       db.collection('subscriptions').doc(r.id).set(next).then(cl).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); };
   };
   const sub=(key,col,fn)=>{ unsubs['fdash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
+  if(!opts.part) rpcAt(AFL_URL,AFL_KEY,'workspace_db_stats',{p_scope:'aa'}).then(r=>{ S.dbs=r; draw(); }).catch(()=>{});
   sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('r','hr_roles',x=>S.roles=x); sub('d','hr_depts',x=>S.depts=x); sub('s','subscriptions',x=>S.subs=x); sub('f','fin_items',x=>S.fin=x); sub('a','dash_assumptions',x=>{ const d=x.find(r=>r.id===slug+'_dash_assumptions'); S.asm=d?d.data:null; }); sub('p','showcase_plan',x=>{ const d=x.find(r=>r.id===slug+'_showcase_plan'); S.plan=d?d.data:null; });
   const scLoad=n=>fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_showcase_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
     .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ if(!j) throw 0; S.sc=j; S.scErr=''; draw(); })
@@ -9344,7 +9353,7 @@ function renderAfishaEcon(panel, slug){
     {k:'tech', name:'Техника команды и студии', note:''},
     {k:'legal', name:'Юридическое оформление', note:'компания, оферта, D-U-N-S, Apple Developer'},
   ];
-  let sub = window.__afeSub || 'grow', doc=null, PP=[];
+  let sub = window.__afeSub || 'grow', doc=null, PP=[], FIN=[];
   const TD='padding:7px 10px;border-top:1px solid var(--border);font-size:13px;white-space:nowrap';
   const TH=TD+';color:var(--fg-muted);font-weight:600;border-top:none';
   const fm=n=>{ if(n==null||isNaN(n)) return '—'; return Math.round(n).toLocaleString('ru-RU'); };
@@ -9432,6 +9441,7 @@ function renderAfishaEcon(panel, slug){
         ${tile('Окупаемость',payY==null?(cxT?'позже 2029':'—'):(2027+payY).toFixed(1).replace('.',',')+' г.','CAPEX покрывается накопленным результатом')}
         ${tile('Деньги 2027',fm(+a.cost_m)+' М ₸','расходы за год, доходов в 2027 нет')}
         ${tile('Команда',fm(team)+' М ₸',`${a.team_share}% расходов · остальное, включая маркетинг, ${fm(+a.cost_m-team)} М ₸`)}
+        ${(()=>{ const paid=FIN.filter(x=>x.status==='Оплачено'), out=paid.filter(x=>x.type!=='Поступление').reduce((t,x)=>t+(+x.amount||0),0), inc=paid.filter(x=>x.type==='Поступление').reduce((t,x)=>t+(+x.amount||0),0); const d90=Date.now()-90*864e5, burn=paid.filter(x=>x.type!=='Поступление'&&x.date&&new Date(x.date).getTime()>=d90).reduce((t,x)=>t+(+x.amount||0),0)/3, bal=inc-out, rw=burn>0?bal/burn:null; return tile('Деньги',FIN.length?fm(out/1e6)+' М ₸':'—',FIN.length?`потрачено · остаток ${fm(bal/1e6)} М ₸ · хватит на ${rw!=null?rw.toFixed(1).replace('.',','):'—'} мес.`:'факт из вкладки «Финансы», статус «Оплачено»'); })()}
       </div>${B?card(`<h3 style="margin:0 0 8px">Расходы 2027 по статьям, млн ₸</h3>`+tbl(['Статья','2027','в месяц'],[...B.map(x=>({c:[x.name,f1(+x.m),f1(+x.m/12)]})),{c:['Итого',f1(B.reduce((t,x)=>t+(+x.m||0),0)),f1(B.reduce((t,x)=>t+(+x.m||0),0)/12)],bold:1}])):''}`;
       return top+card(`<h3 style="margin:0 0 8px">CAPEX — затраты на запуск</h3>`+tbl(['Статья, тыс. ₸','Уже потрачено','Ещё до запуска','Итого'],[
         ...CAPEX_DEF.map(c=>({c:[`${c.name}${c.note?`<div style="font-size:11.5px;color:var(--fg-muted)">${c.note}</div>`:''}`,
@@ -9461,6 +9471,7 @@ function renderAfishaEcon(panel, slug){
   }
   panel.innerHTML='<div class="empty">Загрузка…</div>';
   unsubs['afe_p']=db.collection('product_passports').where('direction','==',slug).onSnapshot(sn=>{ PP=sn.docs.map(d=>d.data()).sort((x,y)=>(x.order||9)-(y.order||9)); if(sub==='cards') draw(); },()=>{});
+  unsubs['afe_f']=db.collection('fin_items').where('direction','==',slug).onSnapshot(sn=>{ FIN=sn.docs.map(d=>d.data()); if(sub==='capex') draw(); },()=>{});
   unsubs['afe_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const d=sn.docs.find(x=>x.id===slug+'_dash_assumptions'); doc=d?d.data():null; if(sub!=='asm'&&sub!=='dir'&&sub!=='capex'&&sub!=='grow') draw(); else if(!panel.querySelector('#afeBody')) draw(); },()=>draw());
 }
 
@@ -10325,7 +10336,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122003';
+const APP_VERSION = '202612122004';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
