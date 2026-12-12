@@ -9124,8 +9124,12 @@ function fpMoney(body, slug, mode, only){
 // ---- Афиша → Продукт: дашборд базы (решение 12.12.2026) ----
 // Карточка базы — три вида: событие (с сеансами), место, участник; у каждого пять сущностей.
 // Данные — RPC workspace_db_stats в Eventer Data Base; эталоны охвата и выборочная проверка — в dash_assumptions (afisha_dash_assumptions: etalon, sample).
+// Живая база Афиши (роботы пишут сюда) — события, места, источники, типы мест; Eventer Data Base — участники и Бюро статистики (12.12.2026)
+const AFL_URL='https://quzgkhzkrhdlyztzbgcc.supabase.co', AFL_KEY='sb_publishable_yPW7Hi5cmJSjWHe0HilopQ_YZKcKTEY';
+const rpcAt=(u,k,fn,body)=>fetch(u+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:k,Authorization:'Bearer '+k,'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.ok?r.json():r.text().then(t=>{throw new Error(t.slice(0,200));}));
+const OKMAP={'Театр':['90011'],'Драматический театр':['90011'],'Детский театр':['93293'],'Кукольный театр':['93293'],'Музей':['91020'],'Концертный зал':['90040'],'Цирк':['90013'],'Библиотека':['91012'],'Достопримечательность':['91030'],'Зоопарк':['91041'],'Ботанический сад':['91041'],'Фитнес-клуб':['93130'],'Ночной клуб':['93291'],'Спортивный комплекс':['93110'],'Стадион':['93110'],'Арена':['93110'],'Дворец спорта':['93110'],'Парк аттракционов':['93210'],'Аквапарк':['93210'],'Развлекательный центр':['93210']};
 function renderAfishaProduct(panel, slug){
-  let sub = (window.__afpSub&&window.__afpSub!=='tasks')?window.__afpSub:'db', st=null, err='', doc=null;
+  let sub = (window.__afpSub&&window.__afpSub!=='tasks')?window.__afpSub:'db', st=null, err='', doc=null, scope=window.__afpScope||'aa', SGC=null;
   const fm=n=>n==null||isNaN(n)?'—':Math.round(n).toLocaleString('ru-RU');
   const pc=(a,b)=>b?Math.round(a/b*100):null;
   const col=p=>p==null?'var(--fg-muted)':p>=80?'var(--good)':p>=50?'var(--warn)':'var(--bad)';
@@ -9151,7 +9155,9 @@ function renderAfishaProduct(panel, slug){
     const ring=(key,t,svg,vals,hint)=>`<div data-m="${key}" style="${CARD};cursor:pointer;display:flex;gap:10px;align-items:center">${svg}<div style="flex:1;min-width:0">${lab(t)}${leg(vals)}${hint?`<div style="font-size:10.5px;color:var(--fg-muted);margin-top:4px">${hint}</div>`:''}</div></div>`;
     const p_=o=>({ev:o.ev==null?'—':o.ev+'%',pl:o.pl==null?'—':o.pl+'%',sb:o.sb==null?'—':o.sb+'%'});
     const ag=(doc&&doc.agents)||null;
-    return `<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px">
+    const cityN=st.cities||{};
+    return `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">${[['aa','Алматы и Астана'],['all','Все регионы']].map(([k,l])=>`<button class="btn ghost" data-sc="${k}" style="padding:4px 12px;${scope===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}<span style="font-size:11.5px;color:var(--fg-muted);margin-left:6px">Места по городам: ${Object.entries(cityN).map(([c,n])=>c+' '+fm(n)).join(' · ')||'—'}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px">
         ${ring('cards','Карточек базы',donut(),{ev:fm(E.n),pl:fm(P.n),sb:fm(S.n)},'площадки считаем один раз — как место')}
         ${ring('cov','Охват',tri(cov),p_(cov),'эталоны: 2ГИС, билетные площадки, statgov')}
         ${ring('ready','Готовы к показу',tri(rdy),p_(rdy),'заполнены все сущности')}
@@ -9171,7 +9177,7 @@ function renderAfishaProduct(panel, slug){
         ${(()=>{ const N=E.n+P.n, vf=pc((E.vf||0)+(P.vf||0),N), ex=pc((E.expert||0)+(P.expert||0),N), X=(doc&&doc.exclusive)||{};
            return [['Проверено и актуально',vf+'%',`события ${fm(E.vf||0)} · места ${fm(P.vf||0)}`,vf],['С отбором экспертов',ex+'%',`на витрине: события ${fm(E.expert||0)} · места ${fm(P.expert||0)}`,ex],['Эксклюзив',fm((+X.lastminute||0)+(+X.club||0)+(+X.booking||0)),`Last minute ${fm(+X.lastminute||0)} · клуб ${fm(+X.club||0)} · бронь ${fm(+X.booking||0)}`,null]].map(([l,v,h,p])=>`<div data-m="why" style="cursor:pointer">${lab(l)}<div style="font-size:18px;font-weight:700;color:${p==null?'inherit':col(p)}">${v}</div><div style="font-size:10.5px;color:var(--fg-muted)">${h}</div></div>`).join('')+'<div></div>'; })()}
       </div>
-      <div style="font-size:10.5px;color:var(--fg-muted);margin-top:6px">Обновлено ${new Date(st.at).toLocaleString('ru-RU')}. Люди и агенты начнут считаться после запуска (конец января 2027). События и места — пока только Алматы.</div>`;
+      <div style="font-size:10.5px;color:var(--fg-muted);margin-top:6px">Обновлено ${new Date(st.at).toLocaleString('ru-RU')}. Люди и агенты начнут считаться после запуска (конец января 2027). События и места — из живой базы Афиши (сейчас собираются по Алматы), участники — из Eventer Data Base.</div>`;
   }
   function modal(key){
     const E=st.events, P=st.places, S=st.subjects, ET=(doc&&doc.etalon)||{}, SM=(doc&&doc.sample)||{}, adm=isAdmin();
@@ -9209,8 +9215,8 @@ function renderAfishaProduct(panel, slug){
     const box=t=>`<div class="card" style="max-width:820px;width:100%;max-height:85vh;overflow:auto;padding:16px 18px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">${t}</h3><button class="btn ghost" data-x style="padding:4px 10px">✕</button></div><div id="tmB"><div class="empty">Загрузка…</div></div></div>`;
     ov.innerHTML=box('Места · '+cat); ov.onclick=e=>{ if(e.target===ov||e.target.hasAttribute('data-x')) ov.remove(); }; document.body.appendChild(ov);
     const B=ov.querySelector('#tmB'), esc=x=>String(x==null?'':x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-    fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_places_by_type',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_cat:cat})})
-     .then(r=>r.ok?r.json():r.text().then(t=>{throw new Error(t.slice(0,200));})).then(R=>{
+    rpcAt(AFL_URL,AFL_KEY,'workspace_places_by_type',{p_cat:cat,p_scope:scope}).then(R=>{
+      R.types.forEach(t=>{ const c=OKMAP[t.type]; t.okved=c||null; t.stat=c?c.reduce((x,k)=>x+(+((SGC||{})[k])||0),0):0; });
       const showTypes=()=>{ B.innerHTML=`<table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)"><th style="text-align:left;padding:5px">Тип места</th><th style="text-align:right;padding:5px">У нас</th><th style="text-align:right;padding:5px">Бюро статистики</th><th style="text-align:right;padding:5px">Отклонение</th></tr>
         ${R.types.map(t=>{ const d=t.okved?(t.n-t.stat):null; return `<tr style="border-top:1px solid var(--border)"><td style="padding:5px"><span data-ty="${esc(t.type)}" style="cursor:pointer;text-decoration:underline">${esc(t.type)}</span></td><td style="text-align:right;padding:5px"><b data-ty="${esc(t.type)}" style="cursor:pointer;color:var(--accent)">${fm(t.n)}</b></td><td style="text-align:right;padding:5px" title="${t.okved?'ОКЭД '+t.okved.join(', '):''}">${t.okved?`<b data-sg="${t.okved.join(',')}" data-sgt="${esc(t.type)}" style="cursor:pointer;text-decoration:underline">${fm(t.stat)}</b>`:'—'}</td><td style="text-align:right;padding:5px;font-weight:700;color:${d==null?'var(--fg-muted)':d===0?'var(--good)':d<0?'var(--bad)':'var(--warn)'}">${d==null?'—':(d>0?'+':'')+fm(d)}</td></tr>`; }).join('')}</table>
         ${R.mismatch.length?`<div style="margin-top:12px;font-weight:700;color:var(--bad)">Расхождения тип ↔ категория: ${R.mismatch.length}</div><table style="border-collapse:collapse;width:100%;font-size:12.5px">${R.mismatch.map(m=>`<tr style="border-top:1px solid var(--border)"><td style="padding:4px">${esc(m.name)}</td><td style="padding:4px">${esc(m.type)}</td><td style="padding:4px">стоит в «${esc(m.cat||'—')}», по справочнику — «${esc(m.dir_cat)}»</td></tr>`).join('')}</table>`:'<div style="margin-top:10px;font-size:12px;color:var(--good)">Расхождений тип ↔ категория по справочнику нет.</div>'}
@@ -9254,7 +9260,7 @@ function renderAfishaProduct(panel, slug){
     const body=panel.querySelector('#afpBody');
     if(sub==='dir'){ body.innerHTML='<div id="dirA"></div><div id="dirB" style="margin-top:12px;max-width:1150px"></div>'; renderAfishaDash(body.querySelector('#dirA'), slug, { view:'dir', embed:true, part:'product' });
       const dB=body.querySelector('#dirB'); dB.innerHTML='<div class="card"><h3 style="margin:0 0 6px">Типы мест → категория</h3><div class="empty">Загрузка…</div></div>';
-      fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_type_dir',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'}).then(r=>r.ok?r.json():[]).then(T=>{
+      rpcAt(AFL_URL,AFL_KEY,'workspace_type_dir').then(T=>{
         const by={}; T.forEach(x=>{ const c=x.cat||'— без категории'; (by[c]=by[c]||[]).push(x.type); });
         const keys=Object.keys(by).sort((a,b)=>a.startsWith('—')-b.startsWith('—')||a.localeCompare(b,'ru'));
         dB.innerHTML=`<div class="card"><h3 style="margin:0 0 6px">Типы мест → категория <span style="font-size:12px;color:var(--fg-muted);font-weight:400">${fm(T.length)} типов · справочник в Eventer Data Base</span></h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">${keys.map(k=>`<details style="border:1px solid var(--border);border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:13px"><b>${k}</b> · ${by[k].length}</summary><div style="font-size:12px;line-height:1.5;margin-top:4px;color:var(--fg-muted)">${by[k].join(', ')}</div></details>`).join('')}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Категория типа берётся по иерархии справочника. Типы без категории нужно разметить — по ним сверка «тип ↔ категория» не работает.</div></div>`; }).catch(()=>{});
@@ -9263,12 +9269,15 @@ function renderAfishaProduct(panel, slug){
     if(sub==='src'){ body.innerHTML=srcView(); body.querySelectorAll('[data-sl]').forEach(el=>el.onclick=()=>srcModal(el.dataset.sl)); return; }
     body.innerHTML=dbView();
     body.querySelectorAll('[data-m]').forEach(el=>el.onclick=()=>modal(el.dataset.m));
+    body.querySelectorAll('[data-sc]').forEach(el=>el.onclick=()=>{ scope=el.dataset.sc; window.__afpScope=scope; loadStats(); });
   }
   draw();
-  fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_db_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'})
-    .then(r=>r.ok?r.json():r.text().then(t=>{throw new Error(t.slice(0,200));})).then(j=>{ st=j; if(sub==='db') draw(); }).catch(e=>{ err=e.message||String(e); if(sub==='db') draw(); });
+  const loadStats=()=>{ st=null; err=''; if(sub==='db') draw();
+    Promise.all([rpcAt(AFL_URL,AFL_KEY,'workspace_db_stats',{p_scope:scope}), rpcAt(EDB_SC_URL,EDB_SC_KEY,'workspace_db_stats',{p_scope:scope})])
+      .then(([L,E])=>{ st=Object.assign({},L,{subjects:E.subjects}); if(sub==='db') draw(); }).catch(e=>{ err=e.message||String(e); if(sub==='db') draw(); }); };
+  loadStats(); rpcAt(EDB_SC_URL,EDB_SC_KEY,'workspace_statgov_counts').then(j=>{ SGC=j||{}; }).catch(()=>{ SGC={}; });
   unsubs['afp_s']=db.collection('product_sources').where('direction','==',slug).onSnapshot(sn=>{ SRC=sn.docs.map(d=>d.data()).sort((a,b)=>(a.no||99)-(b.no||99)); if(sub==='src') draw(); },()=>{});
-  fetch(EDB_SC_URL+'/rest/v1/rpc/workspace_sources_stats',{method:'POST',headers:{apikey:EDB_SC_KEY,Authorization:'Bearer '+EDB_SC_KEY,'Content-Type':'application/json'},body:'{}'}).then(r=>r.ok?r.json():[]).then(j=>{ LIVE=j||[]; if(sub==='src') draw(); }).catch(()=>{ LIVE=[]; });
+  rpcAt(AFL_URL,AFL_KEY,'workspace_sources_stats').then(j=>{ LIVE=j||[]; if(sub==='src') draw(); }).catch(()=>{ LIVE=[]; });
   unsubs['afp_a']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const d=sn.docs.find(x=>x.id===slug+'_dash_assumptions'); doc=d?d.data():null; if(sub==='db') draw(); },()=>{});
 }
 
@@ -10259,7 +10268,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612121600';
+const APP_VERSION = '202612121700';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
