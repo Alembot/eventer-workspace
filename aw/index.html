@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Alem Workspace</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Alem"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#e8402f">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#eceef2;--app:#f4f5f7;--card:#ffffff;--fg:#1c1d21;--mut:#7a7f8a;--line:#e6e8ec;--acc:#e8402f;--acc-fg:#ffffff;--acc-soft:#fdeceb;--ok:#1f9d57;--ok-soft:#e5f6ec;--warn:#c98200;--warn-soft:#fff3d6;--shadow:0 6px 24px rgba(20,22,30,.10)}
@@ -88,10 +89,17 @@ nav button.mid.on{color:var(--acc)}
 .note{font-size:12px;color:var(--mut);text-align:center;padding:6px 16px 10px}
 
 .err{padding:24px;text-align:center}.err b{font-size:18px}.mono{font-family:ui-monospace,Menlo,monospace;background:var(--card);padding:6px 10px;border-radius:10px;display:inline-block;margin-top:10px}.ty{color:var(--mut);font-style:italic}.phone{height:100dvh}@media (min-width:600px){.phone{height:min(840px,96vh)}}
+[hidden]{display:none!important}.center{flex-direction:column}.auth{width:100%;text-align:left}.auth input{width:100%;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:14px;padding:14px 16px;font:inherit;margin-bottom:10px}.auth .tabs{display:flex;gap:8px;margin:0 0 14px}.auth .tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);font-weight:600}.auth .tabs button.on{background:var(--acc);color:var(--acc-fg);border-color:var(--acc)}.auth .msg2{color:var(--acc);font-size:14px;min-height:20px;margin:0 0 8px}.hint{font-size:13px;color:var(--mut);margin-top:14px;text-align:center}
 </style></head><body>
 <div class="phone" id="app">
  <div class="toast" id="toast"></div>
  <section class="screen on" id="s-load"><div class="body center" style="display:flex"><div class="orb2" id="ic-sun0"></div><p class="mut" id="loadmsg">Загружаю…</p></div></section>
+ <section class="screen" id="s-auth"><div class="body center" style="display:flex"><div class="orb2" id="ic-sun1"></div><p class="big">Alem Workspace</p><p class="mut" style="margin:0 0 18px">Рабочий день в одном месте</p>
+  <div class="auth"><div class="tabs"><button class="on" data-act="authtab" data-m="login">Войти</button><button data-act="authtab" data-m="register">Регистрация</button></div>
+  <input id="a-name" placeholder="Имя и фамилия" autocomplete="name" hidden><input id="a-mail" type="email" placeholder="Почта" autocomplete="email" inputmode="email"><input id="a-pw" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password">
+  <p class="msg2" id="a-msg"></p><button class="btn" data-act="authgo" id="a-go">Войти</button>
+  <p class="hint">На iPhone: Поделиться → «На экран Домой», и приложение будет открываться как обычное.</p></div></div></section>
+ <section class="screen" id="s-pending"><div class="body center" style="display:flex"><div class="err"><b>Вы зарегистрированы</b><p class="mut" id="pendtxt">Руководитель укажет ваше направление, и здесь появятся ваши задачи. Обычно это быстро.</p><button class="btn sec" data-act="reload" style="margin-top:14px">Обновить</button><button class="btn sec" data-act="logout" style="margin-top:10px">Выйти</button></div></div></section>
  <section class="screen" id="s-err"><div class="body center" style="display:flex"><div class="err" id="errbox"></div></div></section>
  <section class="screen" id="s-morning"><div class="body center" style="display:flex">
   <div class="orb2" id="ic-sun"></div><p class="big" id="hello"></p><p class="mut" style="margin:0 0 18px" id="today"></p>
@@ -124,17 +132,21 @@ nav button.mid.on{color:var(--acc)}
  <div class="drawer-bg" id="dbg"></div>
  <aside class="drawer" id="drawer"><div class="me"><div class="av" id="avatar"></div><div><b id="meName"></b><div class="mut" style="font-size:13px" id="mePos"></div></div></div>
   <button class="item" data-act="a2hs" id="a2hsBtn" hidden><span data-ic="home"></span>Добавить на экран iPhone</button>
-  <button class="item" data-go="stub:Почта"><span data-ic="mail"></span>Почта</button><button class="item" data-go="stub:Положение"><span data-ic="book"></span>Положение</button><button class="item" data-go="stub:База знаний"><span data-ic="shield"></span>База знаний</button><button class="item" data-go="stub:Документы"><span data-ic="doc"></span>Документы</button><button class="item" data-go="stub:Помощь"><span data-ic="help"></span>Помощь</button></aside>
+  <button class="item" data-go="stub:Почта"><span data-ic="mail"></span>Почта</button><button class="item" data-go="stub:Положение"><span data-ic="book"></span>Положение</button><button class="item" data-go="stub:База знаний"><span data-ic="shield"></span>База знаний</button><button class="item" data-go="stub:Документы"><span data-ic="doc"></span>Документы</button><button class="item" data-go="stub:Помощь"><span data-ic="help"></span>Помощь</button><button class="item" data-act="logout" id="outBtn" hidden><span data-ic="back"></span>Выйти</button></aside>
 </div>
 <script>
 var P={menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',spark:'<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',doc:'<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>',send:'<path d="M4 12l16-8-6 16-3-7z"/>',back:'<path d="M15 5l-7 7 7 7"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>',shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'};
 function ic(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>'}
-function icons(){document.querySelectorAll('[data-ic]').forEach(function(e){e.innerHTML=ic(e.dataset.ic)});[['ic-menu','menu'],['ic-send','send'],['ic-sun','sun'],['ic-sun0','sun'],['ic-moon','moon']].forEach(function(p){var e=document.getElementById(p[0]);if(e)e.innerHTML=ic(p[1])})}
+function icons(){document.querySelectorAll('[data-ic]').forEach(function(e){e.innerHTML=ic(e.dataset.ic)});[['ic-menu','menu'],['ic-send','send'],['ic-sun','sun'],['ic-sun0','sun'],['ic-sun1','sun'],['ic-moon','moon']].forEach(function(p){var e=document.getElementById(p[0]);if(e)e.innerHTML=ic(p[1])})}
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var tgw=window.Telegram&&window.Telegram.WebApp;if(tgw){try{tgw.ready();tgw.expand()}catch(e){}}
 var FN='https://emtgtxsxzwyqvgfaifbx.supabase.co/functions/v1/aw-telegram';
-function api(action,extra){return fetch(FN,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({initData:tgw?tgw.initData:'',action:action},extra||{}))}).then(function(r){return r.json()})}
+var TK='';try{TK=localStorage.getItem('aw_tk')||''}catch(e){}
+var IN_TG=!!(tgw&&tgw.initData);
+function api(action,extra){var b=Object.assign({action:action},extra||{});if(IN_TG)b.initData=tgw.initData;else b.token=TK;return fetch(FN,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json()})}
+function setTk(t){TK=t||'';try{if(t)localStorage.setItem('aw_tk',t);else localStorage.removeItem('aw_tk')}catch(e){}}
+var AM='login';
 var D=null,seg='today',curTask=null,doneToday=0,hist=[],TZ=5*3600000;
 function dayStart(ms){return Math.floor((ms+TZ)/86400000)*86400000-TZ}
 function hm(ms){return new Date(ms+TZ).toISOString().slice(11,16)}
@@ -143,7 +155,7 @@ function dayLabel(ms){var a=dayStart(D.now),b=dayStart(ms);return b===a?'Сег�
 function weekday(ms){return['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'][new Date(ms+TZ).getUTCDay()]}
 function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){e.classList.remove('on')},2000)}
 function check(d){return '<span class="chk'+(d?' done':'')+'">'+ic('check')+'</span>'}
-function show(n){document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('on',s.id==='s-'+n)});
+function show(n){if(n==='home'&&$('outBtn'))$('outBtn').hidden=IN_TG;document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('on',s.id==='s-'+n)});
  var tabs=['home','tasks','bot','calendar','task','stub'];$('nav').hidden=tabs.indexOf(n)<0;
  var map={home:'home',tasks:'tasks',task:'tasks',bot:'bot'};document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('on',b.dataset.go===map[n])});
  closeDrawer();if(n==='bot'&&!$('chat').children.length)bot('Здравствуйте, '+D.me.name+'. Спросите про задачи и события — отвечу по вашим данным. Могу поставить напоминание, встречу или задачу — подготовлю карточку, а вы подтвердите.')}
@@ -182,7 +194,8 @@ function ask(text){if(!text)return;bubble('me',esc(text));hist.push({role:'user'
   if(r.proposal){PROPS.push(r.proposal);h+=propHtml(r.proposal,PROPS.length-1)}
   ty.innerHTML=h;$('chat').scrollTop=$('chat').scrollHeight;hist.push({role:'assistant',content:r.text||''})}).catch(function(){ty.textContent='Нет связи, попробуйте ещё раз'})}
 function load(){return api('day').then(function(r){
- if(r.error){err('<b>Не удалось войти</b><p class="mut">Откройте приложение через бота @alem_workspace_bot в Telegram.</p>');return false}
+ if(r.error){if(IN_TG){err('<b>Не удалось войти</b><p class="mut">Откройте приложение через бота @alem_workspace_bot в Telegram.</p>')}else{setTk('');show('auth')}return false}
+ if(r.pending){show('pending');return false}
  if(r.registered===false){err('<b>Вас пока нет в списке сотрудников</b><p class="mut">Передайте руководителю ваш номер в Telegram:</p><div class="mono">'+esc(r.tgId)+'</div>');return false}
  D=r;render();return true})}
 function greetWord(){var h=+hm(D.now).slice(0,2);return h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер'}
@@ -201,6 +214,10 @@ document.addEventListener('click',function(e){
  else if(a==='a2hs'){closeDrawer();try{tgw.checkHomeScreenStatus(function(st){if(st==='added')toast('Иконка уже на экране');else tgw.addToHomeScreen()})}catch(x){try{tgw.addToHomeScreen()}catch(y){toast('Обновите Telegram, чтобы добавить иконку')}}}
  else if(a==='pconfirm'){var i=+t.dataset.i,p=PROPS[i];if(!p)return;t.disabled=true;api('create',p).then(function(r){if(r.ok){var box=t.parentNode;box.innerHTML='<b>Готово — создано</b>';hist.push({role:'assistant',content:'(создано: '+p.title+')'});toast('Создано');load().then(function(){render()})}else{t.disabled=false;toast('Не получилось создать')}}).catch(function(){t.disabled=false;toast('Нет связи')})}
  else if(a==='pedit'){var inp=document.querySelector('#s-bot input,#s-bot textarea');if(inp){inp.focus();inp.placeholder='Что изменить?'}toast('Напишите, что изменить')}
+ else if(a==='authtab'){AM=t.dataset.m;document.querySelectorAll('.auth .tabs button').forEach(function(b){b.classList.toggle('on',b===t)});$('a-name').hidden=AM!=='register';$('a-go').textContent=AM==='register'?'Зарегистрироваться':'Войти';$('a-pw').autocomplete=AM==='register'?'new-password':'current-password';$('a-msg').textContent=''}
+ else if(a==='authgo'){var m=$('a-msg');m.textContent='';t.disabled=true;api(AM,{email:$('a-mail').value,password:$('a-pw').value,name:$('a-name').value}).then(function(r){t.disabled=false;if(r.token){setTk(r.token);location.reload()}else m.textContent={bad_email:'Проверьте почту',bad_name:'Укажите имя и фамилию',bad_password:'Пароль — от 6 символов',exists:'Эта почта уже зарегистрирована — нажмите «Войти»',bad_login:'Неверная почта или пароль',locked:'Слишком много попыток, подождите 15 минут'}[r.error]||'Не получилось, попробуйте ещё раз'}).catch(function(){t.disabled=false;m.textContent='Нет связи'})}
+ else if(a==='logout'){setTk('');location.reload()}
+ else if(a==='reload'){location.reload()}
  else if(a==='newchat'){hist=[];$('chat').innerHTML='';show('bot');toast('Новый диалог')}
  else if(a==='drawer')openDrawer();
  else if(a==='send'){var v=$('inp').value.trim();if(v){$('inp').value='';ask(v)}}
@@ -212,7 +229,7 @@ document.addEventListener('click',function(e){
 $('inp').addEventListener('keydown',function(e){if(e.key==='Enter'){var v=$('inp').value.trim();if(v){$('inp').value='';ask(v)}}});
 icons();
 if(tgw&&typeof tgw.addToHomeScreen==='function')$('a2hsBtn').hidden=false;
-if(!tgw||!tgw.initData){err('<b>Откройте приложение через Telegram</b><p class="mut">Найдите бота @alem_workspace_bot и нажмите «Открыть».</p>')}
+if(!IN_TG&&!TK){show('auth')}
 else load().then(function(ok){if(!ok)return;$('hello').textContent=greetWord()+', '+D.me.name;$('today').textContent=weekday(D.now)+', '+dmy(D.now);
  var tt=todayTasks().length,ov=D.tasks.filter(late).length,evn=D.events.filter(function(e){return dayStart(e.when)===dayStart(D.now)}).length;
  $('daysum').innerHTML='<h2>Ваш день</h2><div class="row"><span class="time">'+tt+'</span><div class="t"><b>задач на сегодня</b></div></div><div class="row"><span class="time">'+evn+'</span><div class="t"><b>событий сегодня</b></div></div><div class="row"><span class="time">'+ov+'</span><div class="t"><b>просрочено</b></div></div>';
