@@ -7895,8 +7895,12 @@ function roActive(){ const h=(location.hash||'').replace(/^#/,''); return RO_DIR
 function roLock(root){ if(!roActive()||!root||!root.querySelectorAll) return;
   const free=el=>!!(el.closest&&el.closest('.dh-main,.dh-msgs,.dh-grid,[class*="chat"],.modal-help'))||['helpMsg','bgText','newIdeaText','procReason'].includes(el.id);
   root.querySelectorAll('input,select,textarea').forEach(el=>{ if(el.disabled||el.dataset.roOk!=null||free(el)) return; const t=(el.type||'').toLowerCase(), ph=(el.placeholder||'').toLowerCase(); if(t==='search'||ph.startsWith('поиск')||['kQ','kbQ','projectSelect','homeProj','mktMonthSel'].includes(el.id)) return; el.disabled=true; el.style.opacity=el.tagName==='SELECT'?'1':el.style.opacity; el.style.cursor='default'; });
-  root.querySelectorAll('button').forEach(b=>{ if(b.dataset.roOk!=null||b.style.display==='none'||free(b)) return; const t=(b.textContent||'').trim(); if(/^(\+|×|Сохранить|Добавить|Редактировать|Удалить|Очистить|Как по умолчанию|Справочник|Взять состав|Заполнить|Создать|Загрузить)/i.test(t)||b.dataset.del!=null||b.dataset.spdel!=null||b.dataset.lndel!=null||b.dataset.ked!=null) b.style.display='none'; }); }
+  root.querySelectorAll('button').forEach(b=>{ if(b.dataset.roOk!=null||b.style.display==='none'||b.style.visibility==='hidden'||free(b)) return; const t=(b.textContent||'').trim(); if(/^(\+|×|Сохранить|Добавить|Редактировать|Удалить|Очистить|Как по умолчанию|Справочник|Взять состав|Заполнить|Создать|Загрузить)/i.test(t)||b.dataset.del!=null||b.dataset.spdel!=null||b.dataset.lndel!=null||b.dataset.ked!=null){ const pd=b.parentElement&&getComputedStyle(b.parentElement).display; if(pd==='grid'||b.closest('td')) b.style.visibility='hidden'; else b.style.display='none'; } }); }
 (function(){ let q=false; const run=()=>{ q=false; roLock(document.body); }; const mo=new MutationObserver(()=>{ if(!roActive()||q) return; q=true; requestAnimationFrame(run); }); const st=()=>{ if(document.body) mo.observe(document.body,{childList:true,subtree:true}); else setTimeout(st,50); }; st(); window.addEventListener('hashchange',()=>setTimeout(run,0)); })();
+const FP_BP_DEF={mount:25000, standPrice:500000, forumFee:30000, recepPP:15000, spk:500000, hall:5000000};
+function fpBp(asm){ const o=(asm&&asm.bp)||{}; const r={}; Object.entries(FP_BP_DEF).forEach(([k,d])=>r[k]=(o[k]!=null&&o[k]!=='')?+o[k]:d); return r; }
+function fpBpItems(asm,f){ const q=f&&f.bp; if(!q) return null; const P=fpBp(asm); return {stand:(+q.stands||0)*P.mount, forum:(+q.speakers||0)*P.spk+((+q.speakers||0)>0||(+q.forumPaid||0)>0?P.hall:0), recep:(+q.recepGuests||0)*P.recepPP}; }
+function fpBpInc(asm,f){ const q=f&&f.bp; if(!q) return 0; const P=fpBp(asm); return (+q.stands||0)*P.standPrice+(+q.forumPaid||0)*P.forumFee; }
 function fpWc(asm){ if(asm&&Array.isArray(asm.wcParts)&&asm.wcParts.length) return asm.wcParts.reduce((q,x)=>q+(+x.usd||0),0); return (asm&&asm.wc!=null)?+asm.wc:0; }
 function fpSpRound(v){ v=+v||0; if(v<=0) return 0; const st=v<=20e6?5e6:10e6; return Math.ceil(v/st-1e-9)*st; }
 function fpCxTotal(cx){ if(!cx||!Array.isArray(cx.items)) return 0; return cx.items.reduce((q,it)=>{ const pr=+it.pr||0; const n=(it.qty===''||it.qty==null)?1:(+it.qty||0); return q+pr*n; },0); }
@@ -8153,6 +8157,9 @@ function fpAsm(body, slug, mode){
       (()=>{ const P=fpPko(A); const pi=(k,v,w)=>`<input type="number" step="any" data-pko="${k}" value="${v}" style="${IN};width:${w||110}px"/>`;
         return `<div class="card" style="margin:0;padding:12px 14px;min-width:0;grid-column:span 2"><h3 style="margin:0 0 8px;font-size:15px">Парковка — общие расходы парка</h3><div style="display:grid;grid-template-columns:1fr 1fr;column-gap:16px">${R('Интеллектуальная система: подписка и поддержка, ₸ в месяц',pi('sys',P.sys))}${R('Обслуживание оборудования: шлагбаумы, камеры, терминалы, ₸ в месяц',pi('eq',P.eq))}${R('Комиссия за оплату, % от выручки парковки',pi('acq',P.acq,70))}${R('Страхование ответственности, ₸ в год',pi('ins',P.ins))}</div>
         <div style="font-size:12px;color:var(--fg-muted);margin-top:6px">Парковка = (система + оборудование) × 12 + страхование + комиссия × выручка парковки. Сотрудники парковки — в ФОТ (HR). Покрытие, разметка, освещение, уборка и снег — «Содержание территории» и «Коммунальные» (отдел благоустройства). Оборудование при строительстве — CAPEX.</div></div>`; })()+
+      (()=>{ const P=fpBp(A); const bi=(k,v,w)=>`<input type="number" step="any" data-bp="${k}" value="${v}" style="${IN};width:${w||100}px"/>`;
+        return `<div class="card" style="margin:0;padding:12px 14px;min-width:0"><h3 style="margin:0 0 8px;font-size:15px">Деловая программа — нормы для событий</h3>${R('Монтаж и демонтаж стенда своими силами, расходники, ₸ за стенд',bi('mount',P.mount))}${R('Цена стенда для экспонента, ₸',bi('standPrice',P.standPrice))}${R('Участие в форуме, ₸ за платного участника',bi('forumFee',P.forumFee))}${R('Спикер форума, ₸ (landed)',bi('spk',P.spk))}${R('Зал форума: техника, регистрация, ₸ за событие',bi('hall',P.hall))}${R('Фуршет и приём, ₸ на гостя',bi('recepPP',P.recepPP))}
+        <div style="font-size:12px;color:var(--fg-muted);margin-top:6px">Стенды (60 модульных), мебель стендов и зал форума — свои, в CAPEX. Брендирование стендов под бренды делает наш цех декораций. Количество стендов, спикеров, участников и гостей фуршета задаётся в каждом событии. Цены — оценка.</div></div>`; })()+
       ['sec24','itg','mb','mnt','tax','adm'].map(k=>{ const P=fpOhP(A,k), D=FP_OH[k]; return `<div class="card" style="margin:0;padding:12px 14px;min-width:0"><h3 style="margin:0 0 8px;font-size:15px">${D.t} — общие расходы парка</h3>${D.f.map(([q,l,w])=>R(l,`<input type="number" step="any" data-oh="${k}|${q}" value="${P[q]}" style="${IN};width:${w||110}px"/>`)).join('')}<div style="font-size:12px;color:var(--fg-muted);margin-top:6px">${D.n}</div></div>`; }).join('')+
       (()=>{ const P=fpCon(A), Q=fpTrn(A); const ci=(k,v,w)=>`<input type="number" step="any" data-con="${k}" value="${v}" style="${IN};width:${w||100}px"/>`, ri=(k,v,w)=>`<input type="number" step="any" data-trn="${k}" value="${v}" style="${IN};width:${w||100}px"/>`;
         return `<div class="card" style="margin:0;padding:12px 14px;min-width:0"><h3 style="margin:0 0 8px;font-size:15px">Расходные материалы — общие расходы парка</h3>${R('Питание постоянных: ₸ на человека в рабочий день',ci('lunch',P.lunch,80))}${R('Рабочих дней в году',ci('lDays',P.lDays,70))}${R('Униформа и СИЗ, ₸ на постоянного в год',ci('uni',P.uni))}${R('Санузлы и бытовки персонала, ₸ в месяц',ci('wc',P.wc))}${R('Хозтовары и уборочный инвентарь, ₸ в месяц',ci('hoz',P.hoz))}${R('Офис: бумага, картриджи, вода, кофе, ₸ в месяц',ci('off',P.off))}${R('Медпункт: аптечки и расходники, ₸ в год',ci('med',P.med))}
@@ -8204,6 +8211,7 @@ function fpAsm(body, slug, mode){
       'Целевые аудитории флагманов':'Абонементов в группе = абонементы флагмана × доля группы.'};
     body.querySelectorAll('h3').forEach(h=>{ const f=FML[h.textContent.trim()]; if(f) h.insertAdjacentHTML('afterend',`<div style="font-size:12px;line-height:16px;color:var(--fg-muted);margin:-4px 0 8px">${f}</div>`); });
     body.querySelectorAll('[data-csp]').forEach(i=>i.onchange=()=>saveAsm({csp:Object.assign({},a().csp||{},{[i.dataset.csp]:+i.value||0})}));
+    body.querySelectorAll('[data-bp]').forEach(i=>i.onchange=()=>saveAsm({bp:Object.assign({},a().bp||{},{[i.dataset.bp]:+i.value||0})}));
     body.querySelectorAll('[data-oh]').forEach(i=>i.onchange=()=>{ const [k,q]=i.dataset.oh.split('|'); saveAsm({[k]:Object.assign({},a()[k]||{},{[q]:+i.value||0})}); });
     body.querySelectorAll('[data-con]').forEach(i=>i.onchange=()=>saveAsm({con:Object.assign({},a().con||{},{[i.dataset.con]:+i.value||0})}));
     body.querySelectorAll('[data-trn]').forEach(i=>i.onchange=()=>saveAsm({trn:Object.assign({},a().trn||{},{[i.dataset.trn]:+i.value||0})}));
@@ -8544,7 +8552,7 @@ function fpMoney(body, slug, mode, only){
   const SEAS = [['summer','Лето 2028'],['winter','Зима 2028–29'],['spring','Весна 2029 · Nauryz Park']];
   const STR = [['act','Платные активности и прокат'],['fb','Еда и напитки'],['tr','Торговля и мерч (киоски)']];
   const SKEY = {fb:'csfb',tr:'cstr',act:'csact'};
-  const ART = [['art','Гонорар артистов (landed)'],['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['xexb','Expo и деловая программа'],['xcmp','Соревнования и конкурсы'],['evo','Прочие расходы']];
+  const ART = [['art','Гонорар артистов (landed)'],['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['xexb','Деловая программа'],['xcmp','Соревнования и конкурсы'],['evo','Прочие расходы']];
   const ITEMS = FP_ITEMS;
   const GROUPS = ART.concat([['csfb','Персонал: еда и напитки'],['cstr','Персонал: торговля и мерч'],['csact','Персонал: платные активности']]);
   const TPLT = ['Summer Weekend','Winter Weekend','Наурыз Weekend'];
@@ -8575,7 +8583,7 @@ function fpMoney(body, slug, mode, only){
   const tshOf = (e,f)=> (f.tsh!=null&&f.tsh!=='') ? +f.tsh : (e.entry==='Платный'?100:0);
   const xown = (e,a)=>{ const f=fin[e.id]||{}; const xi=f.xi&&f.xi[a]; return !!(xi&&Object.keys(xi).length); };
   const xval = (e,a)=>{ const v=xval1(e,a); return e.series?v*fpSerN(e)+(a==='decor'?fpSerAdd(e):0):v; };
-  const xval1 = (e,a)=>{ const f=fin[e.id]||{}; if(a==='art'){ const lf=luFees(e); if(lf!=null) return lf; } if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); if(FP_CSP_DEF[a]){ const st=FP_CSP_DEF[a][0]; const rv=inc(e)[st]||0; return rv*fpCsp(asm,a)/100/(e.series?(fpSerN(e)||1):1); } if(a==='mkt') return Object.values(fpMkItems(asm,e,tix(e).tk||0)).reduce((q,v)=>q+v,0); if(a==='ins'){ const bs=['art','tech','hr','decor','mkt','staff','evo'].reduce((q,g)=>q+xval1(e,g),0); return Object.values(fpInsItems(asm,e,bs,xval1(e,'art'))).reduce((q,v)=>q+v,0); } const nm=fpNormItems(asm,e,a,cards[e.id]); if(nm) return Object.values(nm).reduce((q,v)=>q+v,0); return 0; };
+  const xval1 = (e,a)=>{ const f=fin[e.id]||{}; if(a==='art'){ const lf=luFees(e); if(lf!=null) return lf; } if(xown(e,a)) return Object.values(f.xi[a]).reduce((q,v)=>q+(+v||0),0); if(a==='xexb'){ const it=fpBpItems(asm,f); return it?Object.values(it).reduce((q,v)=>q+v,0):0; } if(FP_CSP_DEF[a]){ const st=FP_CSP_DEF[a][0]; const rv=inc(e)[st]||0; return rv*fpCsp(asm,a)/100/(e.series?(fpSerN(e)||1):1); } if(a==='mkt') return Object.values(fpMkItems(asm,e,tix(e).tk||0)).reduce((q,v)=>q+v,0); if(a==='ins'){ const bs=['art','tech','hr','decor','mkt','staff','evo'].reduce((q,g)=>q+xval1(e,g),0); return Object.values(fpInsItems(asm,e,bs,xval1(e,'art'))).reduce((q,v)=>q+v,0); } const nm=fpNormItems(asm,e,a,cards[e.id]); if(nm) return Object.values(nm).reduce((q,v)=>q+v,0); return 0; };
   const cgOf = (e,k)=>{ const f=fin[e.id]||{}; const v=f.cg&&f.cg[k]; return (v!=null&&v!=='')?+v:CG(k); };
   const isCg = e=>{ const f=fin[e.id]||{}; return !!(f.cg&&Object.keys(f.cg).length); };
   const cpOf = e=>{ const f=fin[e.id]||{}; if(f.cp!=null&&f.cp!=='') return +f.cp; return asm&&asm.cp!=null?+asm.cp:5; };
@@ -8596,7 +8604,7 @@ function fpMoney(body, slug, mode, only){
     r.adv=adsL().filter(a=>a.where===e.id).reduce((q,a)=>q+(+a.sold||0)*(+a.price||0),0);
     { const sd=evs.filter(x=>x.season===e.season).reduce((q,x)=>q+days(x),0); r.advp=sd?fpAdSeason(asm,e.season)*days(e)/sd:0; r.adva=fpAdArena(asm,days(e)); r.adv+=r.advp+r.adva; }
     const PK=A(e.season,'pk'); r.pk=(+PK[1]>0)?v*(+PK[0]||0)/100/(+PK[1])*(+PK[2]||0):0;
-    const LS=a=>Array.isArray(a)?a.reduce((q,c)=>q+(+c.pr||0)*(c.qty===''||c.qty==null?1:(+c.qty||0)),0):0; r.exb=LS(f.exb); r.cmi=LS(f.cmi);
+    const LS=a=>Array.isArray(a)?a.reduce((q,c)=>q+(+c.pr||0)*(c.qty===''||c.qty==null?1:(+c.qty||0)),0):0; r.exb=Array.isArray(f.exb)&&f.exb.length?LS(f.exb):fpBpInc(asm,f); r.cmi=LS(f.cmi);
     r.com=r.act+r.fb+r.tr+r.adv; r.ev=r.tk+r.sp+r.exb+r.cmi; r.total=r.tk+r.com+r.sp+r.exb+r.cmi+r.pk; return r; }
   function exp(e){ const r={}; let s=0; ART.forEach(([a])=>{ r[a]=xval(e,a); s+=r[a]; });
     r.cp=cpOf(e); r.cont=s*r.cp/100;
@@ -8695,7 +8703,7 @@ function fpMoney(body, slug, mode, only){
     const BI=IN+';width:150px;font-size:15px;padding:6px 8px';
     const {ov,close}=mkOv();
     let base=0; if(cont){ const x=exp(e); base=ART.reduce((q,[a])=>q+x[a],0); }
-    const cur={}; let fromNorm=false; if(!cont){ Object.entries((f.xi&&f.xi[k])||{}).forEach(([q,v])=>cur[q]=v); if(!Object.keys(cur).length){ const nm=k==='mkt'?fpMkItems(asm,e,tix(e).tk||0):k==='ins'?fpInsItems(asm,e,['art','tech','hr','decor','mkt','staff','evo'].reduce((q,g)=>q+xval1(e,g),0),xval1(e,'art')):fpNormItems(asm,e,k,cards[e.id]); if(nm&&Object.keys(nm).length){ Object.assign(cur,nm); fromNorm=true; } } }
+    const cur={}; let fromNorm=false; if(!cont){ Object.entries((f.xi&&f.xi[k])||{}).forEach(([q,v])=>cur[q]=v); if(!Object.keys(cur).length){ const nm=k==='xexb'?fpBpItems(asm,f):k==='mkt'?fpMkItems(asm,e,tix(e).tk||0):k==='ins'?fpInsItems(asm,e,['art','tech','hr','decor','mkt','staff','evo'].reduce((q,g)=>q+xval1(e,g),0),xval1(e,'art')):fpNormItems(asm,e,k,cards[e.id]); if(nm&&Object.keys(nm).length){ Object.assign(cur,nm); fromNorm=true; } } }
     const snap=()=>{ ov.querySelectorAll('[data-ik]').forEach(i=>{ cur[i.dataset.ik]=i.value===''?'':(+i.value||0); }); };
     const tt=tpl&&tpl.t&&tpl.t[e.type]&&+tpl.t[e.type][k];
     const total=()=>Object.values(cur).reduce((q,v)=>q+(+v||0),0);
@@ -8834,11 +8842,11 @@ function fpMoney(body, slug, mode, only){
       const spS=Array.isArray(f.sps)?PS(`Доходы: спонсоры (${f.sps.length})`):(e.entry==='Бесплатный'?AS('Билеты и спонсорство')+` · спонсоры вносятся вручную, пока 0`:(FP_FLAG.includes(e.id)?AS('Билеты и спонсорство')+' · спонсорство флагмана по умолчанию':'нет'));
       const cm=k=>{ const [sh,ck]=Ao(e,k); return `${fm(v)} гостей × ${sh}% × чек ${fm(ck)} ₸ · `+(isOv(e,k)?PS('своё значение'):AS(k==='fb'?'Еда и напитки':'Торговля и мерч')+' ('+sn+')'); };
       const PK=A(e.season,'pk');
-      rows=line('Билеты',i.tk,tkS)+line('Спонсорство',i.sp,spS)+line('Expo и деловая программа',i.exb||0,Array.isArray(f.exb)&&f.exb.length?PS(`Доходы: Expo и деловая программа (${f.exb.length})`):'нет')+line('Соревнования и конкурсы',i.cmi||0,Array.isArray(f.cmi)&&f.cmi.length?PS(`Доходы: соревнования и конкурсы (${f.cmi.length})`):'нет')+line('Еда и напитки',i.fb,cm('fb'))+line('Торговля и мерч',i.tr,cm('tr'))+line('Платные активности',i.act,`${fm(v)} гостей × список активностей сезона · ${isOv(e,'act')?PS('своё значение'):'Коммерция → Платные активности'}`)
+      rows=line('Билеты',i.tk,tkS)+line('Спонсорство',i.sp,spS)+line('Expo и деловая программа',i.exb||0,Array.isArray(f.exb)&&f.exb.length?PS(`Доходы: Expo и деловая программа (${f.exb.length})`):(f.bp?`${fm(+f.bp.stands||0)} стендов × ${fm(fpBp(asm).standPrice)} + ${fm(+f.bp.forumPaid||0)} участников форума × ${fm(fpBp(asm).forumFee)} · ${AS('Деловая программа')}`:'нет'))+line('Соревнования и конкурсы',i.cmi||0,Array.isArray(f.cmi)&&f.cmi.length?PS(`Доходы: соревнования и конкурсы (${f.cmi.length})`):'нет')+line('Еда и напитки',i.fb,cm('fb'))+line('Торговля и мерч',i.tr,cm('tr'))+line('Платные активности',i.act,`${fm(v)} гостей × список активностей сезона · ${isOv(e,'act')?PS('своё значение'):'Коммерция → Платные активности'}`)
         +line('Реклама',i.adv,`медиаборды и конструкции ${fm(i.advp||0)} (доля сезона по дням) + экраны арены ${fm(i.adva||0)} · ${AS('Реклама')}`)+line('Парковка',i.pk||0,`${fm(v)} гостей × ${PK[0]}% ÷ ${PK[1]} чел. × ${fm(PK[2])} ₸ · ${AS('Парковка')}`); }
     else if(kind==='exp'){ ttl='Расходы'; tot=x.total; bg='rgba(230,120,70,.14)';
       const own=a=>xown(e,a);
-      const src={ art:()=>{ const c=cards[e.id]; const n=c&&Array.isArray(c.lu)?c.lu.reduce((q,r)=>q+(+r.n||0),0):0; return n?PS('Line-up')+` · ${n} выступлений × ставки landed`:'лайнап в паспорте не заполнен'; },
+      const src={ xexb:()=>{ const q=f.bp; if(!q) return 'не задано'; const P=fpBp(asm); return `${fm(+q.stands||0)} стендов × монтаж ${fm(P.mount)} + ${fm(+q.speakers||0)} спикеров × ${fm(P.spk)} landed + зал ${fm(P.hall)} + фуршет ${fm(+q.recepGuests||0)} × ${fm(P.recepPP)} · ${AS('Деловая программа')}`; }, art:()=>{ const c=cards[e.id]; const n=c&&Array.isArray(c.lu)?c.lu.reduce((q,r)=>q+(+r.n||0),0):0; return n?PS('Line-up')+` · ${n} выступлений × ставки landed`:'лайнап в паспорте не заполнен'; },
         tech:()=>`норма «${ty}» ${fm(Object.values(fpNormDay(asm,'tech',ty)).reduce((q,v2)=>q+v2,0))} ₸ в день × ${dd} дн.${SER} · ${AS('Технический райдер')}`,
         hr:()=>`артисто-дни × норма на артиста · ${AS('Бытовой райдер')}`,
         decor:()=>`бюджет «${ty}» за ${e.series?'уикенд':'событие'}${SER}${e.series&&fpSerAdd(e)?' + темы '+fm(fpSerAdd(e)):''} · ${AS('Декор и оформление')}`,
@@ -10437,7 +10445,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612131440';
+const APP_VERSION = '202612131500';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
