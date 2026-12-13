@@ -7967,7 +7967,7 @@ function fpLgTpl(asm,tier,o){ const k=(tier||'H')+'_'+(o||'loc'); return Object.
 function fpLgEff(r,asm){ const t=fpLgTpl(asm,r.tier,r.o), x=r.lg||{}; const o={}; FP_LGF.forEach(([k])=>{ o[k]=(x[k]!==''&&x[k]!=null)?+x[k]:(+t[k]||0); }); return o; }
 function fpLgParts(g){ return {fly:g.fb*g.fbp+g.fe*g.fep, hotel:g.rooms*g.nights*g.hr, pd:g.team*g.pdn*g.pd, trans:g.trans, rider:g.rtech+g.rfood, oth:g.oth}; }
 function fpLgCost(r,asm){ const p=fpLgParts(fpLgEff(r,asm)); return Object.values(p).reduce((a,v)=>a+(+v||0),0); }
-const FP_ITEMS = { art:[['fee','Гонорар артиста'],['fly','Перелёты'],['hotel','Проживание в отеле'],['trans','Транспорт и трансферы'],['rider','Райдер и питание'],['oth','Прочее по артисту']],
+const FP_ITEMS = { xexb:[['stand','Застройка стендов Expo'],['forum','Форум: спикеры, перелёты, проживание, техника зала, регистрация'],['recep','Фуршет и приём']], xcmp:[['judge','Судьи и жюри'],['prize','Кубки, медали, призы'],['org','Организация соревнований']], art:[['fee','Гонорар артиста'],['fly','Перелёты'],['hotel','Проживание в отеле'],['trans','Транспорт и трансферы'],['rider','Райдер и питание'],['oth','Прочее по артисту']],
     tech:[['sound','Звук: добор по райдерам'],['light','Свет: добор по райдерам'],['video','Видео и LED: добор'],['bl','Backline: добор'],['sfx','Спецэффекты: пиро, CO2, конфетти, лазеры'],['rig','Спецконструкции и подвес'],['lift','Подъёмники и погрузчики'],['stage','Сценическая крыша: аренда'],['crew','Доп. монтажники и техники'],['power','Генераторы и топливо'],['stream','Трансляция и съёмка']],
     decor:[['portal','Портал сцены и брендинг'],['vcont','Видеоконтент для LED'],['gate','Входная группа'],['artobj','Арт-объекты'],['photo','Фотозоны'],['nav','Навигация'],['brand','Брендирование зон'],['unif','Униформа'],['rfid','RFID-браслеты'],['print','Печать']],
     mkt:[['content','Контент-фабрика (Reels)'],['tgt','Таргет'],['blog','Блогеры'],['out','Наружная реклама'],['media','Медиа (ТВ, радио)'],['pr','PR'],['land','Лендинг'],['btl','BTL-акции'],['promo','Партнёрские промо: авиа, отели, такси'],['raff','Розыгрыши']],
@@ -8399,7 +8399,7 @@ function fpCards(body, slug){
       tg.cats.forEach(c=>{ c.caps=Array.from({length:nd},(_,k)=>(c.caps&&c.caps[k]!=null)?c.caps[k]:0); });
       const SPT=['Титульный','Генеральный','Официальный','Партнёр'];
       const sps=Array.isArray(f.sps)?f.sps.map(x=>Object.assign({},x)):[];
-      const exf=Array.isArray(f.exf)?f.exf.map(x=>Object.assign({},x)):[];
+      const LN={exb:Array.isArray(f.exb)?f.exb.map(x=>Object.assign({},x)):[], cmi:Array.isArray(f.cmi)?f.cmi.map(x=>Object.assign({},x)):[]};
       const capT=c=>c.caps.reduce((a,x)=>a+(+x||0),0), dsold=c=>capT(c)*(+c.pct||0)/100, sold=c=>(+c.pq||0)+dsold(c), rv=c=>(+c.pq||0)*(+c.pp||0)+dsold(c)*(+c.pr||0), pd=c=>(+c.pq||0)*nd+capT(c), ppl=(c,k)=>(+c.pq||0)+(+c.caps[k]||0), spv=x=>(+x.amt||0)*(x.qty===''||x.qty==null?1:(+x.qty||0));
       const T1=tg.cats.reduce((a,c)=>a+rv(c),0), T2=sps.reduce((a,x)=>a+spv(x),0), Q=tg.cats.reduce((a,c)=>a+sold(c),0), CP=tg.cats.reduce((a,c)=>a+capT(c)+(+c.pq||0),0), PD=tg.cats.reduce((a,c)=>a+pd(c),0), PQ=tg.cats.reduce((a,c)=>a+(+c.pq||0),0);
       const NI=(a,v,w)=>`<input type="number" min="0" ${a} value="${v===''||v==null?'':v}" style="${IN};width:${w}px;text-align:right"/>`;
@@ -8425,9 +8425,9 @@ function fpCards(body, slug){
       <div style="display:inline-block;max-width:100%;margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px"><h4 style="margin:0">${FM?'3. ':''}Спонсорство</h4><button class="btn ghost" id="spAdd" style="padding:4px 10px">+ Спонсор</button></div><div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr><th style="${TH2}">Пакет</th><th style="${TH2}">Спонсор</th><th style="${TH2}">Стоимость пакета, ₸</th><th style="${TH2}">Кол-во</th><th style="${TH2}">Сумма, ₸</th><th style="${TH2}"></th></tr>
       ${sps.map((x,i)=>`<tr><td style="${TD}"><select data-sp="${i}|type" style="${IN}">${SPT.map(t=>`<option ${x.type===t?'selected':''}>${t}</option>`).join('')}</select></td><td style="${TD}"><input data-sp="${i}|name" value="${esc(x.name||'')}" placeholder="Название" style="${IN};width:170px"/></td><td style="${TD}">${NI(`data-sp="${i}|amt"`,x.amt,130)}</td><td style="${TD}">${NI(`data-sp="${i}|qty"`,x.qty===''||x.qty==null?1:x.qty,60)}</td><td style="${TD};text-align:right;font-weight:700">${fm(spv(x))}</td><td style="${TD}"><button class="btn ghost" data-spdel="${i}" style="padding:2px 8px">×</button></td></tr>`).join('')||`<tr><td colspan="6" style="${TD};color:var(--fg-muted)">Спонсоров пока нет${FREE?` — в расчёт идёт допущение: спонсорство покрывает ${(asmD&&asmD.spFree!=null)?asmD.spFree:100}% расходов события (Допущения → Билеты и спонсорство)`:(['fp_ev_summer_05','fp_ev_summer_13'].includes(cur)?` — в расчёт идёт допущение: ${fm((asmD&&asmD.spFlag!=null)?asmD.spFlag:100000000)} ₸ (Допущения → Билеты и спонсорство)`:'')}</td></tr>`}
       <tr><td colspan="3" style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${fm(sps.reduce((q,x)=>q+(x.qty===''||x.qty==null?1:(+x.qty||0)),0))}</td><td style="${TD};text-align:right;font-weight:700">${fm(T2)}</td><td style="${TD}"></td></tr></table></div></div>
-      <div style="display:inline-block;max-width:100%;margin-top:16px;margin-left:16px;vertical-align:top"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px"><h4 style="margin:0">Expo, форум, взносы</h4><button class="btn ghost" id="exAdd" style="padding:4px 10px">+ Строка</button></div><div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr><th style="${TH2}">Статья</th><th style="${TH2}">Кол-во</th><th style="${TH2}">Цена, ₸</th><th style="${TH2}">Сумма, ₸</th><th style="${TH2}"></th></tr>
-      ${exf.map((x,i)=>`<tr><td style="${TD}"><input data-ex="${i}|n" value="${esc(x.n||'')}" placeholder="Стенды Expo, регистрация на форум…" style="${IN};width:220px"/></td><td style="${TD}">${NI(`data-ex="${i}|qty"`,x.qty===''||x.qty==null?1:x.qty,64)}</td><td style="${TD}">${NI(`data-ex="${i}|pr"`,x.pr,110)}</td><td style="${TD};text-align:right;font-weight:700">${fm((+x.pr||0)*(x.qty===''||x.qty==null?1:(+x.qty||0)))}</td><td style="${TD}"><button class="btn ghost" data-exdel="${i}" style="padding:2px 8px">×</button></td></tr>`).join('')}
-      <tr><td colspan="3" style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${fm(exf.reduce((q,x)=>q+(+x.pr||0)*(x.qty===''||x.qty==null?1:(+x.qty||0)),0))}</td><td style="${TD}"></td></tr></table></div></div>
+      ${[['exb','Доходы: Expo и деловая программа','Стенды, регистрация на форум…'],['cmi','Доходы: соревнования и конкурсы','Взносы команд, участников…']].map(([K,T,PH])=>`<div style="display:inline-block;max-width:100%;margin-top:16px;margin-right:16px;vertical-align:top"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px"><h4 style="margin:0">${T}</h4><button class="btn ghost" data-lnadd="${K}" style="padding:4px 10px">+ Строка</button></div><div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr><th style="${TH2}">Статья</th><th style="${TH2}">Кол-во</th><th style="${TH2}">Цена, ₸</th><th style="${TH2}">Сумма, ₸</th><th style="${TH2}"></th></tr>
+      ${LN[K].map((x,i)=>`<tr><td style="${TD}"><input data-ln="${K}|${i}|n" value="${esc(x.n||'')}" placeholder="${PH}" style="${IN};width:220px"/></td><td style="${TD}">${NI(`data-ln="${K}|${i}|qty"`,x.qty===''||x.qty==null?1:x.qty,64)}</td><td style="${TD}">${NI(`data-ln="${K}|${i}|pr"`,x.pr,110)}</td><td style="${TD};text-align:right;font-weight:700">${fm((+x.pr||0)*(x.qty===''||x.qty==null?1:(+x.qty||0)))}</td><td style="${TD}"><button class="btn ghost" data-lndel="${K}|${i}" style="padding:2px 8px">×</button></td></tr>`).join('')}
+      <tr><td colspan="3" style="${TD};font-weight:700">Итого</td><td style="${TD};text-align:right;font-weight:700">${fm(LN[K].reduce((q,x)=>q+(+x.pr||0)*(x.qty===''||x.qty==null?1:(+x.qty||0)),0))}</td><td style="${TD}"></td></tr></table></div></div>`).join('')}
       `;
       const sv=patch=>{ const d=Object.assign({}, fins[cur]||{}, patch, {direction:'finance',dir:slug,kind:'ev',ev:cur,ts:Date.now()}); fins[cur]=d; return db.collection('fin_fp').doc('fpf_'+cur).set(d).catch(()=>alert('Не сохранилось')); };
       box.querySelectorAll('[data-tg]').forEach(i=>i.onchange=()=>{ const [n,k]=i.dataset.tg.split('|'); const c=tg.cats[+n]; const v=i.value===''?0:(+i.value||0); if(k[0]==='c'&&k!=='caps') c.caps[+k.slice(1)]=v; else c[k]=v; sv({tg}).then(card); });
@@ -8438,9 +8438,9 @@ function fpCards(body, slug){
         sv({tg}).then(card); });
       box.querySelectorAll('[data-sp]').forEach(i=>i.onchange=()=>{ const [n,k]=i.dataset.sp.split('|'); sps[+n][k]=(k==='type'||k==='name')?i.value:(i.value===''?'':(+i.value||0)); sv({sps,sp:0}).then(card); });
       box.querySelectorAll('[data-spdel]').forEach(b=>b.onclick=()=>{ sps.splice(+b.dataset.spdel,1); sv({sps,sp:0}).then(card); });
-      box.querySelectorAll('[data-ex]').forEach(i=>i.onchange=()=>{ const [n,k]=i.dataset.ex.split('|'); exf[+n][k]=k==='n'?i.value:(i.value===''?'':(+i.value||0)); sv({exf}).then(card); });
-      box.querySelectorAll('[data-exdel]').forEach(b=>b.onclick=()=>{ exf.splice(+b.dataset.exdel,1); sv({exf}).then(card); });
-      box.querySelector('#exAdd').onclick=()=>{ exf.push({n:'',qty:1,pr:''}); sv({exf}).then(card); };
+      box.querySelectorAll('[data-ln]').forEach(i=>i.onchange=()=>{ const [K,n,k]=i.dataset.ln.split('|'); LN[K][+n][k]=k==='n'?i.value:(i.value===''?'':(+i.value||0)); sv({[K]:LN[K]}).then(card); });
+      box.querySelectorAll('[data-lndel]').forEach(b=>b.onclick=()=>{ const [K,n]=b.dataset.lndel.split('|'); LN[K].splice(+n,1); sv({[K]:LN[K]}).then(card); });
+      box.querySelectorAll('[data-lnadd]').forEach(b=>b.onclick=()=>{ const K=b.dataset.lnadd; LN[K].push({n:'',qty:1,pr:''}); sv({[K]:LN[K]}).then(card); });
       box.querySelector('#spAdd').onclick=()=>{ sps.push({k:'s'+Date.now().toString(36),type:'Официальный',name:'',amt:'',qty:1}); sv({sps,sp:0}).then(card); };
       if(SER){ const m=document.createElement('div'); m.style.marginTop='16px'; box.prepend(m); fpMoney(m, slug, 'com', cur); }
       { const en=document.createElement('div'); en.style.cssText='display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:14px'; en.innerHTML=`<b>Вход:</b><select id="cdEntry" style="${IN}"><option value="Платный" ${FREE?'':'selected'}>по билетам</option><option value="Бесплатный" ${FREE?'selected':''}>свободный</option></select>`; box.prepend(en);
@@ -8537,7 +8537,7 @@ function fpMoney(body, slug, mode, only){
   const SEAS = [['summer','Лето 2028'],['winter','Зима 2028–29'],['spring','Весна 2029 · Nauryz Park']];
   const STR = [['act','Платные активности и прокат'],['fb','Еда и напитки'],['tr','Торговля и мерч (киоски)']];
   const SKEY = {fb:'csfb',tr:'cstr',act:'csact'};
-  const ART = [['art','Гонорар артистов (landed)'],['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['evo','Прочие расходы']];
+  const ART = [['art','Гонорар артистов (landed)'],['tech','Технический райдер'],['hr','Бытовой райдер'],['decor','Декор и оформление'],['mkt','Маркетинг'],['staff','Дополнительный персонал'],['ins','Страхование'],['xexb','Expo и деловая программа'],['xcmp','Соревнования и конкурсы'],['evo','Прочие расходы']];
   const ITEMS = FP_ITEMS;
   const GROUPS = ART.concat([['csfb','Персонал: еда и напитки'],['cstr','Персонал: торговля и мерч'],['csact','Персонал: платные активности']]);
   const TPLT = ['Summer Weekend','Winter Weekend','Наурыз Weekend'];
@@ -8589,8 +8589,8 @@ function fpMoney(body, slug, mode, only){
     r.adv=adsL().filter(a=>a.where===e.id).reduce((q,a)=>q+(+a.sold||0)*(+a.price||0),0);
     { const sd=evs.filter(x=>x.season===e.season).reduce((q,x)=>q+days(x),0); r.advp=sd?fpAdSeason(asm,e.season)*days(e)/sd:0; r.adva=fpAdArena(asm,days(e)); r.adv+=r.advp+r.adva; }
     const PK=A(e.season,'pk'); r.pk=(+PK[1]>0)?v*(+PK[0]||0)/100/(+PK[1])*(+PK[2]||0):0;
-    r.exf=Array.isArray(f.exf)?f.exf.reduce((q,c)=>q+(+c.pr||0)*(c.qty===''||c.qty==null?1:(+c.qty||0)),0):0;
-    r.com=r.act+r.fb+r.tr+r.adv; r.ev=r.tk+r.sp+r.exf; r.total=r.tk+r.com+r.sp+r.exf+r.pk; return r; }
+    const LS=a=>Array.isArray(a)?a.reduce((q,c)=>q+(+c.pr||0)*(c.qty===''||c.qty==null?1:(+c.qty||0)),0):0; r.exb=LS(f.exb); r.cmi=LS(f.cmi);
+    r.com=r.act+r.fb+r.tr+r.adv; r.ev=r.tk+r.sp+r.exb+r.cmi; r.total=r.tk+r.com+r.sp+r.exb+r.cmi+r.pk; return r; }
   function exp(e){ const r={}; let s=0; ART.forEach(([a])=>{ r[a]=xval(e,a); s+=r[a]; });
     r.cp=cpOf(e); r.cont=s*r.cp/100;
     const i=inc(e); r.cgk={fb:i.fb*cgOf(e,'fb')/100,tr:i.tr*cgOf(e,'tr')/100,act:i.actcg}; r.cogs=r.cgk.fb+r.cgk.tr+r.cgk.act; r.csfb=xval(e,'csfb'); r.cstr=xval(e,'cstr'); r.csact=xval(e,'csact'); r.cs=r.csfb+r.cstr+r.csact; r.ev=s+r.cont; r.total=s+r.cont+r.cogs+r.cs; return r; }
@@ -8770,7 +8770,7 @@ function fpMoney(body, slug, mode, only){
       <div style="display:flex;gap:6px;margin-top:6px"><input data-anew="${sn}" placeholder="Новая активность" style="${IN};text-align:left;width:260px"/><button class="btn" data-aadd="${sn}">Добавить</button></div></div>`).join('')}</div>
     <div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">Прямые затраты: износ и ремонт инвентаря, заточка, обслуживание льда и горки, электричество, страховка, расходники. Лыжная трасса пока не считается, это концепция.</div></details>`;
   function drill(key){
-    const XS=ART.concat([['cont','Непредвиденные'],['cogs','Себестоимость продаж'],['cs','Персонал точек']]), SRC=[['tk','Билеты'],['sp','Спонсорство'],['exf','Expo, форум, взносы'],['fb','Еда и напитки'],['tr','Торговля и мерч'],['act','Платные активности'],['adv','Реклама'],['pk','Парковка']];
+    const XS=ART.concat([['cont','Непредвиденные'],['cogs','Себестоимость продаж'],['cs','Персонал точек']]), SRC=[['tk','Билеты'],['sp','Спонсорство'],['exb','Expo и деловая программа'],['cmi','Соревнования и конкурсы'],['fb','Еда и напитки'],['tr','Торговля и мерч'],['act','Платные активности'],['adv','Реклама'],['pk','Парковка']];
     const {ov,close}=mkOv(); const SN=z=>(SEAS.find(q=>q[0]===z)||['',''])[1].split(' · ')[0];
     const fmB=n=>{ const a=Math.abs(n), sg=n<0?'−':''; return sg+(a>=1e9?(a/1e9).toFixed(2).replace('.',',')+' млрд':a>=1e6?(a/1e6).toFixed(1).replace('.',',')+' млн':fm(a)); };
     const A=asm||{}, AL=SEAS.flatMap(z=>by(z[0])), isF=e=>FP_FLAG.includes(e.id);
@@ -8781,8 +8781,8 @@ function fpMoney(body, slug, mode, only){
     const L=Object.fromEntries(XS.concat(SRC));
     let ttl='', note='', link='', kind='inc', val=null, parts=null;
     if(t0==='i'){ kind='inc'; const flt=t2==='f'?isF:t2==='o'?(e=>!isF(e)):(()=>true);
-      val=e=>!flt(e)?null:(t1==='ev'?(inc(e).tk||0)+(inc(e).sp||0)+(inc(e).exf||0):(inc(e)[t1]||0));
-      ttl={ev:'Доходы событий: билеты, спонсорство, Expo и форум',tk:'Билеты',sp:'Спонсорство',exf:'Expo, форум, взносы',fb:'Еда и напитки',tr:'Торговля и мерч',act:'Платные активности',adv:'Реклама',pk:'Парковка'}[t1]+(t2==='f'?' · флагманы':t2==='o'?' · другие события':'');
+      val=e=>!flt(e)?null:(t1==='ev'?(inc(e).tk||0)+(inc(e).sp||0)+(inc(e).exb||0)+(inc(e).cmi||0):(inc(e)[t1]||0));
+      ttl={ev:'Доходы событий: билеты, спонсорство, Expo и форум',tk:'Билеты',sp:'Спонсорство',exb:'Expo и деловая программа',cmi:'Соревнования и конкурсы',fb:'Еда и напитки',tr:'Торговля и мерч',act:'Платные активности',adv:'Реклама',pk:'Парковка'}[t1]+(t2==='f'?' · флагманы':t2==='o'?' · другие события':'');
       note={tk:'Билеты = проданные билеты × цена по сетке или конструктору паспорта. Бесплатные события — 0.',sp:'Спонсорство = пакеты из паспорта; бесплатные события закрываются спонсорством по доле из «Допущений».',ev:'Билеты + спонсорство по каждому событию.',fb:'Еда и напитки = гости × конверсия × средний чек сезона.',tr:'Торговля = гости × конверсия × средний чек сезона.',act:'Платные активности = гости × конверсия × средний чек сезона.',adv:'Реклама = доля событий в рекламе: медиаборды, экраны арены, конструкции; общая реклама парка распределена по дням событий.',pk:'Парковка = машины × тариф по зонам (Admission, VIP, Platinum).'}[t1]||'';
       link=AS({tk:'Билеты и спонсорство',sp:'Билеты и спонсорство',ev:'Билеты и спонсорство',adv:'Реклама',pk:'Парковка'}[t1]||'Конверсии и средний чек'); }
     else if(t0==='x'){ kind='exp'; val=e=>t1==='ev'?xEvK.reduce((q,k)=>q+(exp(e)[k]||0),0):(exp(e)[t1]||0); ttl=t1==='ev'?'Расходы событий':(L[t1]||t1); note='По нормам «Допущений» и данным паспорта события; формула каждой строки — в расшифровке события (нажмите на событие).'; link=AS('нормы расходов'); }
@@ -8818,7 +8818,7 @@ function fpMoney(body, slug, mode, only){
       const spS=Array.isArray(f.sps)?PS(`Доходы: спонсоры (${f.sps.length})`):(e.entry==='Бесплатный'?AS('Билеты и спонсорство')+` · спонсоры вносятся вручную, пока 0`:(FP_FLAG.includes(e.id)?AS('Билеты и спонсорство')+' · спонсорство флагмана по умолчанию':'нет'));
       const cm=k=>{ const [sh,ck]=Ao(e,k); return `${fm(v)} гостей × ${sh}% × чек ${fm(ck)} ₸ · `+(isOv(e,k)?PS('своё значение'):AS(k==='fb'?'Еда и напитки':'Торговля и мерч')+' ('+sn+')'); };
       const PK=A(e.season,'pk');
-      rows=line('Билеты',i.tk,tkS)+line('Спонсорство',i.sp,spS)+line('Expo, форум, взносы',i.exf||0,Array.isArray(f.exf)&&f.exf.length?PS(`Доходы: Expo, форум, взносы (${f.exf.length})`):'нет')+line('Еда и напитки',i.fb,cm('fb'))+line('Торговля и мерч',i.tr,cm('tr'))+line('Платные активности',i.act,`${fm(v)} гостей × список активностей сезона · ${isOv(e,'act')?PS('своё значение'):'Коммерция → Платные активности'}`)
+      rows=line('Билеты',i.tk,tkS)+line('Спонсорство',i.sp,spS)+line('Expo и деловая программа',i.exb||0,Array.isArray(f.exb)&&f.exb.length?PS(`Доходы: Expo и деловая программа (${f.exb.length})`):'нет')+line('Соревнования и конкурсы',i.cmi||0,Array.isArray(f.cmi)&&f.cmi.length?PS(`Доходы: соревнования и конкурсы (${f.cmi.length})`):'нет')+line('Еда и напитки',i.fb,cm('fb'))+line('Торговля и мерч',i.tr,cm('tr'))+line('Платные активности',i.act,`${fm(v)} гостей × список активностей сезона · ${isOv(e,'act')?PS('своё значение'):'Коммерция → Платные активности'}`)
         +line('Реклама',i.adv,`медиаборды и конструкции ${fm(i.advp||0)} (доля сезона по дням) + экраны арены ${fm(i.adva||0)} · ${AS('Реклама')}`)+line('Парковка',i.pk||0,`${fm(v)} гостей × ${PK[0]}% ÷ ${PK[1]} чел. × ${fm(PK[2])} ₸ · ${AS('Парковка')}`); }
     else if(kind==='exp'){ ttl='Расходы'; tot=x.total; bg='rgba(230,120,70,.14)';
       const own=a=>xown(e,a);
@@ -9020,7 +9020,7 @@ function fpMoney(body, slug, mode, only){
       return;
     }
     if(mode==='inc'){
-      const SRC=[['tk','Билеты'],['sp','Спонсорство'],['exf','Expo, форум, взносы'],['fb','Еда и напитки'],['tr','Торговля и мерч'],['act','Платные активности'],['adv','Реклама'],['pk','Парковка']];
+      const SRC=[['tk','Билеты'],['sp','Спонсорство'],['exb','Expo и деловая программа'],['cmi','Соревнования и конкурсы'],['fb','Еда и напитки'],['tr','Торговля и мерч'],['act','Платные активности'],['adv','Реклама'],['pk','Парковка']];
       const EVL=only?allEv.filter(e=>e.id===only):allEv;
       const tot=sum(EVL,e=>inc(e).total);
       const mt=(l,v,big)=>`<div style="flex:${big?'1.4':'1'} 1 0;min-width:0;padding:10px 14px;border-radius:12px;background:${big?'rgba(70,140,230,.14)':'rgba(128,128,128,.08)'}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600;white-space:nowrap">${l}</div><div style="font-size:${big?24:18}px;font-weight:800;white-space:nowrap">${fm(v)} ₸</div><div style="font-size:12px;color:var(--fg-muted)">${big?'за год':(tot?Math.round(v/tot*100)+'%':'—')}</div></div>`;
@@ -9029,14 +9029,14 @@ function fpMoney(body, slug, mode, only){
         const ring=(title,rows,total,off)=>{ let acc=0; const cg=rows.map((r,ix)=>{ if(!r[1]) return ''; const f=acc; acc+=r[1]; return `${PAL[(ix+off)%PAL.length]} ${total?f/total*100:0}% ${total?acc/total*100:0}%`; }).filter(Boolean).join(',')||'rgba(128,128,128,.15) 0% 100%';
           return `<div style="min-width:0"><h3 style="margin:0 0 10px;font-size:15px">${title}</h3><div style="display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap"><div style="width:200px;height:200px;border-radius:50%;background:conic-gradient(${cg});position:relative;flex:none"><div style="position:absolute;inset:34px;border-radius:50%;background:var(--bg,#fff);display:grid;place-items:center;text-align:center"><div><div style="font-size:19px;font-weight:800;white-space:nowrap">${fmB(total)}</div><div style="font-size:12px;color:var(--fg-muted)">₸ за год</div></div></div></div><div style="min-width:0;font-size:12.5px"><div style="display:grid;grid-template-columns:auto auto;justify-content:start;column-gap:14px">${rows.length?rows.map((r,ix)=>`<div ${r[2]?(r[2]==='team'?`data-xgo="team" title="Открыть HR" `:`data-dk="${r[2]}" title="Расшифровка" `):''}style="display:contents;${r[2]?'cursor:pointer':''}${r[1]?'':';color:var(--fg-muted)'}"><span style="min-width:0;margin-bottom:${rows.length>12?3:6}px;${r[2]?'cursor:pointer':''}"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${r[1]?PAL[(ix+off)%PAL.length]:'rgba(128,128,128,.3)'};margin-right:7px"></span>${r[0]}</span><span style="white-space:nowrap;text-align:right;margin-bottom:${rows.length>12?3:6}px">${r[1]?`<b>${fmB(r[1])}</b> <span style="color:var(--fg-muted)">${total?Math.round(r[1]/total*100):0}%</span>`:'—'}</span></div>`).join(''):'<div style="color:var(--fg-muted)">Статьи добавляются</div>'}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">${rows.some(r=>!r[1])?'«—» — статья ещё не посчитана, заполняется по мере разбора':''}</div></div></div></div>`; };
         const isF=e=>FP_FLAG.includes(e.id), sI=(k,f)=>sum(EVL.filter(f),e=>inc(e)[k]||0);
-        const evR=[['Билеты · флагманы',sI('tk',isF),'i:tk:f'],['Билеты · другие события',sI('tk',e=>!isF(e)),'i:tk:o'],['Спонсорство · флагманы',sI('sp',isF),'i:sp:f'],['Спонсорство · другие события',sI('sp',e=>!isF(e)),'i:sp:o'],['Expo, форум, взносы',sI('exf',()=>true),'i:exf']].filter(x=>x[1]>0);
+        const evR=[['Билеты · флагманы',sI('tk',isF),'i:tk:f'],['Билеты · другие события',sI('tk',e=>!isF(e)),'i:tk:o'],['Спонсорство · флагманы',sI('sp',isF),'i:sp:f'],['Спонсорство · другие события',sI('sp',e=>!isF(e)),'i:sp:o'],['Expo и деловая программа',sI('exb',()=>true),'i:exb'],['Соревнования и конкурсы',sI('cmi',()=>true),'i:cmi']].filter(x=>x[1]>0);
         const tEv=evR.reduce((q,x)=>q+x[1],0);
         const parkR=[['Доходы событий',tEv,'i:ev'],['Еда и напитки',sI('fb',()=>1),'i:fb'],['Торговля и мерч',sI('tr',()=>1),'i:tr'],['Платные активности',sI('act',()=>1),'i:act'],['Реклама',sI('adv',()=>1),'i:adv'],['Парковка',sI('pk',()=>1),'i:pk']];
         const tAll=parkR.reduce((q,x)=>q+x[1],0);
         h+=`<div class="card" style="margin-bottom:12px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:24px">${ring(only?'Доходы события':'Все доходы парка',parkR,tAll,0)}${ring('Доходы событий: билеты и спонсорство',evR,tEv,6)}</div></div>`; }
       h+=real.map(([k,l])=>{ const list=by(k).filter(e=>!only||e.id===only); if(!list.length) return '';
         const rows=list.map((e,n)=>{ const i=inc(e);
-          return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}</td><td style="${TD};text-align:right">${fm(vis(e))}</td>${FXT(e.id,'tk',i.tk)}${FXT(e.id,'sp',i.sp)}${['exf','fb','tr','act','adv','pk'].map(x=>`<td style="${TD};text-align:right">${fm(i[x])}</td>`).join('')}<td style="${TD};text-align:right;font-weight:700">${fm(i.total)}</td></tr>`; }).join('');
+          return `<tr><td style="${TD};text-align:center">${n+1}</td><td style="${TD}">${esc(e.type||'')}</td><td style="${TD}">${esc(e.name)}</td><td style="${TD};text-align:right">${fm(vis(e))}</td>${FXT(e.id,'tk',i.tk)}${FXT(e.id,'sp',i.sp)}${['exb','cmi','fb','tr','act','adv','pk'].map(x=>`<td style="${TD};text-align:right">${fm(i[x])}</td>`).join('')}<td style="${TD};text-align:right;font-weight:700">${fm(i.total)}</td></tr>`; }).join('');
         const T=fn=>fm(sum(list,fn));
         return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px"><h3 style="margin:0">${l}</h3><span style="font-size:14px">Доходы: <b style="font-size:24px">${fm(sum(list,e=>inc(e).total))} ₸</b></span></div>
         <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th style="${TH}">№</th><th style="${TH}">Тип</th><th style="${TH}">Название</th><th style="${TH}">Гостей</th>${SRC.map(([,l2])=>`<th style="${TH}">${l2}</th>`).join('')}<th style="${TH}">Итого, ₸</th></tr>${rows}
@@ -9105,7 +9105,7 @@ function fpMoney(body, slug, mode, only){
         const fmB=n=>{ const a=Math.abs(n), sg=n<0?'−':''; return sg+(a>=1e9?(a/1e9).toFixed(2).replace('.',',')+' млрд':a>=1e6?(a/1e6).toFixed(1).replace('.',',')+' млн':fm(a)); };
         const PAL=['#2E5E9E','#1F8A6E','#C0592F','#8E5BB5','#D4A017','#3A9BC1','#B5485D','#6B8E23','#E07B39','#5C6BC0','#7F8C8D'];
         const cs3={fb:'csfb',tr:'cstr',act:'csact'};
-        const XS=ART.concat([['cont','Непредвиденные']]), SRC=[['tk','Билеты'],['sp','Спонсорство'],['exf','Expo, форум, взносы'],['fb','Еда и напитки'],['tr','Торговля и мерч'],['act','Платные активности'],['adv','Реклама'],['pk','Парковка']];
+        const XS=ART.concat([['cont','Непредвиденные']]), SRC=[['tk','Билеты'],['sp','Спонсорство'],['exb','Expo и деловая программа'],['cmi','Соревнования и конкурсы'],['fb','Еда и напитки'],['tr','Торговля и мерч'],['act','Платные активности'],['adv','Реклама'],['pk','Парковка']];
         const xK=XS.filter(([k])=>k!=='cogs'&&k!=='cs').map(([k])=>k);
         const tEv=sum(EVL,e=>xK.reduce((q,k)=>q+(exp(e)[k]||0),0));
         const cm=s=>sum(EVL,e=>{ const x=exp(e); return ((x.cgk&&x.cgk[s])||0)+(x[cs3[s]]||0); });
@@ -9114,7 +9114,7 @@ function fpMoney(body, slug, mode, only){
         const EXP=[['Расходы событий',tEv,'x:ev'],['Еда и напитки',cm('fb'),'c:fb'],['Торговля и мерч',cm('tr'),'c:tr'],['Платные активности',cm('act'),'c:act'],['Парковка',PKC,'p:pk'],['ФОТ сотрудников',FOT,'team'],['Training center',TCC,'p:tc'],['Коммунальные',UTC,'p:utl'],['Содержание территории',TMC,'p:tm'],['Расходные материалы',CNC,'p:con'],['Транспорт',TRC,'p:trn'],...OHX];
         const tR=REV.reduce((q,r)=>q+r[1],0), tX=EXP.reduce((q,r)=>q+r[1],0), EB=tR-tX;
         const mg=s=>sum(EVL,e=>{ const i=inc(e), x=exp(e); return (i[s]||0)-((x.cgk&&x.cgk[s])||0)-(x[cs3[s]]||0); });
-        const PR=[['События (билеты, спонсорство, Expo − расходы событий)',sum(EVL,e=>(inc(e).tk||0)+(inc(e).sp||0)+(inc(e).exf||0))-tEv,'m:ev'],['Еда и напитки',mg('fb'),'m:fb'],['Торговля и мерч',mg('tr'),'m:tr'],['Платные активности',mg('act'),'m:act'],['Реклама',sum(EVL,e=>inc(e).adv||0),'i:adv'],['Парковка',sum(EVL,e=>inc(e).pk||0)-PKC,'i:pk']];
+        const PR=[['События (билеты, спонсорство, Expo − расходы событий)',sum(EVL,e=>(inc(e).tk||0)+(inc(e).sp||0)+(inc(e).exb||0)+(inc(e).cmi||0))-tEv,'m:ev'],['Еда и напитки',mg('fb'),'m:fb'],['Торговля и мерч',mg('tr'),'m:tr'],['Платные активности',mg('act'),'m:act'],['Реклама',sum(EVL,e=>inc(e).adv||0),'i:adv'],['Парковка',sum(EVL,e=>inc(e).pk||0)-PKC,'i:pk']];
         if(!only) PR.push(['Общие расходы парка',-(FOT+TCC+UTC+TMC+CNC+TRC+OHS),'p:oh']);
         const ring3=(title,rows,cTop,cVal,cSub,cCol,note)=>{ const pos=rows.map((r,ix)=>[...r,PAL[ix%PAL.length]]).filter(r=>r[1]>0); const T=pos.reduce((q,r)=>q+r[1],0); let acc=0;
           const cg=pos.map(r=>{ const f=acc; acc+=r[1]; return `${r[3]} ${T?f/T*100:0}% ${T?acc/T*100:0}%`; }).join(',')||'rgba(128,128,128,.15) 0% 100%';
@@ -10421,7 +10421,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612131406';
+const APP_VERSION = '202612131425';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
