@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Alem Workspace</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Alem"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#e8402f">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -90,6 +90,11 @@ nav button.mid.on{color:var(--acc)}
 
 .err{padding:24px;text-align:center}.err b{font-size:18px}.mono{font-family:ui-monospace,Menlo,monospace;background:var(--card);padding:6px 10px;border-radius:10px;display:inline-block;margin-top:10px}.ty{color:var(--mut);font-style:italic}.phone{height:100dvh}@media (min-width:600px){.phone{height:min(840px,96vh)}}
 [hidden]{display:none!important}.center{flex-direction:column}.auth{width:100%;text-align:left}.auth input{width:100%;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:14px;padding:14px 16px;font:inherit;margin-bottom:10px}.auth .tabs{display:flex;gap:8px;margin:0 0 14px}.auth .tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);font-weight:600}.auth .tabs button.on{background:var(--acc);color:var(--acc-fg);border-color:var(--acc)}.auth .msg2{color:var(--acc);font-size:14px;min-height:20px;margin:0 0 8px}.hint{font-size:13px;color:var(--mut);margin-top:14px;text-align:center}
+html{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}.body,.chat,.drawer{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}input,textarea{font-size:16px!important}
+nav{margin:0 12px;margin-bottom:max(10px,env(safe-area-inset-bottom,0px));padding:6px;gap:2px;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:30px;box-shadow:var(--shadow)}
+nav button{padding:8px 0;border-radius:24px;gap:2px;justify-content:center;font-size:10.5px;transition:background .2s,color .2s}
+nav button.on{background:var(--acc-soft);color:var(--acc)}
+nav button.mid{margin-top:0}nav button.mid .orb{width:24px;height:24px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:0;background:none;color:inherit;box-shadow:none}nav button.mid .orb svg{width:24px;height:24px}
 </style></head><body>
 <div class="phone" id="app">
  <div class="toast" id="toast"></div>
