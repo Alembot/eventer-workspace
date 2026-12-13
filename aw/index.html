@@ -123,6 +123,7 @@ nav button.mid.on{color:var(--acc)}
   <button data-go="bot" class="mid"><span class="orb" data-ic="spark"></span>Помощник</button><button data-go="stub:Чаты"><span data-ic="chat"></span>Чаты</button><button data-go="stub:Документы"><span data-ic="doc"></span>Документы</button></nav>
  <div class="drawer-bg" id="dbg"></div>
  <aside class="drawer" id="drawer"><div class="me"><div class="av" id="avatar"></div><div><b id="meName"></b><div class="mut" style="font-size:13px" id="mePos"></div></div></div>
+  <button class="item" data-act="a2hs" id="a2hsBtn" hidden><span data-ic="home"></span>Добавить на экран iPhone</button>
   <button class="item" data-go="stub:Почта"><span data-ic="mail"></span>Почта</button><button class="item" data-go="stub:Положение"><span data-ic="book"></span>Положение</button><button class="item" data-go="stub:База знаний"><span data-ic="shield"></span>База знаний</button><button class="item" data-go="stub:Документы"><span data-ic="doc"></span>Документы</button><button class="item" data-go="stub:Помощь"><span data-ic="help"></span>Помощь</button></aside>
 </div>
 <script>
@@ -191,6 +192,7 @@ document.addEventListener('click',function(e){
  if(a==='mnext'){t.hidden=true;$('m2').hidden=false}
  else if(a==='checkin'){api('checkin').then(function(r){if(r.ok){D.checkin=r.ts;render();toast('Отметка принята — '+hm(r.ts));if($('s-morning').classList.contains('on')){$('m2').hidden=true;$('m3').hidden=false}}else toast('Не получилось отметиться')})}
  else if(a==='start')show('home');
+ else if(a==='a2hs'){closeDrawer();try{tgw.checkHomeScreenStatus(function(st){if(st==='added')toast('Иконка уже на экране');else tgw.addToHomeScreen()})}catch(x){try{tgw.addToHomeScreen()}catch(y){toast('Обновите Telegram, чтобы добавить иконку')}}}
  else if(a==='newchat'){hist=[];$('chat').innerHTML='';show('bot');toast('Новый диалог')}
  else if(a==='drawer')openDrawer();
  else if(a==='send'){var v=$('inp').value.trim();if(v){$('inp').value='';ask(v)}}
@@ -201,6 +203,7 @@ document.addEventListener('click',function(e){
 });
 $('inp').addEventListener('keydown',function(e){if(e.key==='Enter'){var v=$('inp').value.trim();if(v){$('inp').value='';ask(v)}}});
 icons();
+if(tgw&&typeof tgw.addToHomeScreen==='function')$('a2hsBtn').hidden=false;
 if(!tgw||!tgw.initData){err('<b>Откройте приложение через Telegram</b><p class="mut">Найдите бота @alem_workspace_bot и нажмите «Открыть».</p>')}
 else load().then(function(ok){if(!ok)return;$('hello').textContent=greetWord()+', '+D.me.name;$('today').textContent=weekday(D.now)+', '+dmy(D.now);
  var tt=todayTasks().length,ov=D.tasks.filter(late).length,evn=D.events.filter(function(e){return dayStart(e.when)===dayStart(D.now)}).length;
