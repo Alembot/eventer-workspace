@@ -9349,7 +9349,7 @@ function renderAfishaProduct(panel, slug){
     ov.onclick=e=>{ if(e.target===ov||e.target.hasAttribute('data-x')) ov.remove(); }; document.body.appendChild(ov);
     const B=ov.firstChild; let L=[], city='aa', q='', sk='', sd=-1;
     const load=()=>{ B.innerHTML='<div class="empty">Загрузка…</div>'; rpcAt(AFL_URL,AFL_KEY,'workspace_source_owners',{p_cat:CAT_ALIAS[cat]||cat,p_city:'aa'}).then(r=>{ L=r||[]; show(); }).catch(e=>{ B.innerHTML=`<div class="empty">Не удалось загрузить: ${esc(e.message||e)}</div>`; }); };
-    const ch=(url,label,rd)=>!url?'<span style="color:var(--fg-muted)">нет</span>':`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a><div style="font-size:10.5px;color:${rd?'var(--good)':'var(--bad)'}">${rd?'читаем':'не читаем'}</div>`;
+    const ch=(url,label,rd)=>!url?'<span style="color:var(--fg-muted)">не обнаружено</span>':`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a><div style="font-size:10.5px;color:${rd?'var(--good)':'var(--bad)'}">${rd?'читаем':'не читаем'}</div>`;
     const dom=u=>String(u||'').replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,'');
     const every=x=>x.ig_rd&&x.every_days?(x.every_days==1?'ежедневно':'раз в неделю'):(x.site_rd?'каждый день':'—');
     const show=()=>{
@@ -9374,7 +9374,7 @@ function renderAfishaProduct(panel, slug){
           <td style="padding:5px">${every(x)}</td>
           <td style="padding:5px;text-align:right">${x.per_month!=null?fm(x.per_month):'—'}</td>
           <td style="padding:5px;text-align:right;font-weight:600">${fm(x.ev30)}</td><td style="padding:5px;text-align:right">${fdt(x.last)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Ничего не найдено</td></tr>'}</table>
-        <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Одна строка — одно место или организатор. В колонке канала: есть ли он и читаем ли. Instagram читаем всех: активных ежедневно, остальных раз в неделю. Нажмите на заголовок, чтобы сменить сортировку.</div>`;
+        <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Одна строка — одно место или организатор. В колонке канала: читаем ли его; «не обнаружено» — канал пока не найден. Instagram читаем всех: активных ежедневно, остальных раз в неделю. Нажмите на заголовок, чтобы сменить сортировку.</div>`;
       B.querySelectorAll('[data-ct]').forEach(el=>el.onclick=()=>{ city=el.dataset.ct; show(); });
       B.querySelectorAll('[data-sk]').forEach(el=>el.onclick=()=>{ const k=el.dataset.sk; if(sk===k) sd=-sd; else { sk=k; sd=(k==='name'||k==='pid')?1:-1; } show(); });
       const inp=B.querySelector('#srq'); inp.oninput=()=>{ q=inp.value.toLowerCase(); const pos=inp.selectionStart; show(); const n=B.querySelector('#srq'); n.focus(); n.setSelectionRange(pos,pos); };
@@ -10421,7 +10421,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612131405';
+const APP_VERSION = '202612131406';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
