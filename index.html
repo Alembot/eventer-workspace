@@ -945,7 +945,7 @@ async function openApproveSheet(kind){
   function draw(){
     if(!items.length){ body.innerHTML = `<div class="empty">Всё разобрано.</div>`; closeMsgsByAction(kind); return; }
     body.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);margin:2px 0 8px">Осталось: ${items.length}</div>` + items.map(x=>`<div class="ap-item" data-id="${esc(x.id)}">
-      ${x.video?`<video class="ap-media" src="${esc(x.video)}" poster="${esc(x.image||'')}" controls playsinline preload="none"></video>`:(x.image?`<div class="ap-wrap" style="--bgimg:url('${esc(x.image)}')"><img class="ap-media" src="${esc(x.image)}" alt="" loading="lazy"></div>`:'')}
+      ${x.video?`<div class="ap-wrap" style="--bgimg:url('${esc(x.image||'')}')"><video class="ap-media" src="${esc(x.video)}" poster="${esc(x.image||'')}" controls playsinline preload="none"></video></div>`:(x.image?`<div class="ap-wrap" style="--bgimg:url('${esc(x.image)}')"><img class="ap-media" src="${esc(x.image)}" alt="" loading="lazy"></div>`:'')}
       <div class="ap-t">${esc(x.title)}</div>
       ${x.sub?`<div class="ap-s">${esc(x.sub)}</div>`:''}
       ${x.about?`<div class="ap-w">${esc(x.about)}</div>`:''}
@@ -10413,7 +10413,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122013';
+const APP_VERSION = '202612122014';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
