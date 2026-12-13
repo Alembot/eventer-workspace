@@ -111,7 +111,7 @@ nav button.mid.on{color:var(--acc)}
   <div class="body"><div class="seg"><button class="on" data-seg="today">Сегодня</button><button data-seg="all">Все</button></div><div class="card" id="taskList"></div>
   <p class="note">Новые задачи создаёт цифровой сотрудник — кнопки «Создать» здесь нет</p></div></section>
  <section class="screen" id="s-task"><div class="top"><button class="ib" data-go="tasks" aria-label="Назад" data-ic="back"></button><h1>Задача</h1></div><div class="body" id="taskBody"></div></section>
- <section class="screen" id="s-bot"><div class="top"><button class="ib" data-act="drawer" aria-label="Меню" data-ic="menu"></button><h1>Цифровой сотрудник</h1></div>
+ <section class="screen" id="s-bot"><div class="top"><button class="ib" data-act="drawer" aria-label="Меню" data-ic="menu"></button><h1>Цифровой сотрудник</h1><button class="pill" data-act="newchat" style="padding:8px 12px;font-size:13px">Новый диалог</button></div>
   <div class="sub">Отвечает по вашим задачам и событиям</div><div class="chat" id="chat"></div>
   <div class="quick"><button data-q="Что у меня сегодня?">Что у меня сегодня?</button><button data-q="С чего мне начать?">С чего начать?</button><button data-q="Не успеваю по срокам, что делать?">Не успеваю</button></div>
   <div class="compose"><input id="inp" placeholder="Напишите или надиктуйте" autocomplete="off"><button class="ib send" data-act="send" aria-label="Отправить" id="ic-send"></button></div></section>
@@ -191,6 +191,7 @@ document.addEventListener('click',function(e){
  if(a==='mnext'){t.hidden=true;$('m2').hidden=false}
  else if(a==='checkin'){api('checkin').then(function(r){if(r.ok){D.checkin=r.ts;render();toast('Отметка принята — '+hm(r.ts));if($('s-morning').classList.contains('on')){$('m2').hidden=true;$('m3').hidden=false}}else toast('Не получилось отметиться')})}
  else if(a==='start')show('home');
+ else if(a==='newchat'){hist=[];$('chat').innerHTML='';show('bot');toast('Новый диалог')}
  else if(a==='drawer')openDrawer();
  else if(a==='send'){var v=$('inp').value.trim();if(v){$('inp').value='';ask(v)}}
  else if(a==='accept'){api('task_status',{id:curTask,status:'in_progress'}).then(function(){D.tasks.forEach(function(q){if(q.id===curTask)q.status='in_progress'});renderTask();render();toast('Задача принята в работу')})}
