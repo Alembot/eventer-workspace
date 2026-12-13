@@ -518,6 +518,10 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 .scout-item .msg-acts .btn{padding:5px 12px;font-size:13px;text-decoration:none}
 .ap-item{padding:12px 0;border-bottom:1px solid var(--border)}
 .ap-item .ap-media{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:10px;background:var(--surface-2);margin-bottom:8px}
+/* 13.12.2026: афиша видна целиком, без обрезки; поля — размытая копия картинки */
+.ap-item .ap-wrap{position:relative;overflow:hidden;border-radius:10px;background:#1c1b1d;margin-bottom:8px;height:520px;max-height:70vh}
+.ap-item .ap-wrap::before{content:"";position:absolute;inset:-24px;background-image:var(--bgimg);background-size:cover;background-position:center;filter:blur(18px) brightness(.7)}
+.ap-item .ap-wrap .ap-media{position:relative;width:100%;height:100%;max-height:none;object-fit:contain;border-radius:0;background:transparent;margin:0}
 .ap-item .ap-t{font-weight:600}
 .ap-item .ap-s{color:var(--fg-muted);font-size:12.5px;margin-top:2px}
 .ap-item .ap-w{font-size:12.5px;margin-top:4px}
@@ -941,7 +945,7 @@ async function openApproveSheet(kind){
   function draw(){
     if(!items.length){ body.innerHTML = `<div class="empty">Всё разобрано.</div>`; closeMsgsByAction(kind); return; }
     body.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);margin:2px 0 8px">Осталось: ${items.length}</div>` + items.map(x=>`<div class="ap-item" data-id="${esc(x.id)}">
-      ${x.video?`<video class="ap-media" src="${esc(x.video)}" poster="${esc(x.image||'')}" controls playsinline preload="none"></video>`:(x.image?`<img class="ap-media" src="${esc(x.image)}" alt="" loading="lazy">`:'')}
+      ${x.video?`<video class="ap-media" src="${esc(x.video)}" poster="${esc(x.image||'')}" controls playsinline preload="none"></video>`:(x.image?`<div class="ap-wrap" style="--bgimg:url('${esc(x.image)}')"><img class="ap-media" src="${esc(x.image)}" alt="" loading="lazy"></div>`:'')}
       <div class="ap-t">${esc(x.title)}</div>
       ${x.sub?`<div class="ap-s">${esc(x.sub)}</div>`:''}
       ${x.about?`<div class="ap-w">${esc(x.about)}</div>`:''}
@@ -10409,7 +10413,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122012';
+const APP_VERSION = '202612122013';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
