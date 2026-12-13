@@ -148,6 +148,7 @@ button{font:inherit;cursor:pointer}
 .home-cmenu button b{font-size:14px}.home-cmenu button span{font-size:12px;color:var(--fg-muted)}
 .home-due{position:relative;cursor:pointer}
 .home-due input[type=date]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+#homeProj{max-width:230px;padding:4px 8px;font-size:13px;border-radius:7px;background:var(--surface-2);border:1px solid var(--border);color:var(--fg);font-family:inherit}
 @media(max-width:700px){
   .home-title{font-size:19px}
   .home-bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:10px}
@@ -156,6 +157,7 @@ button{font:inherit;cursor:pointer}
   .home-bar button,.home-bar .remind-btn,.home-bar .home-all{width:100%;box-sizing:border-box;margin:0;padding:8px 2px;font-size:13px;text-align:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:9px;line-height:1.2}
   .home-bar #homeDayTabs>button{grid-column:span 2;order:1}
   .home-bar #homeAllTasks{grid-column:span 2;order:1}
+  .home-bar #homeProj{grid-column:span 6;order:1;width:100%;box-sizing:border-box;padding:8px;font-size:13px;border-radius:9px}
   .home-bar .remind-btn{grid-column:span 2;order:2}
   .home-bar .remind-btn .due{top:-6px;right:-3px}
   .home-bar .home-create{position:fixed;right:16px;bottom:calc(104px + env(safe-area-inset-bottom,0px));width:56px;height:56px;padding:0;border-radius:50%;z-index:900;box-shadow:0 6px 18px #0004;display:flex;align-items:center;justify-content:center;overflow:visible}
@@ -1496,6 +1498,7 @@ function renderHome(panel){
               <button data-d="tomorrow">Завтра</button>
             </div>
             <button class="btn ghost home-all" id="homeAllTasks">Все задачи</button>
+            <select id="homeProj" title="Показать задачи одного проекта"><option value="">Все проекты</option></select>
           </div>
           <div class="home-row"><div class="home-remind" id="homeRemind"></div></div>
           <button type="button" class="dh-add home-create" id="homeCreate" aria-haspopup="menu" aria-label="Создать"><span class="hc-plus">+</span><span class="hc-t"> Создать</span></button>
@@ -1557,8 +1560,19 @@ function renderHome(panel){
   const taskListEl = panel.querySelector('#homeTaskList');
   const dayTabsEl = panel.querySelector('#homeDayTabs');
   let allDocs = [];
+  let projFilter = '';
 
+  const PINNED_PROJ = 'Запуск Alem Workspace';
+  function renderProjSelect(){
+    const sel = panel.querySelector('#homeProj'); if(!sel) return;
+    const names = [...new Set(allDocs.filter(d=>!d.data.parentId && d.data.status!=='done' && d.data.project).map(d=>d.data.project))]
+      .sort((a,b)=> (a===PINNED_PROJ?-1:b===PINNED_PROJ?1:a.localeCompare(b,'ru')));
+    if(projFilter && !names.includes(projFilter)) names.push(projFilter);
+    sel.innerHTML = '<option value="">Все проекты</option>' + names.map(n=>`<option value="${n.replace(/"/g,'&quot;')}">${n.replace(/</g,'&lt;')}</option>`).join('');
+    sel.value = projFilter;
+  }
   function renderIndicators(){
+    renderProjSelect();
     const top = allDocs.filter(d=> !d.data.parentId);
     const counts = {
       active: top.filter(d=> d.data.status!=='done' && d.data.status!=='postponed').length,
@@ -1598,8 +1612,9 @@ function renderHome(panel){
       docs = allDocs.filter(d=> !d.data.parentId && d.data.status!=='done' && d.data.status!=='postponed');
       emptyMsg = 'Активных задач нет.';
     }
+    if(projFilter) docs = docs.filter(d=> d.data.project===projFilter);
     docs = docs.slice().sort((a,b)=>(a.data.due||Infinity)-(b.data.due||Infinity));
-    if(!docs.length){ taskListEl.innerHTML = `<div class="empty">${emptyMsg}</div>`; return; }
+    if(!docs.length){ taskListEl.innerHTML = `<div class="empty">${projFilter?'В проекте «'+projFilter.replace(/</g,'&lt;')+'» нет задач по этому фильтру.':emptyMsg}</div>`; return; }
     const totalN = docs.length;
     if(!homeShowAll) docs = docs.slice(0, HOME_LIMIT);
     taskListEl.innerHTML = docs.map(({id,data:v})=>{
@@ -1652,6 +1667,11 @@ function renderHome(panel){
   barEl.addEventListener('click', e=>{
     const btn = e.target.closest('button[data-d]'); if(!btn) return;
     dayMode = btn.dataset.d; homeShowAll = false;
+    markActive(); renderDayList();
+  });
+  panel.querySelector('#homeProj').addEventListener('change', e=>{
+    projFilter = e.target.value;
+    if(projFilter){ dayMode = 'active'; homeShowAll = true; }
     markActive(); renderDayList();
   });
   panel.querySelector('#homeAllTasks').addEventListener('click', ()=>{
