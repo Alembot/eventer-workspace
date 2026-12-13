@@ -9309,41 +9309,40 @@ function renderAfishaProduct(panel, slug){
     const it=(d.items||[]).map(i=>{ const g=SG[i.k]||[i.k,null]; return {k:i.k,name:g[0],role:i.role,n:g[1]?srcList(d.cat,i.k).length:null}; });
     return { C, chan, gR, gT, p:gT?Math.round(gR/gT*100):null, it, on:it.filter(x=>x.n).length, all:it.length };
   }
-  // 13.12.2026: реестр источников категории — таблица с фильтрами
+  // 13.12.2026: реестр источников категории по владельцам — одна строка на место или организатора; каналы в колонках: есть ли и читаем ли
   function srcCat(cat){
     const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
     const ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px';
-    ov.innerHTML=`<div class="card" style="max-width:1100px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px"><div class="empty">Загрузка…</div></div>`;
+    ov.innerHTML=`<div class="card" style="max-width:1150px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px"><div class="empty">Загрузка…</div></div>`;
     ov.onclick=e=>{ if(e.target===ov||e.target.hasAttribute('data-x')) ov.remove(); }; document.body.appendChild(ov);
-    const B=ov.firstChild; let L=[], city='aa', typF='', rdF='', q='', sk='ev30', sd=-1;
-    const load=()=>{ B.innerHTML='<div class="empty">Загрузка…</div>'; rpcAt(AFL_URL,AFL_KEY,'workspace_source_registry',{p_cat:CAT_ALIAS[cat]||cat,p_city:city}).then(r=>{ L=r||[]; show(); }).catch(e=>{ B.innerHTML=`<div class="empty">Не удалось загрузить: ${esc(e.message||e)}</div>`; }); };
-    // 13.12.2026: «Название» — как называется по-человечески; «Источник» — аккаунт или сайт
-    const nm=x=>{ const n=String(x.name||''); if(n.includes(' · ')) return n.split(' · ').slice(1).join(' · '); return n.replace(/^@/,''); };
-    const lk=x=>{ const u=String(x.url||''); const ig=u.match(/instagram\.com\/([A-Za-z0-9_.]+)/i); if(ig) return '@'+ig[1]; return u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''); };
+    const B=ov.firstChild; let L=[], city='aa', q='', sk='ev30', sd=-1;
+    const load=()=>{ B.innerHTML='<div class="empty">Загрузка…</div>'; rpcAt(AFL_URL,AFL_KEY,'workspace_source_owners',{p_cat:CAT_ALIAS[cat]||cat,p_city:city}).then(r=>{ L=r||[]; show(); }).catch(e=>{ B.innerHTML=`<div class="empty">Не удалось загрузить: ${esc(e.message||e)}</div>`; }); };
+    const ch=(url,label,rd)=>!url?'<span style="color:var(--fg-muted)">нет</span>':`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a><div style="font-size:10.5px;color:${rd?'var(--good)':'var(--bad)'}">${rd?'читаем':'не читаем'}</div>`;
+    const dom=u=>String(u||'').replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,'');
+    const every=x=>x.ig_rd&&x.every_days?(x.every_days==1?'ежедневно':'раз в неделю'):(x.site_rd?'каждый день':'—');
     const show=()=>{
-      const types=[...new Set(L.map(x=>x.typ))].sort();
-      let R=L.filter(x=>(!typF||x.typ===typF)&&(!rdF||(rdF==='y'?x.rd:!x.rd))&&(!q||(String(x.name||'')+' '+String(x.url||'')).toLowerCase().includes(q)));
-      const val=(x,k)=>k==='ev30'||k==='per_month'?(+x[k]||0):k==='last'?(x.last?Date.parse(x.last):0):k==='rd'?(x.rd?1:0):String(x[k]||'').toLowerCase();
+      let R=L.filter(x=>!q||(String(x.name||'')+' '+(x.ig||'')+' '+(x.site||'')).toLowerCase().includes(q));
+      const val=(x,k)=>k==='ev30'||k==='per_month'?(+x[k]||0):k==='last'?(x.last?Date.parse(x.last):0):k==='site'?(x.site?(x.site_rd?2:1):0):k==='ig'?(x.ig?(x.ig_rd?2:1):0):k==='tg'?(x.tg?1:0):k==='every'?(x.ig_rd?(x.every_days==1?3:2):x.site_rd?1:0):String(x[k]||'').toLowerCase();
       R=R.slice().sort((a,b)=>{ const A=val(a,sk),Bv=val(b,sk); return (A>Bv?1:A<Bv?-1:0)*sd; });
-      const nr=L.filter(x=>x.rd).length;
-      const btn=(attr,v,cur,l)=>`<button class="btn ghost" ${attr}="${esc(v)}" style="padding:3px 10px;font-size:12px;${cur===v?'border-color:var(--accent);font-weight:600':''}">${esc(l)}</button>`;
+      const nSite=L.filter(x=>x.site).length, nSiteR=L.filter(x=>x.site_rd).length, nIg=L.filter(x=>x.ig).length, nIgR=L.filter(x=>x.ig_rd).length;
+      const btn=(v,l)=>`<button class="btn ghost" data-ct="${esc(v)}" style="padding:3px 10px;font-size:12px;${city===v?'border-color:var(--accent);font-weight:600':''}">${esc(l)}</button>`;
       const th=(k,l,al)=>`<th data-sk="${k}" style="text-align:${al||'left'};padding:6px;cursor:pointer;white-space:nowrap">${l}${sk===k?(sd>0?' ↑':' ↓'):''}</th>`;
       const fdt=d=>d?new Date(d).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.',''):'—';
       B.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">Источники · ${esc(cat)} <span style="font-size:13px;color:var(--fg-muted);font-weight:500">· ${L.length}</span></h3><button class="btn ghost" data-x style="padding:4px 10px">✕</button></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">${btn('data-ct','aa',city,'Все')}${btn('data-ct','Алматы',city,'Алматы')}${btn('data-ct','Астана',city,'Астана')}
-          
-          <input id="srq" placeholder="Поиск по названию" value="${esc(q)}" style="margin-left:auto;padding:5px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:inherit;min-width:180px"></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${btn('data-tf','',typF,'Все типы')}${types.map(t=>btn('data-tf',t,typF,t+' · '+L.filter(x=>x.typ===t).length)).join('')}</div>
-        <table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)">${th('name','Название')}${th('url','Источник')}${th('typ','Тип источника')}${th('ch','Канал')}${th('every','Как часто читаем')}${th('per_month','Анонсов в месяц','right')}${th('ev30','Событий за 30 дней','right')}${th('last','Последнее чтение','right')}</tr>
-        ${R.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${esc(nm(x))}${x.main?' <span title="Основной источник: по нему проверяем полноту событий этого места или организатора" style="font-size:10px;border:1px solid #E8208A;color:#E8208A;border-radius:8px;padding:0 5px">основной</span>':''}</td><td style="padding:5px;font-size:11.5px">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(lk(x))}</a>`:'—'}</td><td style="padding:5px">${esc(x.typ)}</td><td style="padding:5px">${esc(x.ch)}</td>
-          <td style="padding:5px">${esc(x.every||'—')}</td>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">${btn('aa','Все')}${btn('Алматы','Алматы')}${btn('Астана','Астана')}
+          <span style="font-size:12px;color:var(--fg-muted);margin-left:8px">Сайты: читаем ${nSiteR} из ${nSite} · Instagram: читаем ${nIgR} из ${nIg}</span>
+          <input id="srq" placeholder="Поиск" value="${esc(q)}" style="margin-left:auto;padding:5px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:inherit;min-width:160px"></div>
+        <table style="border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px"><tr style="color:var(--fg-muted)">${th('name','Название')}${th('site','Сайт')}${th('ig','Instagram')}${th('tg','Telegram')}${th('every','Как часто читаем')}${th('per_month','Анонсов в месяц','right')}${th('ev30','Событий за 30 дней','right')}${th('last','Последнее чтение','right')}</tr>
+        ${R.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${esc(x.name)}</td>
+          <td style="padding:5px;font-size:11.5px">${ch(x.site,dom(x.site),x.site_rd)}</td>
+          <td style="padding:5px;font-size:11.5px">${ch(x.ig?'https://instagram.com/'+x.ig:null,'@'+x.ig,x.ig_rd)}</td>
+          <td style="padding:5px;font-size:11.5px">${ch(x.tg,dom(x.tg)||'канал',true)}</td>
+          <td style="padding:5px">${every(x)}</td>
           <td style="padding:5px;text-align:right">${x.per_month!=null?String(x.per_month).replace('.',','):'—'}</td>
           <td style="padding:5px;text-align:right;font-weight:600">${fm(x.ev30)}</td><td style="padding:5px;text-align:right">${fdt(x.last)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Ничего не найдено</td></tr>'}</table>
-        <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Источник — то, что роботы читают. «Основной» — самый полный источник места или организатора, когда источников у него несколько; по нему проверяем полноту. Частота по активности: активные — ежедневно, средние и новые — раз в неделю, молчащие два месяца — раз в месяц. Сверху — кто приносит больше событий; нажмите на заголовок, чтобы сменить сортировку.</div>`;
+        <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Одна строка — одно место или организатор. В колонке канала: есть ли он и читаем ли. Instagram читаем всех: активных ежедневно, остальных раз в неделю. Нажмите на заголовок, чтобы сменить сортировку.</div>`;
       B.querySelectorAll('[data-ct]').forEach(el=>el.onclick=()=>{ city=el.dataset.ct; load(); });
-      B.querySelectorAll('[data-rf]').forEach(el=>el.onclick=()=>{ rdF=el.dataset.rf; show(); });
-      B.querySelectorAll('[data-tf]').forEach(el=>el.onclick=()=>{ typF=el.dataset.tf; show(); });
-      B.querySelectorAll('[data-sk]').forEach(el=>el.onclick=()=>{ const k=el.dataset.sk; if(sk===k) sd=-sd; else { sk=k; sd=(k==='ev30'||k==='per_month'||k==='last'||k==='rd')?-1:1; } show(); });
+      B.querySelectorAll('[data-sk]').forEach(el=>el.onclick=()=>{ const k=el.dataset.sk; if(sk===k) sd=-sd; else { sk=k; sd=k==='name'?1:-1; } show(); });
       const inp=B.querySelector('#srq'); inp.oninput=()=>{ q=inp.value.toLowerCase(); const pos=inp.selectionStart; show(); const n=B.querySelector('#srq'); n.focus(); n.setSelectionRange(pos,pos); };
     };
     load();
@@ -10388,7 +10387,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122009';
+const APP_VERSION = '202612122010';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
