@@ -7890,6 +7890,13 @@ function fpTrnCost(asm){ return fpTrnParts(asm).reduce((q,x)=>q+x[1],0); }
 function fpRing(rows,cTop,cSub,opt){ opt=opt||{}; const R=rows.filter(r=>r[1]>0), T=R.reduce((q,r)=>q+r[1],0), D=opt.size||150, W=Math.round(D*0.22); const ctl=String(cTop).replace(/<[^>]*>/g,'').length, cfs=Math.min(opt.cfs||20,Math.floor((D-2*W-10)/(Math.max(1,ctl)*0.62))); let acc=0; const st=T?R.map(r=>{ const f=acc/T*100; acc+=r[1]; return r[2]+' '+f+'% '+(acc/T*100)+'%'; }).join(','):'rgba(128,128,128,.2) 0% 100%';
   const leg=rows.map(r=>`<div ${r[4]?r[4]:''} style="display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;${r[4]?'cursor:pointer':''}"><span style="min-width:0;flex:1 1 auto;line-height:1.3"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r[2]};margin-right:7px"></span>${r[0]}</span><span style="white-space:nowrap;flex:none"><b>${r[3]!=null?r[3]:Math.round(r[1]).toLocaleString('ru-RU')}</b>${T&&!opt.noPct?` <span style="color:var(--fg-muted)">${Math.round(r[1]/T*100)}%</span>`:''}</span></div>`).join('');
   return `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="width:${D}px;height:${D}px;border-radius:50%;background:conic-gradient(${st});position:relative;flex:none"><div style="position:absolute;inset:${W}px;border-radius:50%;background:var(--bg,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4px"><div style="font-size:${cfs}px;font-weight:800;line-height:1.1;white-space:nowrap;color:${opt.cCol||'inherit'}">${cTop}</div><div style="font-size:11px;color:var(--fg-muted);margin-top:2px">${cSub||''}</div></div></div><div style="flex:1 1 170px;max-width:300px;min-width:0;font-size:13px">${leg}${opt.after||''}</div></div>`; }
+const RO_DIRS=['entcity'];
+function roActive(){ const h=(location.hash||'').replace(/^#/,''); return RO_DIRS.includes(h.split('/')[0]); }
+function roLock(root){ if(!roActive()||!root||!root.querySelectorAll) return;
+  const free=el=>!!(el.closest&&el.closest('.dh-main,.dh-msgs,.dh-grid,[class*="chat"],.modal-help'))||['helpMsg','bgText','newIdeaText','procReason'].includes(el.id);
+  root.querySelectorAll('input,select,textarea').forEach(el=>{ if(el.disabled||el.dataset.roOk!=null||free(el)) return; const t=(el.type||'').toLowerCase(), ph=(el.placeholder||'').toLowerCase(); if(t==='search'||ph.startsWith('поиск')||['kQ','kbQ','projectSelect','homeProj','mktMonthSel'].includes(el.id)) return; el.disabled=true; el.style.opacity=el.tagName==='SELECT'?'1':el.style.opacity; el.style.cursor='default'; });
+  root.querySelectorAll('button').forEach(b=>{ if(b.dataset.roOk!=null||b.style.display==='none'||free(b)) return; const t=(b.textContent||'').trim(); if(/^(\+|×|Сохранить|Добавить|Редактировать|Удалить|Очистить|Как по умолчанию|Справочник|Взять состав|Заполнить|Создать|Загрузить)/i.test(t)||b.dataset.del!=null||b.dataset.spdel!=null||b.dataset.lndel!=null||b.dataset.ked!=null) b.style.display='none'; }); }
+(function(){ let q=false; const run=()=>{ q=false; roLock(document.body); }; const mo=new MutationObserver(()=>{ if(!roActive()||q) return; q=true; requestAnimationFrame(run); }); const st=()=>{ if(document.body) mo.observe(document.body,{childList:true,subtree:true}); else setTimeout(st,50); }; st(); window.addEventListener('hashchange',()=>setTimeout(run,0)); })();
 function fpWc(asm){ if(asm&&Array.isArray(asm.wcParts)&&asm.wcParts.length) return asm.wcParts.reduce((q,x)=>q+(+x.usd||0),0); return (asm&&asm.wc!=null)?+asm.wc:0; }
 function fpSpRound(v){ v=+v||0; if(v<=0) return 0; const st=v<=20e6?5e6:10e6; return Math.ceil(v/st-1e-9)*st; }
 function fpCxTotal(cx){ if(!cx||!Array.isArray(cx.items)) return 0; return cx.items.reduce((q,it)=>{ const pr=+it.pr||0; const n=(it.qty===''||it.qty==null)?1:(+it.qty||0); return q+pr*n; },0); }
@@ -7967,7 +7974,7 @@ function fpLgTpl(asm,tier,o){ const k=(tier||'H')+'_'+(o||'loc'); return Object.
 function fpLgEff(r,asm){ const t=fpLgTpl(asm,r.tier,r.o), x=r.lg||{}; const o={}; FP_LGF.forEach(([k])=>{ o[k]=(x[k]!==''&&x[k]!=null)?+x[k]:(+t[k]||0); }); return o; }
 function fpLgParts(g){ return {fly:g.fb*g.fbp+g.fe*g.fep, hotel:g.rooms*g.nights*g.hr, pd:g.team*g.pdn*g.pd, trans:g.trans, rider:g.rtech+g.rfood, oth:g.oth}; }
 function fpLgCost(r,asm){ const p=fpLgParts(fpLgEff(r,asm)); return Object.values(p).reduce((a,v)=>a+(+v||0),0); }
-const FP_ITEMS = { xexb:[['stand','Застройка стендов Expo'],['forum','Форум: спикеры, перелёты, проживание, техника зала, регистрация'],['recep','Фуршет и приём']], xcmp:[['judge','Судьи и жюри'],['prize','Кубки, медали, призы'],['org','Организация соревнований']], art:[['fee','Гонорар артиста'],['fly','Перелёты'],['hotel','Проживание в отеле'],['trans','Транспорт и трансферы'],['rider','Райдер и питание'],['oth','Прочее по артисту']],
+const FP_ITEMS = { xexb:[['stand','Застройка стендов Expo'],['forum','Форум: спикеры (landed), техника зала, регистрация'],['recep','Фуршет и приём']], xcmp:[['judge','Судьи и жюри'],['prize','Кубки, медали, призы'],['org','Организация соревнований']], art:[['fee','Гонорар артиста'],['fly','Перелёты'],['hotel','Проживание в отеле'],['trans','Транспорт и трансферы'],['rider','Райдер и питание'],['oth','Прочее по артисту']],
     tech:[['sound','Звук: добор по райдерам'],['light','Свет: добор по райдерам'],['video','Видео и LED: добор'],['bl','Backline: добор'],['sfx','Спецэффекты: пиро, CO2, конфетти, лазеры'],['rig','Спецконструкции и подвес'],['lift','Подъёмники и погрузчики'],['stage','Сценическая крыша: аренда'],['crew','Доп. монтажники и техники'],['power','Генераторы и топливо'],['stream','Трансляция и съёмка']],
     decor:[['portal','Портал сцены и брендинг'],['vcont','Видеоконтент для LED'],['gate','Входная группа'],['artobj','Арт-объекты'],['photo','Фотозоны'],['nav','Навигация'],['brand','Брендирование зон'],['unif','Униформа'],['rfid','RFID-браслеты'],['print','Печать']],
     mkt:[['content','Контент-фабрика (Reels)'],['tgt','Таргет'],['blog','Блогеры'],['out','Наружная реклама'],['media','Медиа (ТВ, радио)'],['pr','PR'],['land','Лендинг'],['btl','BTL-акции'],['promo','Партнёрские промо: авиа, отели, такси'],['raff','Розыгрыши']],
@@ -8673,6 +8680,15 @@ function fpMoney(body, slug, mode, only){
       ov.querySelectorAll('[data-dadd]').forEach(bn=>bn.onclick=()=>{ const g=bn.dataset.dadd; const i=ov.querySelector('[data-da="'+g+'"]'); const v=i.value.trim(); if(!v) return; saveDir(g,dirList(g).concat([['c'+Date.now().toString(36),v]])); r(); });
     }; r();
   }
+  function luView(id){ const e=evs.find(x=>x.id===id); if(!e) return; const c=cards[id]||{}, L=Array.isArray(c.lu)?c.lu:[]; const {ov,close}=mkOv();
+    const TN={H:'Хедлайнер',S:'Саб-хедлайнер',W:'Разогрев'}, ON={int:'международный',loc:'местный'}; const fee=r=>(+r.fee>0)?+r.fee:luRate(r); const T=L.reduce((q,r)=>q+(+r.n||0)*fee(r),0); const TDl='padding:6px 9px;border-bottom:1px solid var(--border)';
+    ov.innerHTML=`<div style="${BOX};width:640px"><div style="font-size:12.5px;color:var(--fg-muted)">${esc(e.name)}</div><h3 style="margin:2px 0 12px">Line-up · гонорары артистов (landed)</h3>
+      <table style="border-collapse:collapse;width:100%;font-size:13.5px"><tr><th style="${TDl};text-align:left">Уровень</th><th style="${TDl};text-align:left">Кто</th><th style="${TDl}">День</th><th style="${TDl}">Кол-во</th><th style="${TDl};text-align:right">Ставка, ₸</th><th style="${TDl};text-align:right">Сумма, ₸</th></tr>
+      ${L.map(r=>`<tr><td style="${TDl}">${esc(r.name||TN[r.tier]||r.tier||'')}</td><td style="${TDl}">${esc(r.who||ON[r.o]||r.o||'')}</td><td style="${TDl};text-align:center">${r.day||'—'}</td><td style="${TDl};text-align:center">${+r.n||0}</td><td style="${TDl};text-align:right">${fm(fee(r))}</td><td style="${TDl};text-align:right;font-weight:700">${fm((+r.n||0)*fee(r))}</td></tr>`).join('')}
+      <tr><td colspan="5" style="${TDl};font-weight:800">Итого</td><td style="${TDl};text-align:right;font-weight:800">${fm(T)}</td></tr></table>
+      <div style="font-size:12.5px;color:var(--fg-muted);margin-top:10px">Ставка landed: гонорар, перелёт, проживание и райдер артиста. Статус лайнапа: ${c.st==='appr'?'утверждён':'черновик'}. Изменения — через агента.</div>
+      <div style="margin-top:14px"><button class="btn" id="lux">Закрыть</button></div></div>`;
+    ov.querySelector('#lux').onclick=close; }
   function fxe(id,k){
     const e=evs.find(x=>x.id===id); if(!e) return; const f=fin[id]||{}, cont=k==='cont';
     const label=cont?'Непредвиденные расходы':GROUPS.find(x=>x[0]===k)[1];
@@ -9152,7 +9168,7 @@ function fpMoney(body, slug, mode, only){
     body.querySelectorAll('[data-aadd]').forEach(el=>el.onclick=()=>{ const sn=el.dataset.aadd; const i=body.querySelector('[data-anew="'+sn+'"]'); const nm=i&&i.value.trim(); if(!nm) return; saveActs(sn,actSeason(sn).concat([{k:'a'+Date.now().toString(36),name:nm,sh:0,ck:0,cg:0}])); draw(); });
     const bd=body.querySelector('#fpdirb'); if(bd) bd.onclick=openDir;
     body.querySelectorAll('[data-cp]').forEach(el=>el.onchange=()=>saveCp(+el.value||0));
-    body.querySelectorAll('[data-fe]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fe.split('|'); if(k==='art'){ const ev0=evs.find(x=>x.id===id); if(ev0&&luFees(ev0)!=null){ if(only){ document.dispatchEvent(new CustomEvent('fp-open-lu',{detail:id})); } else alert('Line-up считается из паспорта события: «Паспорта событий» → событие → вкладка Line-up.'); return; } } fxe(id,k); });
+    body.querySelectorAll('[data-fe]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fe.split('|'); if(k==='art'){ const ev0=evs.find(x=>x.id===id); if(ev0&&luFees(ev0)!=null){ if(only){ document.dispatchEvent(new CustomEvent('fp-open-lu',{detail:id})); } else luView(id); return; } } fxe(id,k); });
     body.querySelectorAll('[data-fx]').forEach(el=>el.onclick=()=>{ const [id,k]=el.dataset.fx.split('|'); fx(id,k); });
   }
   body.innerHTML='<div class="empty">Загрузка…</div>';
@@ -10421,7 +10437,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612131425';
+const APP_VERSION = '202612131440';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
