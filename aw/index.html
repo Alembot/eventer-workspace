@@ -146,7 +146,7 @@ function check(d){return '<span class="chk'+(d?' done':'')+'">'+ic('check')+'</s
 function show(n){document.querySelectorAll('.screen').forEach(function(s){s.classList.toggle('on',s.id==='s-'+n)});
  var tabs=['home','tasks','bot','calendar','task','stub'];$('nav').hidden=tabs.indexOf(n)<0;
  var map={home:'home',tasks:'tasks',task:'tasks',bot:'bot'};document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('on',b.dataset.go===map[n])});
- closeDrawer();if(n==='bot'&&!$('chat').children.length)bot('Здравствуйте, '+D.me.name+'. Спросите про задачи и события — отвечу по вашим данным. Создавать задачи и встречи я пока не умею: передам это руководителю.')}
+ closeDrawer();if(n==='bot'&&!$('chat').children.length)bot('Здравствуйте, '+D.me.name+'. Спросите про задачи и события — отвечу по вашим данным. Могу поставить напоминание, встречу или задачу — подготовлю карточку, а вы подтвердите.')}
 function go(t){if(t.indexOf('stub:')===0){$('stubTitle').textContent=t.slice(5);show('stub')}else show(t)}
 function openDrawer(){$('drawer').classList.add('on');$('dbg').classList.add('on')}
 function closeDrawer(){$('drawer').classList.remove('on');$('dbg').classList.remove('on')}
@@ -173,8 +173,14 @@ function renderTask(){var x=D.tasks.filter(function(t){return t.id===curTask})[0
  (x.status==='todo'?'<button class="btn" data-act="accept">Принять в работу</button><div style="height:8px"></div>':'')+'<button class="btn '+(x.status==='todo'?'sec':'')+'" data-act="taskdone">Выполнено</button><div style="height:8px"></div><button class="btn sec" data-act="taskask">Спросить помощника</button>'}
 function bubble(who,h){var d=document.createElement('div');d.className='msg '+who;d.innerHTML=h;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight;return d}
 function bot(h){bubble('bot',h)}
+var PROPS=[];
+function propHtml(p,i){var lab={reminder:'Напоминание',meeting:'Встреча',task:'Задача'}[p.kind];
+ var w=p.when?(dayLabel(p.when)+(p.hasTime?', '+hm(p.when):'')):'без срока';
+ return '<div class="res"><b>'+lab+'</b><br>'+esc(p.title)+'<br><span class="mut">'+esc(w)+(p.online?' · онлайн':'')+'</span>'+(p.note?'<br><span class="mut">'+esc(p.note)+'</span>':'')+'<div style="display:flex;gap:8px;margin-top:10px"><button class="pill" data-act="pconfirm" data-i="'+i+'">Подтвердить</button><button class="pill" data-act="pedit" data-i="'+i+'" style="background:var(--card);color:var(--fg)">Изменить</button></div></div>'}
 function ask(text){if(!text)return;bubble('me',esc(text));hist.push({role:'user',content:text});var ty=bubble('bot','<span class="ty">думаю…</span>');
- api('chat',{messages:hist}).then(function(r){ty.innerHTML=esc(r.text||'Не получилось ответить').replace(/\n/g,'<br>');hist.push({role:'assistant',content:r.text||''})}).catch(function(){ty.textContent='Нет связи, попробуйте ещё раз'})}
+ api('chat',{messages:hist}).then(function(r){var h=esc(r.text||'Не получилось ответить').replace(/\n/g,'<br>');
+  if(r.proposal){PROPS.push(r.proposal);h+=propHtml(r.proposal,PROPS.length-1)}
+  ty.innerHTML=h;$('chat').scrollTop=$('chat').scrollHeight;hist.push({role:'assistant',content:r.text||''})}).catch(function(){ty.textContent='Нет связи, попробуйте ещё раз'})}
 function load(){return api('day').then(function(r){
  if(r.error){err('<b>Не удалось войти</b><p class="mut">Откройте приложение через бота @alem_workspace_bot в Telegram.</p>');return false}
  if(r.registered===false){err('<b>Вас пока нет в списке сотрудников</b><p class="mut">Передайте руководителю ваш номер в Telegram:</p><div class="mono">'+esc(r.tgId)+'</div>');return false}
@@ -193,6 +199,8 @@ document.addEventListener('click',function(e){
  else if(a==='checkin'){api('checkin').then(function(r){if(r.ok){D.checkin=r.ts;render();toast('Отметка принята — '+hm(r.ts));if($('s-morning').classList.contains('on')){$('m2').hidden=true;$('m3').hidden=false}}else toast('Не получилось отметиться')})}
  else if(a==='start')show('home');
  else if(a==='a2hs'){closeDrawer();try{tgw.checkHomeScreenStatus(function(st){if(st==='added')toast('Иконка уже на экране');else tgw.addToHomeScreen()})}catch(x){try{tgw.addToHomeScreen()}catch(y){toast('Обновите Telegram, чтобы добавить иконку')}}}
+ else if(a==='pconfirm'){var i=+t.dataset.i,p=PROPS[i];if(!p)return;t.disabled=true;api('create',p).then(function(r){if(r.ok){var box=t.parentNode;box.innerHTML='<b>Готово — создано</b>';hist.push({role:'assistant',content:'(создано: '+p.title+')'});toast('Создано');load().then(function(){render()})}else{t.disabled=false;toast('Не получилось создать')}}).catch(function(){t.disabled=false;toast('Нет связи')})}
+ else if(a==='pedit'){var inp=document.querySelector('#s-bot input,#s-bot textarea');if(inp){inp.focus();inp.placeholder='Что изменить?'}toast('Напишите, что изменить')}
  else if(a==='newchat'){hist=[];$('chat').innerHTML='';show('bot');toast('Новый диалог')}
  else if(a==='drawer')openDrawer();
  else if(a==='send'){var v=$('inp').value.trim();if(v){$('inp').value='';ask(v)}}
