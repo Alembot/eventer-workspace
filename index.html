@@ -1324,7 +1324,7 @@ function tabsForDirBase(slug){
     ['apps','Приложения'],['decisions','Решения'],['context','Контекст']
   ];
   if(slug==='entcity') return [['home','Главная'],['bible','Библия проекта'],['kb','База знаний'],['calendar','Календарь'],['tasks','Задачи'],['messages','Сообщения'],['design','Проектирование'],['dashboard','Дашборд'],['festival','Экономика событий'],['marketing','Маркетинг'],['sales','Коммерция'],['factory','Контент-фабрика'],['finance','Финансы'],['accounting','Бухгалтерия'],['team','HR'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
-  if(slug==='workspace') return [['decisions','Решения'],['context','Контекст']];
+  if(slug==='workspace') return [['bible','Положение'],['kb','База знаний'],['decisions','Решения'],['context','Контекст']];
   if(slug==='afisha') return [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['factory','Контент-фабрика'],['finance','Финансы'],['team','HR'],['accounting','Бухгалтерия'],['apps','Приложения'],['decisions','Решения'],['context','Контекст']];
   if(slug==='explosives'){
     const t = [['home','Главная'],['calendar','Календарь'],['tasks','Задачи'],['dashboard','Дашборд'],['messages','Сообщения'],['marketing','Маркетинг'],['sales','Продажи'],['finance','Финансы'],['accounting','Бухгалтерия'],['team','HR']];
@@ -1826,6 +1826,8 @@ function renderHome(panel){
     const ideasDue = ideasOpen.filter(d=> ideaDue(d.data)).length;
     remindEl.innerHTML = `
       <button class="remind-btn ${ideasDue?'has-due':''}" id="homeIdeasBtn" title="Открыть идеи">Идеи<span class="cnt">${ideasOpen.length}</span>${ideasDue?`<span class="due">${ideasDue}</span>`:''}</button>
+      <a class="remind-btn" href="#workspace/bible" title="Положение Alem Workspace">Положение</a>
+      <a class="remind-btn" href="#workspace/kb" title="База знаний Workspace">База знаний</a>
       <a class="remind-btn" href="#workspace/decisions" title="Общие решения Workspace">Решения</a>
       <a class="remind-btn" href="#workspace/context" title="Общий контекст Workspace">Контекст</a>`;
     remindEl.querySelector('#homeIdeasBtn').addEventListener('click', ()=>{ location.hash = '#ideas'; });
@@ -2953,13 +2955,13 @@ function render(){
   else if(state.tab==='tasks') renderTasks(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='product') renderAfishaProduct(panel, dir.slug);
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
-  else if(state.tab==='bible' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute','explosives'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
+  else if(state.tab==='bible' && !['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='product' && dir.slug!=='afisha') panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Продукт</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='economy' && dir.slug==='afisha') renderAfishaEcon(panel, dir.slug);
   else if(state.tab==='economy' && dir.slug==='explosives') renderExplosivesEcon(panel, dir.slug);
   else if(state.tab==='economy') renderFestivalPark(panel, dir.slug);
-  else if(['entcity','academy','afisha','institute','explosives'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
-  else if(['entcity','academy','afisha','institute','explosives'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
+  else if(['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
+  else if(['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
   else if(dir.slug==='academy' && state.tab==='dashboard') renderAcademyDash(panel, dir.slug);
   else if(dir.slug==='afisha' && state.tab==='dashboard') renderAfishaDash(panel, dir.slug);
   else if(dir.slug==='explosives' && state.tab==='dashboard') renderExplosivesMetrics(panel, dir.slug);
@@ -9526,12 +9528,13 @@ function renderAfishaEcon(panel, slug){
 const BIB_PARTS_G=[['I','Часть I. Основа'],['II','Часть II. Путь гостя'],['III','Часть III. Обеспечение'],['A','Приложения']];
 const BIB_ST=[['empty','пусто','#9ca3af'],['draft','черновик','#d98e04'],['appr','утверждён','#2a9d55']];
 // Академия (решение academy_dec_bible_kb_econ_structure, 09.12.2026): свои части Библии и разделы Базы знаний
-const BIB_PARTS_BY={ academy:[['I','Часть I. Основа'],['II','Часть II. Путь студента'],['III','Часть III. Как работает Академия изнутри'],['A','Приложения']],
+const BIB_PARTS_BY={ workspace:[['I','Часть I. Что это'],['II','Часть II. Роли и права'],['III','Часть III. Как работает'],['A','Приложения']],
+  academy:[['I','Часть I. Основа'],['II','Часть II. Путь студента'],['III','Часть III. Как работает Академия изнутри'],['A','Приложения']],
   // Афиша (решение 09.12.2026): 21 глава в трёх частях, путь пользователя
   afisha:[['I','Часть I. Основа'],['II','Часть II. Путь пользователя'],['III','Часть III. Как это работает'],['A','Приложения']],
   // Взрывтехнологии (Кайрат, 10.12.2026): путь заказа по циклу Smart-площадки
   explosives:[['I','Часть I. Основа'],['II','Часть II. Путь заказа'],['III','Часть III. Как работает компания изнутри'],['A','Приложения']] };
-const KB_CATS_BY={ explosives:['Нормы и правила','Технологии','Рынок и заказчики','Цены','Конкуренты','Поставщики и партнёры','Мировые практики','Наши исследования и разборы','Документы и архив'], institute:['Официальная статистика','Методика','Международные исследования','Модели госрегулирования','Кейсы событий','Справочники','Документы Института','Отраслевые стандарты'], afisha:['Наши исследования','Аудитория','Рынок','Конкуренты','Мировые практики','Технологии и ИИ','Право'], academy:['Идея и исследования','Стандарты индустрии','Методика обучения — онлайн, офлайн и интенсивы','Качество и аккредитация','Маркетинг и продажи образования','Карьера и рынок труда','Право'] };
+const KB_CATS_BY={ workspace:['Правила и положения','Инструкции сотрудникам','Агенты сотрудников','Telegram и уведомления','Безопасность и права'], explosives:['Нормы и правила','Технологии','Рынок и заказчики','Цены','Конкуренты','Поставщики и партнёры','Мировые практики','Наши исследования и разборы','Документы и архив'], institute:['Официальная статистика','Методика','Международные исследования','Модели госрегулирования','Кейсы событий','Справочники','Документы Института','Отраслевые стандарты'], afisha:['Наши исследования','Аудитория','Рынок','Конкуренты','Мировые практики','Технологии и ИИ','Право'], academy:['Идея и исследования','Стандарты индустрии','Методика обучения — онлайн, офлайн и интенсивы','Качество и аккредитация','Маркетинг и продажи образования','Карьера и рынок труда','Право'] };
 const KB_CATS_G=['Нормы и стандарты','Мировые практики','Рынок и цены','Трафик и аудитория','Право и разрешения','Наши исследования'];
 function bibText(t){ const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const L=String(t||'').split('\n'); let h='', inUl=false;
@@ -9573,7 +9576,7 @@ function renderBible(panel, slug){
     const linked=(c.kb||[]).map(id=>kbs.find(k=>k.id===id)).filter(Boolean);
     const body=edit?`<textarea id="bbT" rows="22" style="${IN};width:100%;line-height:1.5">${esc(c.body||'')}</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="bbS">Сохранить</button><button class="btn ghost" id="bbC">Отмена</button></div>`
       :(c.body?`${bibParts(c.body).filter(x=>x.h).length>1?`<div style="display:flex;justify-content:flex-end;margin-bottom:4px"><a href="#" id="bbAll" style="font-size:12.5px;color:#2f6fd0">${bibParts(c.body).every((p,i)=>!p.h||(window.__bibOpen||{})[c.n+'_'+i])?'Свернуть всё':'Раскрыть всё'}</a></div>`:''}<div style="font-size:14.5px;line-height:1.55;max-width:860px">${bibBody(c.body,c.n)}</div>`:`<div style="color:var(--fg-muted);padding:20px 0">Раздел пока не заполнен.</div>`);
-    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">${slug==='academy'?'Библия Академии':slug==='afisha'?'Библия Афиши':slug==='institute'?'Библия Института':slug==='explosives'?'Библия проекта Взрывтехнологии':'Библия проекта Entertainment City'}</div><div style="font-size:13px;color:var(--fg-muted)">${slug==='academy'?'Зачем Академия, как она развивается, путь студента и наши стандарты':slug==='afisha'?'Зачем Афиша, путь пользователя от мысли о досуге до возвращения и как всё устроено внутри':slug==='institute'?'Зачем Институт, модель Atlas, методика исследования и путь к программе развития индустрии':slug==='explosives'?'Наследие и миссия, путь заказа от тендера до отчёта после взрыва и как работает компания изнутри':'Путь гостя от первого касания до возвращения домой и желания вернуться'}</div></div><div style="font-size:14px">Заполнено: <b style="font-size:20px">${nF}</b> из ${secs.length}</div></div>
+    panel.innerHTML=`<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><div style="font-size:20px;font-weight:800">${slug==='academy'?'Библия Академии':slug==='afisha'?'Библия Афиши':slug==='institute'?'Библия Института':slug==='explosives'?'Библия проекта Взрывтехнологии':slug==='workspace'?'Положение Alem Workspace':'Библия проекта Entertainment City'}</div><div style="font-size:13px;color:var(--fg-muted)">${slug==='academy'?'Зачем Академия, как она развивается, путь студента и наши стандарты':slug==='afisha'?'Зачем Афиша, путь пользователя от мысли о досуге до возвращения и как всё устроено внутри':slug==='institute'?'Зачем Институт, модель Atlas, методика исследования и путь к программе развития индустрии':slug==='workspace'?'Что такое Alem Workspace, роли и права, агенты сотрудников, чат и уведомления':slug==='explosives'?'Наследие и миссия, путь заказа от тендера до отчёта после взрыва и как работает компания изнутри':'Путь гостя от первого касания до возвращения домой и желания вернуться'}</div></div><div style="font-size:14px">Заполнено: <b style="font-size:20px">${nF}</b> из ${secs.length}</div></div>
       <div style="display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:12px;align-items:start">
         <div class="card" style="margin:0;padding:8px 10px;position:sticky;top:8px;max-height:calc(100vh - 40px);overflow:auto">${toc}</div>
         <div class="card" style="margin:0;min-width:0">
