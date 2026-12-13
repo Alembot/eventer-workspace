@@ -9332,13 +9332,12 @@ function renderAfishaProduct(panel, slug){
           
           <input id="srq" placeholder="Поиск по названию" value="${esc(q)}" style="margin-left:auto;padding:5px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:inherit;min-width:180px"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${btn('data-tf','',typF,'Все типы')}${types.map(t=>btn('data-tf',t,typF,t+' · '+L.filter(x=>x.typ===t).length)).join('')}</div>
-        <table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)">${th('name','Название')}${th('url','Источник')}${th('typ','Тип источника')}${th('ch','Канал')}${th('role','Роль')}${th('every','Как часто читаем')}${th('per_month','Анонсов в месяц','right')}${th('ev30','Событий за 30 дней','right')}${th('last','Последнее чтение','right')}</tr>
-        ${R.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${esc(nm(x))}</td><td style="padding:5px;font-size:11.5px">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(lk(x))}</a>`:'—'}</td><td style="padding:5px">${esc(x.typ)}</td><td style="padding:5px">${esc(x.ch)}</td>
-          <td style="padding:5px;${/эталон/.test(x.role)?'color:#E8208A':''}">${esc(x.role)}</td>
+        <table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)">${th('name','Название')}${th('url','Источник')}${th('typ','Тип источника')}${th('ch','Канал')}${th('every','Как часто читаем')}${th('per_month','Анонсов в месяц','right')}${th('ev30','Событий за 30 дней','right')}${th('last','Последнее чтение','right')}</tr>
+        ${R.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${esc(nm(x))}${x.main?' <span title="Основной источник: по нему проверяем полноту событий этого места или организатора" style="font-size:10px;border:1px solid #E8208A;color:#E8208A;border-radius:8px;padding:0 5px">основной</span>':''}</td><td style="padding:5px;font-size:11.5px">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(lk(x))}</a>`:'—'}</td><td style="padding:5px">${esc(x.typ)}</td><td style="padding:5px">${esc(x.ch)}</td>
           <td style="padding:5px">${esc(x.every||'—')}</td>
           <td style="padding:5px;text-align:right">${x.per_month!=null?String(x.per_month).replace('.',','):'—'}</td>
-          <td style="padding:5px;text-align:right;font-weight:600">${fm(x.ev30)}</td><td style="padding:5px;text-align:right">${fdt(x.last)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Ничего не найдено</td></tr>'}</table>
-        <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Источник — то, что роботы читают. Частота по активности: активные — ежедневно, средние и новые — раз в неделю, молчащие два месяца — раз в месяц. Сверху — кто приносит больше событий; нажмите на заголовок, чтобы сменить сортировку.</div>`;
+          <td style="padding:5px;text-align:right;font-weight:600">${fm(x.ev30)}</td><td style="padding:5px;text-align:right">${fdt(x.last)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Ничего не найдено</td></tr>'}</table>
+        <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Источник — то, что роботы читают. «Основной» — самый полный источник места или организатора, когда источников у него несколько; по нему проверяем полноту. Частота по активности: активные — ежедневно, средние и новые — раз в неделю, молчащие два месяца — раз в месяц. Сверху — кто приносит больше событий; нажмите на заголовок, чтобы сменить сортировку.</div>`;
       B.querySelectorAll('[data-ct]').forEach(el=>el.onclick=()=>{ city=el.dataset.ct; load(); });
       B.querySelectorAll('[data-rf]').forEach(el=>el.onclick=()=>{ rdF=el.dataset.rf; show(); });
       B.querySelectorAll('[data-tf]').forEach(el=>el.onclick=()=>{ typF=el.dataset.tf; show(); });
@@ -10386,7 +10385,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122008';
+const APP_VERSION = '202612122009';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
