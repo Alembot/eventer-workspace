@@ -9324,18 +9324,18 @@ function renderAfishaProduct(panel, slug){
       const btn=(attr,v,cur,l)=>`<button class="btn ghost" ${attr}="${esc(v)}" style="padding:3px 10px;font-size:12px;${cur===v?'border-color:var(--accent);font-weight:600':''}">${esc(l)}</button>`;
       const th=(k,l,al)=>`<th data-sk="${k}" style="text-align:${al||'left'};padding:6px;cursor:pointer;white-space:nowrap">${l}${sk===k?(sd>0?' ↑':' ↓'):''}</th>`;
       const fdt=d=>d?new Date(d).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.',''):'—';
-      B.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">Источники · ${esc(cat)} <span style="font-size:13px;color:var(--fg-muted);font-weight:500">· всего ${L.length}, читаем ${nr}</span></h3><button class="btn ghost" data-x style="padding:4px 10px">✕</button></div>
+      B.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">Источники · ${esc(cat)} <span style="font-size:13px;color:var(--fg-muted);font-weight:500">· ${L.length}</span></h3><button class="btn ghost" data-x style="padding:4px 10px">✕</button></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">${btn('data-ct','aa',city,'Все')}${btn('data-ct','Алматы',city,'Алматы')}${btn('data-ct','Астана',city,'Астана')}
-          <span style="width:10px"></span>${btn('data-rf','',rdF,'Все')}${btn('data-rf','y',rdF,'Читаем')}${btn('data-rf','n',rdF,'Не читаем')}
+          
           <input id="srq" placeholder="Поиск по названию" value="${esc(q)}" style="margin-left:auto;padding:5px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:inherit;min-width:180px"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${btn('data-tf','',typF,'Все типы')}${types.map(t=>btn('data-tf',t,typF,t+' · '+L.filter(x=>x.typ===t).length)).join('')}</div>
-        <table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)">${th('name','Источник')}${th('typ','Тип источника')}${th('ch','Канал')}${th('role','Роль')}${th('rd','Читаем')}${th('per_month','Частота')}${th('ev30','Событий за 30 дней','right')}${th('last','Последнее чтение','right')}</tr>
+        <table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="color:var(--fg-muted)">${th('name','Источник')}${th('typ','Тип источника')}${th('ch','Канал')}${th('role','Роль')}${th('every','Как часто читаем')}${th('per_month','Анонсов в месяц','right')}${th('ev30','Событий за 30 дней','right')}${th('last','Последнее чтение','right')}</tr>
         ${R.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`:esc(x.name)}</td><td style="padding:5px">${esc(x.typ)}</td><td style="padding:5px">${esc(x.ch)}</td>
           <td style="padding:5px;${/эталон/.test(x.role)?'color:#E8208A':''}">${esc(x.role)}</td>
-          <td style="padding:5px">${x.rd?'<span style="color:var(--good)">да</span>':`<span style="color:var(--bad)">нет</span>${x.why?`<div style="font-size:10.5px;color:var(--fg-muted)">${esc(x.why)}</div>`:''}`}</td>
-          <td style="padding:5px">${x.per_month!=null?`${String(x.per_month).replace('.',',')} анонса в мес.`:''}${x.every?`<div style="font-size:10.5px;color:var(--fg-muted)">читаем ${esc(x.every)}</div>`:(x.per_month==null?'—':'')}</td>
+          <td style="padding:5px">${esc(x.every||'—')}</td>
+          <td style="padding:5px;text-align:right">${x.per_month!=null?String(x.per_month).replace('.',','):'—'}</td>
           <td style="padding:5px;text-align:right;font-weight:600">${fm(x.ev30)}</td><td style="padding:5px;text-align:right">${fdt(x.last)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Ничего не найдено</td></tr>'}</table>
-        <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Сверху — источники, которые приносят больше событий. Нажмите на заголовок колонки, чтобы сменить сортировку. Организаторы и артисты появятся после их разметки (задача №517).</div>`;
+        <div style="font-size:11px;color:var(--fg-muted);margin-top:8px">Источник — то, что роботы читают. Частота по активности: активные — ежедневно, средние и новые — раз в неделю, молчащие два месяца — раз в месяц. Сверху — кто приносит больше событий; нажмите на заголовок, чтобы сменить сортировку.</div>`;
       B.querySelectorAll('[data-ct]').forEach(el=>el.onclick=()=>{ city=el.dataset.ct; load(); });
       B.querySelectorAll('[data-rf]').forEach(el=>el.onclick=()=>{ rdF=el.dataset.rf; show(); });
       B.querySelectorAll('[data-tf]').forEach(el=>el.onclick=()=>{ typF=el.dataset.tf; show(); });
@@ -10383,7 +10383,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122006';
+const APP_VERSION = '202612122007';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
