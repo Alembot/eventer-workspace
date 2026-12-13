@@ -9291,11 +9291,37 @@ function renderAfishaProduct(panel, slug){
       const r=(l,v,h,c2)=>`<div style="display:flex;justify-content:space-between;gap:6px;font-size:12px;padding:2px 0"><span>${l}${h?`<div style="font-size:10.5px;color:var(--fg-muted)">${h}</div>`:''}</span><b style="white-space:nowrap;color:${c2||'inherit'}">${v}</b></div>`;
       return `<div style="background:rgba(128,128,128,.07);border-radius:8px;padding:5px 8px;margin-bottom:6px"><div style="font-size:10.5px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">Генераторы событий</div>
         ${r('Места',c?`${c.read} из ${c.ig}`:'—',c?`Instagram есть у ${c.ig} из ${c.n} мест`:'',c?col(pc(c.read,c.ig)):'')}${r('Организаторы','—','нужна разметка по категориям (№517)')}${r('Артисты','—','нужна разметка по жанрам (№517)')}${r('Каналы и медиа',String(chan),'')}${r('Государство и некоммерческие','0','нужно завести источники')}</div>`; };
-    const cards=SRC.map(d=>`<div style="${CARD}"><div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px"><b style="font-size:13.5px">${d.cat}</b><span style="font-size:10.5px;color:var(--fg-muted)">${d.status||''}</span></div>${gen(d)}
-      ${(d.items||[]).map(it=>{ const g=SG[it.k]||[it.k,null]; const L=srcList(d.cat,it.k); const n=g[1]?L.length:null;
-        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;padding:2px 0;border-top:1px solid rgba(128,128,128,.12)"><span>${g[0]}${it.role?tg(it.role,/эталон/.test(it.role)?'#E8208A':''):''}</span>${n==null?'<span style="color:var(--fg-muted)">—</span>':`<b data-sl="${d.cat}|${it.k}" style="cursor:pointer;min-width:26px;text-align:right;color:${n?'var(--accent)':'var(--fg-muted)'};text-decoration:${n?'underline':'none'}">${n}</b>`}</div>`; }).join('')}</div>`).join('');
-    return `<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Карта источников: 14 категорий досуга и «Организовать». Сверху — генераторы событий: сколько из них роботы читают. Ниже — группы источников: цифра — сколько уже читаем, нажмите — откроется список. Прочерк — источник без робота (сверка, проверка, вручную). Черновик — правим голосом.</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${cards||'<div class="empty">Загрузка…</div>'}</div>`;
+    // 13.12.2026: плитка — кольцо «читаем генераторы» и одна строка; всё остальное — по нажатию (srcCat)
+    const rc=p=>p==null?'var(--fg-muted)':p>=70?'var(--good)':p>=30?'var(--warn)':'var(--bad)';
+    const rg=p=>{ const r=24, L=2*Math.PI*r, v=p==null?0:Math.min(100,p); return `<svg width="62" height="62" viewBox="0 0 62 62" style="flex:none"><circle cx="31" cy="31" r="${r}" fill="none" stroke="rgba(128,128,128,.18)" stroke-width="7"/><circle cx="31" cy="31" r="${r}" fill="none" stroke="${rc(p)}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${L*v/100} ${L}" transform="rotate(-90 31 31)"/><text x="31" y="35" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${p==null?'—':p+'%'}</text></svg>`; };
+    const cards=SRC.map(d=>{ const S2=srcStat(d);
+      return `<div data-sc="${d.cat}" style="${CARD};cursor:pointer;display:flex;gap:10px;align-items:center"><div>${rg(S2.p)}</div><div style="min-width:0"><b style="font-size:13.5px">${d.cat}</b>
+        <div style="font-size:12px;margin-top:3px">${S2.gT?`Генераторы: читаем <b>${S2.gR}</b> из ${S2.gT}`:'<span style="color:var(--fg-muted)">Генераторов пока не считаем</span>'}</div>
+        <div style="font-size:11.5px;color:var(--fg-muted)">Источников подключено: ${S2.on} из ${S2.all}</div></div></div>`; }).join('');
+    return `<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Кольцо — какую долю генераторов событий (места, организаторы, артисты, каналы) роботы читают. Нажмите на категорию — откроется весь список источников.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">${cards||'<div class="empty">Загрузка…</div>'}</div>`;
+  }
+  function srcStat(d){
+    const C=(COV||[]).find(x=>x.cat===d.cat||x.cat===CAT_ALIAS[d.cat]);
+    const chan=(LIVE||[]).filter(x=>((x.cat||'')===d.cat||(x.cat||'')===CAT_ALIAS[d.cat])&&(x.channel==='telegram'||x.group==='city_media')).length;
+    const gR=C?(+C.read||0):0, gT=C?(+C.ig||0):0;
+    const it=(d.items||[]).map(i=>{ const g=SG[i.k]||[i.k,null]; return {k:i.k,name:g[0],role:i.role,n:g[1]?srcList(d.cat,i.k).length:null}; });
+    return { C, chan, gR, gT, p:gT?Math.round(gR/gT*100):null, it, on:it.filter(x=>x.n).length, all:it.length };
+  }
+  function srcCat(cat){
+    const d=SRC.find(x=>x.cat===cat); if(!d) return; const S2=srcStat(d), C=S2.C;
+    const esc=x=>String(x==null?'':x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+    const row=(a,b,h,c)=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${a}${h?`<div style="font-size:11px;color:var(--fg-muted)">${h}</div>`:''}</td><td style="padding:5px;text-align:right;white-space:nowrap;font-weight:600;color:${c||'inherit'}">${b}</td></tr>`;
+    const gen=(d.cat==='Досуг дома'||d.cat==='Организовать: участники')?'':`<div style="font-weight:700;margin:4px 0">Генераторы событий</div><table style="border-collapse:collapse;width:100%;font-size:12.5px">
+      ${row('Места',C?`читаем ${C.read} из ${C.ig}`:'—',C?`Instagram есть у ${C.ig} из ${C.n} мест`:'',C?rc(pc(C.read,C.ig)):'')}
+      ${row('Организаторы','—','нужна разметка по категориям (задача №517)')}${row('Артисты','—','разметка по жанрам идёт; чтение Instagram — после поиска аккаунтов')}
+      ${row('Каналы и медиа',String(S2.chan),'')}${row('Государство и некоммерческие','0','нужно завести источники')}</table>`;
+    const grp=`<div style="font-weight:700;margin:12px 0 4px">Группы источников</div><table style="border-collapse:collapse;width:100%;font-size:12.5px">${S2.it.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px">${esc(x.name)}${x.role?` <span style="font-size:10.5px;border:1px solid var(--border);border-radius:8px;padding:0 5px;color:${/эталон/.test(x.role)?'#E8208A':'var(--fg-muted)'}">${esc(x.role)}</span>`:''}</td><td style="padding:5px;text-align:right">${x.n==null?'<span style="color:var(--fg-muted)">без робота</span>':`<b ${x.n?`data-sl="${esc(cat)}|${x.k}" style="cursor:pointer;color:var(--accent);text-decoration:underline"`:'style="color:var(--fg-muted)"'}>${x.n}</b>`}</td></tr>`).join('')}</table>
+      <div style="font-size:11px;color:var(--fg-muted);margin-top:6px">Цифра — сколько источников уже читаем; нажмите — откроется список. «Без робота» — сверка, проверка или вручную.</div>`;
+    const ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px';
+    ov.innerHTML=`<div class="card" style="max-width:640px;width:100%;max-height:86vh;overflow:auto;padding:16px 18px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">Источники · ${esc(cat)}</h3><button class="btn ghost" data-x style="padding:4px 10px">✕</button></div>${gen}${grp}</div>`;
+    ov.onclick=e=>{ if(e.target===ov||e.target.hasAttribute('data-x')) ov.remove(); };
+    document.body.appendChild(ov); ov.querySelectorAll('[data-sl]').forEach(el=>el.onclick=()=>srcModal(el.dataset.sl));
   }
   function srcModal(key){
     const [cat,k]=key.split('|'), L=srcList(cat,k), g=SG[k]||[k];
@@ -9319,7 +9345,7 @@ function renderAfishaProduct(panel, slug){
         dB.innerHTML=`<div class="card"><h3 style="margin:0 0 6px">Типы мест → категория <span style="font-size:12px;color:var(--fg-muted);font-weight:400">${fm(T.length)} типов · справочник в Eventer Data Base</span></h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">${keys.map(k=>`<details style="border:1px solid var(--border);border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:13px"><b>${k}</b> · ${by[k].length}</summary><div style="font-size:12px;line-height:1.5;margin-top:4px;color:var(--fg-muted)">${by[k].join(', ')}</div></details>`).join('')}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Категория типа берётся по иерархии справочника. Типы без категории нужно разметить — по ним сверка «тип ↔ категория» не работает.</div></div>`; }).catch(()=>{});
       return; }
     if(sub==='vitrina'||sub==='robots'){ body.innerHTML=`<div class="card" style="max-width:900px"><h3 style="margin:0 0 6px">${sub==='vitrina'?'Витрина':'Роботы'}</h3><div style="font-size:13px;line-height:1.55">${sub==='vitrina'?'Раздел для обсуждения витрины: правила отбора карточек, план по категориям, полки и как роботы витрины выбирают события и места. Наполним вместе голосом.':'Раздел о роботах: какие роботы работают (сборщики, разбор, разметка, проверка, витрина), по какому расписанию, сколько собирают и где ошибаются. Наполним вместе голосом.'}</div></div>`; return; }
-    if(sub==='src'){ body.innerHTML=srcView(); body.querySelectorAll('[data-sl]').forEach(el=>el.onclick=()=>srcModal(el.dataset.sl)); return; }
+    if(sub==='src'){ body.innerHTML=srcView(); body.querySelectorAll('[data-sc]').forEach(el=>el.onclick=()=>srcCat(el.dataset.sc)); return; }
     body.innerHTML=dbView();
     body.querySelectorAll('[data-m]').forEach(el=>el.onclick=()=>modal(el.dataset.m));
     body.querySelectorAll('[data-sc]').forEach(el=>el.onclick=()=>{ scope=el.dataset.sc; window.__afpScope=scope; loadStats(); });
@@ -10336,7 +10362,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612122004';
+const APP_VERSION = '202612122005';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
