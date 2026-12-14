@@ -46,6 +46,36 @@
 button.pc-tg{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:5px;font-weight:600;color:var(--fg)}
 button.pc-tg i{font-style:normal;display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid var(--fg-muted);border-radius:4px;font-size:12px;line-height:1}
 @media(max-width:520px){.pc-tbl th.pc-corner,.pc-tbl td.pc-name{min-width:140px;max-width:140px}}
+
+/* Афиша на телефоне (14.12.2026): только .af-* / .afp-* и только ≤760px */
+.af-mwrap{position:relative;align-self:flex-end}
+.af-burger,.af-mtabs,.afp-mob{display:none}
+.af-menu[hidden]{display:none!important}
+@media (max-width:760px){
+  .tabs.af-desk{display:none}
+  .header:has(.af-mwrap){flex-wrap:nowrap;align-items:flex-end;margin-bottom:12px}
+  .af-burger{display:flex;flex-direction:column;justify-content:center;gap:5px;width:44px;height:44px;padding:0 11px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--fg);position:relative}
+  .af-burger span{display:block;height:2px;border-radius:2px;background:currentColor}
+  .af-burger.on::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  .af-menu{display:flex;flex-direction:column;position:absolute;right:0;top:50px;z-index:950;width:min(260px,calc(100vw - 24px));max-height:calc(100vh - 160px);overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 40px #0004;padding:6px}
+  .af-menu .tab{text-align:left;padding:12px 14px;font-size:15px;color:var(--fg);border:0;border-radius:9px}
+  .af-menu .tab.active{background:rgba(128,128,128,.13);font-weight:600}
+  .af-mtabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;border-bottom:1px solid var(--border);margin-bottom:14px}
+  .af-mtabs .tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 8px;font-size:10.5px;line-height:1.1;min-width:0}
+  .af-mtabs .tab span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .af-mtabs .tab svg{width:22px;height:22px}
+  .afp-desk{display:none}
+  .afp-mob{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .afp-tile{background:var(--card,var(--surface));border:1px solid var(--border);border-radius:14px;padding:12px 13px;min-width:0;cursor:pointer}
+  .afp-big{font-size:30px;font-weight:700;line-height:1.1;margin-top:6px}
+  .afp-sub{font-size:11.5px;color:var(--fg-muted);margin-top:4px;line-height:1.3}
+  .afp-ag{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .afp-ag>b{grid-column:1/-1}
+  .afp-subs{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .afp-subs .btn{flex:none}
+  .afp-ov{padding:0!important;align-items:stretch!important}
+  .afp-ov>.card{max-width:none!important;max-height:none!important;height:100%;border-radius:0;box-sizing:border-box;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(20px + env(safe-area-inset-bottom,0px))!important}
+}
 </style></head><body>
 <style>
 /* layout: fixed dark rail of directions + light content pane with tabs */
@@ -1287,6 +1317,16 @@ function tabOff(slug,k){ return slug==='explosives' && !isAdmin() && EXPL_OFF_TA
 const DIR_GEN = {academy:'Академии',institute:'Института',afisha:'Афиши',entcity:'Entertainment City',explosives:'Взрывтехнологий',production:'Продюсирования',slt:'СЛТ',eventchat:'Eventer App',artist:'Менеджмента артиста',events:'Ивентов и концертов'};
 const TAB_ORDER = ['bible','kb','decisions','context','dashboard','flows','economy','econ','festival','design','product','special','learning','home','tasks','calendar','messages','marketing','sales','factory','finance','team','accounting','apps','processes'];
 const TAB_GROUP = (k,slug) => (slug==='explosives' && k==='product') ? 2 : ['bible','kb','decisions','context','dashboard','flows','economy','econ','festival','design','product','special','learning'].includes(k) ? 1 : (['home','tasks','calendar','messages'].includes(k) ? 2 : 3);
+// Афиша на телефоне (Кайрат, 14.12.2026): шесть кнопок сверху, остальное — в меню «три полоски»
+const AF_MOB_MAIN = ['dashboard','economy','product','home','calendar','messages'];
+const AF_MOB_MENU = ['bible','kb','decisions','context','marketing','sales','factory','finance','team','accounting','apps','processes'];
+const AF_MOB_ICON = (()=>{ const i=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; return {
+  dashboard:i('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'),
+  economy:i('<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l4-5 3 3 5-6"/>'),
+  product:i('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>'),
+  home:i('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+  calendar:i('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+  messages:i('<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/>') }; })();
 function tabsForDir(slug){
   const old = tabsForDirOld(slug);
   const d = DIRECTIONS.find(x=>x.slug===slug);
@@ -2932,8 +2972,10 @@ function render(){
         <div class="eyebrow">${dir.slug==='workspace' ? '<a href="#home" style="color:inherit">главная</a> · общие записи' : `${dir.n} · ${dir.service ? 'служба' : (dir.kind==='support' ? 'поддерживающее направление' : 'направление')}`}</div>
         <h1>${dir.name}</h1>
       </div>
+      ${dir.slug==='afisha' ? `<div class="af-mwrap"><button class="af-burger${AF_MOB_MAIN.includes(state.tab)?'':' on'}" id="afBurger" aria-label="Меню" aria-expanded="false"><span></span><span></span><span></span></button><div class="af-menu" id="afMenu" hidden>${AF_MOB_MENU.map(k=>tabs.find(t=>t[0]===k)).filter(Boolean).map(([k,label])=>`<button class="tab af-mi ${state.tab===k?'active':''}" data-tab="${k}">${label}${k==='processes'?'<span class="tab-badge" hidden></span>':''}</button>`).join('')}</div></div>` : ''}
     </div>
-    <div class="tabs">${tabs.map(([k,label],i)=>`<button class="tab ${state.tab===k?'active':''}${tabOff(dir.slug,k)?' off':''}" ${(!dir.service && i>0 && TAB_GROUP(k,dir.slug)!==TAB_GROUP(tabs[i-1][0],dir.slug))?'style="margin-left:18px" ':''}data-tab="${k}"${tabOff(dir.slug,k)?' title="Пока недоступно"':''}>${label}${k==='processes'?'<span class="tab-badge" hidden></span>':''}</button>`).join('')}</div>
+    ${dir.slug==='afisha' ? `<div class="af-mtabs">${AF_MOB_MAIN.map(k=>tabs.find(t=>t[0]===k)).filter(Boolean).map(([k,label])=>`<button class="tab ${state.tab===k?'active':''}" data-tab="${k}">${AF_MOB_ICON[k]||''}<span>${({home:'Задачи'})[k]||label}</span></button>`).join('')}</div>` : ''}
+    <div class="tabs${dir.slug==='afisha'?' af-desk':''}">${tabs.map(([k,label],i)=>`<button class="tab ${state.tab===k?'active':''}${tabOff(dir.slug,k)?' off':''}" ${(!dir.service && i>0 && TAB_GROUP(k,dir.slug)!==TAB_GROUP(tabs[i-1][0],dir.slug))?'style="margin-left:18px" ':''}data-tab="${k}"${tabOff(dir.slug,k)?' title="Пока недоступно"':''}>${label}${k==='processes'?'<span class="tab-badge" hidden></span>':''}</button>`).join('')}</div>
     <div id="panel"></div>
   `;
   main.querySelectorAll('.tab').forEach(el=>{
@@ -2944,6 +2986,13 @@ function render(){
       location.hash = '#'+dir.slug+'/'+el.dataset.tab;
     });
   });
+  const afB = document.getElementById('afBurger'), afM = document.getElementById('afMenu');
+  if(afB && afM){
+    const afClose = ()=>{ afM.hidden = true; afB.setAttribute('aria-expanded','false'); document.removeEventListener('click', afOut, true); };
+    const afOut = e=>{ if(!afM.contains(e.target) && !afB.contains(e.target)) afClose(); };
+    afB.addEventListener('click', ()=>{ if(afM.hidden){ afM.hidden=false; afB.setAttribute('aria-expanded','true'); document.addEventListener('click', afOut, true); } else afClose(); });
+    afM.querySelectorAll('.tab').forEach(el=>el.addEventListener('click', afClose));
+  }
   const exitBtn = document.getElementById('exitPreview');
   if(exitBtn) exitBtn.addEventListener('click', ()=>{ viewAsDirection = null; location.hash = '#home'; render(); });
   clearUnsubs();
@@ -9263,7 +9312,18 @@ function renderAfishaProduct(panel, slug){
     const p_=o=>({ev:o.ev==null?'—':o.ev+'%',pl:o.pl==null?'—':o.pl+'%',sb:o.sb==null?'—':o.sb+'%'});
     const ag=(doc&&doc.agents)||null;
     const cityN=st.cities||{};
+    const pp=(a,b)=>{ const p=pc(a,b); return p==null?'—':p+'%'; };
+    const mt=(key,t,v,s,p,c)=>`<div data-m="${key}" class="afp-tile"${c?` style="border-top:3px solid ${c}"`:''}>${lab(t)}<div class="afp-big" style="color:${p==null?'inherit':col(p)}">${v}</div><div class="afp-sub">${s}</div></div>`;
+    const mob=`<div class="afp-mob">
+        ${mt('ev','События',fm(E.n),`готовы ${p_(rdy).ev} · актуальны ${p_(act).ev}`,null,'#E8208A')}
+        ${mt('pl','Места',fm(P.n),`готовы ${p_(rdy).pl} · актуальны ${p_(act).pl}`,null,'#8B5CF6')}
+        ${mt('sb','Участники',fm(S.n),`вторым планом · готовы ${p_(rdy).sb}`,null,'#14A3B8')}
+        ${mt('cards','Карточек базы',fm(E.n+P.n+S.n),'площадка считается один раз — как место',null)}
+        ${mt('ready','Готовы к показу',pp(E.ready+P.ready,E.n+P.n),`события ${p_(rdy).ev} · места ${p_(rdy).pl}`,pc(E.ready+P.ready,E.n+P.n))}
+        ${mt('act','Актуальность',pp(E.fresh+P.fresh,E.n+P.n),`события ${p_(act).ev} · места ${p_(act).pl}`,pc(E.fresh+P.fresh,E.n+P.n))}
+      </div>`;
     return `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">${[['aa','Алматы и Астана'],['all','Все регионы']].map(([k,l])=>`<button class="btn ghost" data-sc="${k}" style="padding:4px 12px;${scope===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}<span style="font-size:11.5px;color:var(--fg-muted);margin-left:6px">Места по городам: ${Object.entries(cityN).map(([c,n])=>c+' '+fm(n)).join(' · ')||'—'}</span></div>
+      ${mob}<div class="afp-desk">
       <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px">
         ${ring('cards','Карточек базы',donut(),{ev:fm(E.n),pl:fm(P.n),sb:fm(S.n)},'площадки считаем один раз — как место')}
         ${ring('cov','Охват',tri(cov),p_(cov),'эталоны: 2ГИС, билетные площадки, statgov')}
@@ -9276,8 +9336,8 @@ function renderAfishaProduct(panel, slug){
         <div data-m="ev" style="${CARD};cursor:pointer"><div style="display:flex;justify-content:space-between"><b style="color:#E8208A">События</b><b>${fm(E.n)}</b></div>${bar('Кто ведёт',E.who,E.n)}${bar('Где',E.where,E.n)}${bar('Когда',E.when,E.n)}${bar('Условия входа',E.terms,E.n)}${bar('Название и программа',E.name,E.n)}<div style="font-size:11px;color:var(--fg-muted);margin-top:6px">по категориям — нажмите</div></div>
         <div data-m="pl" style="${CARD};cursor:pointer"><div style="display:flex;justify-content:space-between"><b style="color:#8B5CF6">Места</b><b>${fm(P.n)}</b></div>${bar('Что это',P.what,P.n)}${bar('Где',P.where,P.n)}${bar('Когда открыто',P.hours,P.n)}${bar('Условия',P.terms,P.n)}${bar('Чем ценно',P.value,P.n)}<div style="font-size:11px;color:var(--fg-muted);margin-top:6px">по категориям — нажмите</div></div>
         <div data-m="sb" style="${CARD};cursor:pointer;opacity:.7"><div style="display:flex;justify-content:space-between"><span><b style="color:#14A3B8">Участники</b> <span style="font-size:11px;color:var(--fg-muted)">вторым планом</span></span><b>${fm(S.n)}</b></div>${bar('Кто это',S.who,S.n)}${bar('Что делает',S.does,S.n)}${bar('Где работает',S.where,S.n)}${bar('Условия',S.terms,S.n)}${bar('Чем ценен',S.value,S.n)}<div style="font-size:11px;color:var(--fg-muted);margin-top:6px">по городам — нажмите</div></div>
-      </div>
-      <div style="${CARD};display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:10px 14px;align-items:center">
+      </div></div>
+      <div class="afp-ag" style="${CARD};display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:10px 14px;align-items:center">
         <b>Люди и агенты</b>
         ${[['Всего визитов',ag?fm(ag.total):'0'],['Люди',ag?pc(ag.people,ag.total)+'%':'—'],['Агенты',ag?pc(ag.agents,ag.total)+'%':'—'],['Действие после агента',ag?fm(ag.actions):'—']].map(([l,v])=>`<div>${lab(l)}<div style="font-size:18px;font-weight:700">${v}</div></div>`).join('')}
         <b style="font-size:12.5px">Почему агент выберет нас</b>
@@ -9308,7 +9368,11 @@ function renderAfishaProduct(panel, slug){
       <div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Чистая база: факты (дата, место, цена, адрес) берём свободно; тексты — свои, а не скопированные; фото — с правом или с согласия владельца; карточку подтверждает владелец через «Мою карточку»; частных лиц показываем только с согласием; удаляем по первому запросу. Подробно — База знаний → Право → «Чистая база». Не юридическая консультация — проверка юристом по задаче №499. Признак «свой текст» появится, когда роботы начнут его отмечать.</div>`; }
     else if(key==='why'){ t='Почему агент выберет нас'; h=`<div style="font-size:13px;line-height:1.5">Агент сам умеет собирать данные из 2ГИС, Instagram и сайтов. Нас он выберет, если у нас:<ul style="margin:6px 0 0;padding-left:18px"><li><b>проверенное и актуальное в одном месте</b> — карточка готова (все сущности) и свежая;</li><li><b>вкус</b> — отбор и мнение экспертов, а не просто список (сейчас считаем карточки, отобранные на витрину);</li><li><b>эксклюзив</b> — Last minute, привилегии Afisha Club, бронь у партнёров.</li></ul><div style="margin-top:8px">Приоритет обогащения (задача №515): свободные места на сегодня и честные отзывы после визита, затем практические детали, связи «что рядом», данные владельцев, сезон и погода. Подробно — Библия, глава 11.</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Эксклюзив начнёт считаться, когда появятся Last minute, привилегии клуба и партнёры с подключённой бронью (задача №512).</div></div>`; }
     else if(key==='cards'){ t='Карточек базы'; h=`<table style="border-collapse:collapse;width:100%;font-size:12.5px">${th(['Вид','Карточек'])}${td(['События',fm(E.n)])}${td(['Места',fm(P.n)])}${td(['Участники',fm(S.n)])}${td(['Всего',fm(E.n+P.n+S.n)])}</table><div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Считаем действующие карточки, без архива и скрытых. Площадка, которая есть и среди мест, и среди участников, считается один раз — как место. С несколькими сеансами: ${fm(E.multi)} событий.</div>`; }
-    const ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px';
+    if(window.matchMedia('(max-width:760px)').matches && (key==='ev'||key==='pl'||key==='sb')){
+      const F={ev:[['Кто ведёт',E.who],['Где',E.where],['Когда',E.when],['Условия входа',E.terms],['Название и программа',E.name],E.n],pl:[['Что это',P.what],['Где',P.where],['Когда открыто',P.hours],['Условия',P.terms],['Чем ценно',P.value],P.n],sb:[['Кто это',S.who],['Что делает',S.does],['Где работает',S.where],['Условия',S.terms],['Чем ценен',S.value],S.n]}[key];
+      const N=F.pop(); h=`<div style="font-weight:700;margin-bottom:2px">Заполненность карточек · ${fm(N)}</div>${F.map(([l,a])=>bar(l,a,N)).join('')}<div style="height:14px"></div>`+h; if(key==='sb') t='Участники';
+    }
+    const ov=document.createElement('div'); ov.className='afp-ov'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px';
     ov.innerHTML=`<div class="card" style="max-width:760px;width:100%;max-height:85vh;overflow:auto;padding:16px 18px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">${t}</h3><button class="btn ghost" data-x style="padding:4px 10px">✕</button></div>${h}</div>`;
     ov.onclick=e=>{ if(e.target===ov||e.target.hasAttribute('data-x')) ov.remove(); };
     document.body.appendChild(ov);
@@ -9460,7 +9524,7 @@ function renderAfishaProduct(panel, slug){
   function draw(){
     if(document.getElementById('panel')!==panel) return;
     window.__afpSub=sub;
-    panel.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:12px">${[['db','База'],['vitrina','Витрина'],['src','Источники'],['robots','Роботы'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-s="${k}" style="padding:6px 14px;${sub===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}</div><div id="afpBody"></div>`;
+    panel.innerHTML=`<div class="afp-subs" style="display:flex;gap:8px;margin-bottom:12px">${[['db','База'],['vitrina','Витрина'],['src','Источники'],['robots','Роботы'],['dir','Справочники']].map(([k,l])=>`<button class="btn ghost" data-s="${k}" style="padding:6px 14px;${sub===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}</div><div id="afpBody"></div>`;
     panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sub=b.dataset.s; draw(); });
     const body=panel.querySelector('#afpBody');
     if(sub==='dir'){ body.innerHTML='<div id="dirA"></div><div id="dirB" style="margin-top:12px;max-width:1150px"></div>'; renderAfishaDash(body.querySelector('#dirA'), slug, { view:'dir', embed:true, part:'product' });
@@ -10489,7 +10553,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612140800';
+const APP_VERSION = '202612140925';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
