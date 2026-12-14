@@ -6314,7 +6314,7 @@ function renderLaunchRoadmap(panel, slug, S, onBack){
   const row = x=>{
     if(x.kind==='ms') return `<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 0"><div style="width:62px;flex:none;text-align:right;font-weight:700;font-size:13px;color:${x.color}">${fmtD(x.due)}</div><div style="width:14px;flex:none;display:flex;justify-content:center"><div style="width:${x.big?14:10}px;height:${x.big?14:10}px;transform:rotate(45deg);background:${x.color};margin-top:3px"></div></div><div><div style="font-weight:700;font-size:${x.big?16:14}px;color:${x.color}">${x.text}</div><div style="font-size:12px;color:var(--fg-muted)">${x.sub}</div></div></div>`;
     const t=x.t||{};
-    const extra = x.course ? `<div style="font-size:12px;margin-top:3px">Готовность ${cp==null?'—':cp+'%'} из 85% · снять ещё <b>${notShot.length}</b> урок${notShot.length%10===1&&notShot.length!==11?'':'ов'}${noExp.length?` · без эксперта: <b style="color:var(--bad)">${noExp.map(l=>lrnEsc(String(l.data.lid||l.data.title||''))).join(', ')}</b>`:''}</div>` : '';
+    const extra = x.course ? `<div style="font-size:12px;margin-top:3px">Готовность ${cp==null?'—':cp+'%'} из 85% · снять ещё <b>${notShot.length}</b> ${(n=>{const a=n%10,b=n%100; return a===1&&b!==11?'урок':(a>=2&&a<=4&&(b<12||b>14))?'урока':'уроков';})(notShot.length)}${noExp.length?` · без эксперта: <b style="color:var(--bad)">${noExp.map(l=>lrnEsc(String(l.data.lid||l.data.title||''))).join(', ')}</b>`:''}</div>` : '';
     return `<div ${x.ref?`data-tid="${x.ref}"`:''} style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border);${x.ref?'cursor:pointer':''}"><div style="width:62px;flex:none;text-align:right;font-size:13px;${x.st==='late'?'color:var(--bad);font-weight:700':''}">${x.due?fmtD(x.due):'—'}</div><div style="width:14px;flex:none;display:flex;justify-content:center"><div style="width:10px;height:10px;border-radius:50%;background:${COL[x.st]};margin-top:4px"></div></div><div style="flex:1;min-width:0"><div style="font-size:14px;${x.st==='done'?'text-decoration:line-through;color:var(--fg-muted)':''}">${lrnEsc(x.text||'')}</div><div style="font-size:12px;color:var(--fg-muted)">${t.no?'№'+t.no+' · ':''}${lrnEsc(t.responsible||'')}${t.responsible?' · ':''}<span style="color:${COL[x.st]}">${LBL[x.st]}</span></div>${extra}</div></div>`;
   };
   panel.innerHTML = `<div style="max-width:760px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><button class="btn ghost" id="rmBack" style="padding:6px 14px">← Дашборд</button><b style="font-size:16px">Дорожная карта запуска</b></div>
@@ -10487,7 +10487,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612140715';
+const APP_VERSION = '202612140720';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
