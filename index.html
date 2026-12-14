@@ -6281,6 +6281,48 @@ const LRN_FORMATS = ['Онлайн','Очно','Bootcamp'];
 const LRN_STATUS = ['План','Подтверждено','Проведено','Отменено'];
 const lrnEsc = s=> String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // ---- Дашборд Академии (Кайрат, 07.12.2026): один экран из живых данных — старт рекламы, курс, студенты, выручка, цены, сотрудники ----
+// Ступени цен (решение academy_dec_online_launch_price_20261210, 10.12.2026)
+const ACAD_PRICE_STEPS = {
+  'Онлайн': [['янв–фев 2027',350000],['мар–май',440000],['с июня',620000]],
+  'Очно':   [['июль 2027',800000],['авг–сен',1070000],['с октября',1160000]]
+};
+function acadPriceSteps(k){ const st=ACAD_PRICE_STEPS[k]; if(!st) return ''; return `<div style="display:flex;flex-direction:column;gap:2px;margin-top:4px">${st.map(([l,v],i)=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;${i===st.length-1?'font-weight:700':''}"><span style="color:var(--fg-muted)">${l}</span><span>${v.toLocaleString('ru-RU')} ₸</span></div>`).join('')}</div>`; }
+// ---- Дорожная карта запуска (Кайрат, 14.12.2026): открывается с дашборда по дате «Таргет».
+function renderLaunchRoadmap(panel, slug, S, onBack){
+  const DAY=86400000, today=dayBounds(0), byId=Object.fromEntries(S.tasks.map(d=>[d.id,d.data]));
+  const fmtD = ms=> new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
+  let cp=null; try{ const ls=S.learn.filter(l=>l.data.kind!=='kairat'); if(S.learn.length) cp=lrnReadiness(lrnStageCounts(S.learn), lrnMatCounts(ls), S.learn.length).pct; }catch(e){}
+  const notShot = S.learn.filter(l=>l.data.kind!=='kairat' && !l.data.shot), noExp = notShot.filter(l=>!String(l.data.expert||'').trim());
+  const items = S.launch.map(d=>({id:d.id, ...d.data})).filter(it=>it.stop).map(it=>{
+    const t = it.ref ? byId[it.ref] : null;
+    let done = !!it.done; if(it.auto==='course') done = cp!=null && cp>=85; else if(t) done = t.status==='done'||t.done===true;
+    const due = t && t.due ? t.due : null;
+    const st = done ? 'done' : (!due ? 'nodate' : (due < today ? 'late' : 'work'));
+    return { kind:'stop', text:it.text, ref:it.ref, t, due, st, course: it.auto==='course' };
+  });
+  const open = items.filter(x=>x.st!=='done');
+  const rawT = open.length ? (open.some(x=>!x.due) ? null : Math.max(...open.map(x=>Math.max(x.due,today)))+DAY) : today;
+  const target = rawT==null ? null : launchSkipHolidays(rawT);
+  const ms = [
+    { kind:'ms', text:'Старт органики', sub:'Reels без таргета, отбор лучших креативов', due:ACAD_ORGANIC_START, color:'var(--good)' },
+    { kind:'ms', text:'Новогодние каникулы', sub:'30 декабря — 10 января: таргет не стартует', due:new Date(2026,11,30).getTime(), color:'var(--fg-muted)' },
+    ...(target ? [{ kind:'ms', text:'Старт таргета', sub: open.length?`держат стоп-факторы: ${open.length}`:'все стоп-факторы закрыты', due:target, color:'var(--accent)', big:true }] : [])
+  ];
+  const list = [...items, ...ms].sort((a,b)=>(a.due??9e15)-(b.due??9e15));
+  const COL = { done:'var(--good)', work:'var(--warn)', late:'var(--bad)', nodate:'var(--bad)' };
+  const LBL = { done:'готово', work:'в работе', late:'просрочено', nodate:'нет срока' };
+  const row = x=>{
+    if(x.kind==='ms') return `<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 0"><div style="width:62px;flex:none;text-align:right;font-weight:700;font-size:13px;color:${x.color}">${fmtD(x.due)}</div><div style="width:14px;flex:none;display:flex;justify-content:center"><div style="width:${x.big?14:10}px;height:${x.big?14:10}px;transform:rotate(45deg);background:${x.color};margin-top:3px"></div></div><div><div style="font-weight:700;font-size:${x.big?16:14}px;color:${x.color}">${x.text}</div><div style="font-size:12px;color:var(--fg-muted)">${x.sub}</div></div></div>`;
+    const t=x.t||{};
+    const extra = x.course ? `<div style="font-size:12px;margin-top:3px">Готовность ${cp==null?'—':cp+'%'} из 85% · снять ещё <b>${notShot.length}</b> урок${notShot.length%10===1&&notShot.length!==11?'':'ов'}${noExp.length?` · без эксперта: <b style="color:var(--bad)">${noExp.map(l=>lrnEsc(String(l.data.lid||l.data.title||''))).join(', ')}</b>`:''}</div>` : '';
+    return `<div ${x.ref?`data-tid="${x.ref}"`:''} style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border);${x.ref?'cursor:pointer':''}"><div style="width:62px;flex:none;text-align:right;font-size:13px;${x.st==='late'?'color:var(--bad);font-weight:700':''}">${x.due?fmtD(x.due):'—'}</div><div style="width:14px;flex:none;display:flex;justify-content:center"><div style="width:10px;height:10px;border-radius:50%;background:${COL[x.st]};margin-top:4px"></div></div><div style="flex:1;min-width:0"><div style="font-size:14px;${x.st==='done'?'text-decoration:line-through;color:var(--fg-muted)':''}">${lrnEsc(x.text||'')}</div><div style="font-size:12px;color:var(--fg-muted)">${t.no?'№'+t.no+' · ':''}${lrnEsc(t.responsible||'')}${t.responsible?' · ':''}<span style="color:${COL[x.st]}">${LBL[x.st]}</span></div>${extra}</div></div>`;
+  };
+  panel.innerHTML = `<div style="max-width:760px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><button class="btn ghost" id="rmBack" style="padding:6px 14px">← Дашборд</button><b style="font-size:16px">Дорожная карта запуска</b></div>
+    <div class="card" style="padding:12px 16px">${list.map(row).join('')}</div>
+    <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Сдвинется срок задачи — сдвинется и дата таргета. Нажми на пункт, чтобы открыть задачу.</div></div>`;
+  panel.querySelector('#rmBack').onclick = onBack;
+  panel.querySelectorAll('[data-tid]').forEach(el=>el.onclick=()=>{ const id=el.dataset.tid; openTaskModal(db.collection('tasks'), id, ()=>{ const d=S.tasks.find(x=>x.id===id); return d?{id:d.id,data:d.data}:null; }); });
+}
 function renderAcademyDash(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
   const S = { tasks:[], launch:[], learn:[], pay:[], roles:[], depts:[], plan:null, planErr:'', bud:null, budErr:'', ops:[], fdoc:null };
@@ -6342,7 +6384,7 @@ function renderAcademyDash(panel, slug){
     })();
     panel.innerHTML = `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 640px;min-width:0;max-width:1100px">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px">
-        <div data-go="home" style="${BIG}"><div style="display:flex;justify-content:space-between;gap:10px"><div><div style="font-size:13px;color:var(--fg-muted);font-weight:600">Органика</div><div style="font-size:30px;font-weight:700;margin-top:4px;white-space:nowrap;color:var(--good)">${fmtD(ACAD_ORGANIC_START)}</div></div><div style="text-align:right"><div style="font-size:13px;color:var(--fg-muted);font-weight:600">Таргет</div><div style="font-size:30px;font-weight:700;margin-top:4px;white-space:nowrap">${L.txt}</div></div></div><div style="font-size:12px;color:var(--fg-muted);min-height:15px;text-align:right">${L.n?`стоп-факторов: ${L.n}${L.hol?' · после каникул':''}`:''}</div></div>
+        <div data-go="roadmap" style="${BIG}"><div style="display:flex;justify-content:space-between;gap:10px"><div><div style="font-size:13px;color:var(--fg-muted);font-weight:600">Органика</div><div style="font-size:30px;font-weight:700;margin-top:4px;white-space:nowrap;color:var(--good)">${fmtD(ACAD_ORGANIC_START)}</div></div><div style="text-align:right"><div style="font-size:13px;color:var(--fg-muted);font-weight:600">Таргет</div><div style="font-size:30px;font-weight:700;margin-top:4px;white-space:nowrap">${L.txt}</div></div></div><div style="font-size:12px;color:var(--fg-muted);min-height:15px;text-align:right">${L.n?`стоп-факторов: ${L.n}${L.hol?' · после каникул':''}`:''}</div></div>
         ${bg('lessons','Готовность курса',`<span style="${cpCol}">${L.cp==null?'—':L.cp+'%'}</span>`,'цель 85%')}
         ${pf('sales','Студенты 2027',P?fm(planCnt):'…',fm(factCnt),'чел.')}
         ${pf('sales','Выручка 2027',P?fm(planRev):'…',fm(factRev),'₸')}
@@ -6352,7 +6394,7 @@ function renderAcademyDash(panel, slug){
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${num(mods,null,'модулей')}${num(mc.n,null,'уроков')}${num(mc.prac,null,'практ. заданий')}${num(mc.test,mc.n,'тестов')}</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border)">${num(sc.shot,S.learn.length,'снято')}${num(sc.edited,S.learn.length,'смонтировано')}${num(sc.packed,S.learn.length,'в LMS')}</div></div>
         <div data-go="sales" style="${CARD};cursor:pointer">${H('Цены')}
-          <div style="display:flex;gap:10px;flex-wrap:wrap">${price('Онлайн',pr['Онлайн']?fm(pr['Онлайн'])+' ₸':'…','Event Producer')}${price('Очно',pr['Очно']?fm(pr['Очно'])+' ₸':'…','Event Producer, с июля')}${price('Producer Bootcamp',pr['Bootcamp']?fm(pr['Bootcamp'])+' ₸':'…','$5 500 в рекламе · сентябрь, декабрь')}</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">${price('Онлайн',fm(620000)+' ₸','Event Manager · стартовые ступени:'+acadPriceSteps('Онлайн'))}${price('Очно',fm(1160000)+' ₸','Event Manager, с июля · ступени:'+acadPriceSteps('Очно'))}${price('Producer Bootcamp',pr['Bootcamp']?fm(pr['Bootcamp'])+' ₸':'…','$5 500 в рекламе · сентябрь, декабрь')}</div>
           <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Из «Плана выручки» финмодели 2027.</div></div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:14px">
@@ -6362,7 +6404,7 @@ function renderAcademyDash(panel, slug){
           ${dRows.map(r=>`<tr><td style="${TD}">${lrnEsc(r.n||'')}</td><td style="${TD};text-align:right">${r.h}</td><td style="${TD};text-align:right">${r.g}</td><td style="${TD};text-align:right">${r.f}/${r.all}</td></tr>`).join('')}
           <tr><td style="${TD};font-weight:700">Всего</td><td style="${TD};text-align:right;font-weight:700">${hT}</td><td style="${TD};text-align:right;font-weight:700">${gT}</td><td style="${TD};text-align:right;font-weight:700">${fT}/${aT}</td></tr></table></div>
       </div></div><div style="flex:0 1 300px;min-width:260px">${money}</div></div>`;
-    panel.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ if(el.dataset.go==='lessons'){ clearUnsubs(); renderLearning(panel, slug, 'program', ()=>{ clearUnsubs(); renderAcademyDash(panel, slug); }); return; } location.hash='#'+slug+'/'+el.dataset.go; });
+    panel.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ if(el.dataset.go==='roadmap'){ clearUnsubs(); renderLaunchRoadmap(panel, slug, S, ()=>{ clearUnsubs(); renderAcademyDash(panel, slug); }); return; } if(el.dataset.go==='lessons'){ clearUnsubs(); renderLearning(panel, slug, 'program', ()=>{ clearUnsubs(); renderAcademyDash(panel, slug); }); return; } location.hash='#'+slug+'/'+el.dataset.go; });
   };
   const sub=(key,col,fn)=>{ unsubs['adash_'+key]=db.collection(col).where('direction','==',slug).onSnapshot(snap=>{ fn(snap.docs.map(d=>({id:d.id,data:d.data()}))); draw(); }, ()=>draw()); };
   sub('t','tasks',x=>S.tasks=x); sub('l','launch_items',x=>S.launch=x); sub('lr','learning',x=>S.learn=x);
@@ -7199,7 +7241,7 @@ function renderAcademyEcon(panel, slug){
         ['Bootcamp','Producer Bootcamp',[['Формат','интенсив для практиков, 25 участников'],['Цена в рекламе','$5 500'],['Потоки','сентябрь и декабрь 2027']]]
       ];
       body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">${P.map(([k,t,rows])=>{ const r=ue[k]||[]; const rev=num(r[4]), st=num(r[1]), dc=num(r[5])+num(r[6])+num(r[7]); const cnt=(S.cnt[k]||[]).reduce((a,b)=>a+(+b||0),0);
-        return card(`<h3 style="margin:0 0 8px;font-size:16px">${t}</h3><div style="font-size:26px;font-weight:700">${fm(S.price[k])} ₸</div><div style="font-size:12px;color:var(--fg-muted);margin-bottom:10px">цена за студента</div>
+        return card(`<h3 style="margin:0 0 8px;font-size:16px">${t}</h3><div style="font-size:26px;font-weight:700">${fm(ACAD_PRICE_STEPS[k]?ACAD_PRICE_STEPS[k][ACAD_PRICE_STEPS[k].length-1][1]:S.price[k])} ₸</div><div style="font-size:12px;color:var(--fg-muted);margin-bottom:6px">${ACAD_PRICE_STEPS[k]?'полная цена; стартовые ступени (решение 10.12):':'цена за студента'}</div>${ACAD_PRICE_STEPS[k]?acadPriceSteps(k)+'<div style="height:8px"></div>':''}
           ${rows.map(([a,b])=>`<div style="display:flex;gap:10px;font-size:13px;padding:5px 0;border-top:1px solid var(--border)"><span style="color:var(--fg-muted);min-width:110px">${a}</span><span>${b}</span></div>`).join('')}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
             <div><div style="font-size:11px;color:var(--fg-muted)">Студентов в 2027</div><b>${fm(cnt||st)}</b></div>
@@ -10445,7 +10487,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612131500';
+const APP_VERSION = '202612140715';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
