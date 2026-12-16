@@ -7169,19 +7169,31 @@ const MSS_A = [
   ['guard_vm_rate','Охрана склада ВВ: тариф поста в час без НДС','₸/ч',2232,1,'Старая модель (2025). Запросить тариф у подразделения охраны МВД'],
   ['guard_kpp_posts','КПП: круглосуточных постов (ЧОП)','постов',1,0,'Кайрат, 16.12.2026: КПП — обычный ЧОП; периметр под видеонаблюдением'],
   ['guard_kpp_rate','КПП: тариф ЧОП в час без НДС','₸/ч',1100,1,'Оценка: около 800 тыс. ₸ в месяц за круглосуточный пост. Запросить у ЧОП'],
-  ['fx_boiler','Котельная','млн ₸',153,0,'Старая модель'],
-  ['fx_power','Электроэнергия','млн ₸',19,0,'Старая модель'],
-  ['fx_eqm','Обслуживание оборудования','млн ₸',86,0,'Старая модель'],
-  ['fx_bldm','Обслуживание зданий','млн ₸',21,0,'Старая модель'],
-  ['fx_food','Питание персонала','млн ₸',63,0,'Старая модель'],
-  ['fx_other','Прочие административные','млн ₸',89,0,'Старая модель'],
+  ['boiler_l','Котельная: дизтопливо в год','л',544664,1,'Старая модель: 103 л/ч × (2 376 ч пара + 2 912 ч отопления). Цена топлива — из «Справочников»'],
+  ['work_days','Рабочих дней в году','дней',297,0,'Старая модель, одна смена'],
+  ['pw_kw_plant','Электроэнергия: мощность завода','кВт',250,1,'Старая модель'],
+  ['pw_kw_adm','Электроэнергия: мощность АБК','кВт',50,1,'Старая модель'],
+  ['pw_hours','Электроэнергия: часов работы в день','ч',7,0,'Старая модель'],
+  ['pw_tariff','Тариф электроэнергии без НДС','₸/кВт·ч',33,1,'Старая модель: 27,67 (Астанаэнергосбыт) + рост; уточнить у поставщика'],
+  ['eqm_pct','Обслуживание оборудования','% стоим. оборуд.',3,1,'Старая модель: рост до 3% в год от стоимости оборудования'],
+  ['bldm_pct','Обслуживание зданий','% стоим. зданий',0.5,1,'Кайрат: новые металлоконструкции и сэндвич-панели — кровля, водостоки после зимы. В старой модели 2%'],
+  ['food_day','Питание: на человека в рабочий день','₸',3500,1,'Старая модель'],
+  ['trip_day','Командировки: в день','₸',25000,1,'Старая модель'],
+  ['trip_days','Командировочных дней в году','дней',245,1,'Старая модель — по сути один человек в разъездах весь год, уточнить'],
+  ['cars','Служебных машин','шт.',3,1,'Старая модель'],
+  ['car_fuel','Топливо на машину в рабочий день','л',50,1,'Старая модель'],
+  ['comm','Связь и интернет','млн ₸',2.2,0,'Старая модель'],
+  ['misc','Прочие: банк, канцелярия, юрист, нотариус','млн ₸',6,1,'Оценка'],
   ['fx_acc','Бухгалтерия на аутсорсе','млн ₸',12,0,'Кайрат, 16.12.2026: 1 млн ₸ в месяц, цена зависит от оборотов (при малых — около 500 тыс.)'],
   ['fx_it','ИТ на аутсорсе','млн ₸',2.4,1,'Оценка 200 тыс. ₸ в месяц'],
   ['fx_office','Аренда офиса в Астане','млн ₸',0,1,'Убрано, в старой модели 134'],
   ['fx_land','Земля: налог и платежи','млн ₸',0.5,0,'Старая модель'],
   ['fx_g','Рост постоянных расходов в год','%',4,0,'Старая модель'],
   ['sal_g','Рост зарплат в год','%',7,0,'Старая модель'],
-  ['ins','Страхование имущества и грузов','% выручки',0.6,0,'Старая модель'] ]],
+  ['ins_cargo','Страхование грузов','% выручки',0.3,0,'Старая модель'],
+  ['ins_staff','Страхование работников от несчастных случаев','% ФОТ',2,0,'Старая модель, обязательное'],
+  ['ins_prop','Страхование имущества','% стоим. актива',0.15,1,'Оценка'],
+  ['ins_gpo','ГПО владельца опасного объекта','млн ₸',1,1,'Оценка, обязательное'] ]],
  ['Активы и амортизация',[
   ['sh_land','Доля цены: земля','%',5,1,'До оценки'],
   ['sh_bld','Доля цены: здания и сооружения','%',45,1,'До оценки'],
@@ -7204,7 +7216,8 @@ const MSS_UTIL = [25,50,75,100,100,100,100,100,100,100];
 const MSS_STAFF = { all:[['Операторы (по одному на линию)',3,450000],['Мастер смены (подменяет оператора)',1,650000],['Лаборант',1,400000],['Наладчик',1,450000],['Электрик-КИПовец',1,450000],['Работники склада (сырьё и склад ВМ)',2,350000],['Водитель погрузчика',1,350000],['Упаковщики',2,350000,1],['Инженер-технолог (химик), руководит лабораторией',1,800000],
  ['Генеральный директор',1,2500000],['Начальник отдела снабжения',1,900000],['Маркетолог',1,700000],['Менеджер по продажам',1,700000],['Инженер по промышленной безопасности и охране труда',1,600000]] };
 const MSS_FXK=['fx_guard','fx_power','fx_eqm','fx_bldm','fx_food','fx_other','fx_acc','fx_it','fx_office','fx_land'];
-function mssLab(k){ if(k==='fx_guard') return ['Охрана: склад ВВ и КПП','посты × 8 760 ч × тариф','млн ₸']; for(const [,it] of MSS_A){ const r=it.find(x=>x[0]===k); if(r) return [r[1],r[5]||'',r[2]]; } return [k,'','']; }
+const MSS_FXL={fx_guard:'Охрана: склад ВВ и КПП',fx_power:'Электроэнергия',fx_eqm:'Обслуживание оборудования',fx_bldm:'Обслуживание зданий',fx_food:'Питание персонала',fx_other:'Прочие административные'};
+function mssLab(k){ if(MSS_FXL[k]) return [MSS_FXL[k],'','млн ₸']; for(const [,it] of MSS_A){ const r=it.find(x=>x[0]===k); if(r) return [r[1],r[5]||'',r[2]]; } return [k,'','']; }
 function mssEmpCost(g){ try{ if(typeof hrPayCost==='function') return hrPayCost(+g||0,'gross'); }catch(e){} return (+g||0)*1.12; }
 function mssStaffN(x,first){ return first&&x.n27!=null&&x.n27!==''?+x.n27:(+x.n||0); }
 function mssStaffYear(list,first){ return (list||[]).reduce((q,x)=>q+mssStaffN(x,first)*mssEmpCost(x.g),0)*12/1e6; }
@@ -7257,10 +7270,14 @@ function mssCalc(D){
     y.tDrv=y.need*a('drivers')*a('driver_cost')*Math.pow(1+pc('sal_g'),i)*mon/12; y.tMnt=y.need*a('unit_maint')*Math.pow(1+pc('fx_g'),i); y.trans=y.tFuel+y.tDrv+y.tMnt;
     const g=k=>Math.pow(1+pc(k),i)*fm/12;
     const sb=i?st0:st27; y.fot=sb.all*g('sal_g'); y.fm=fm;
-    y.boiler=a('fx_boiler')*g('infl');
+    const dz=+(D.pr.diesel||{}).p||0; y.boiler0=a('boiler_l')*dz/1e6; y.boiler=y.boiler0*g('infl');
     const guard0=(a('guard_vm_posts')*a('guard_vm_rate')+a('guard_kpp_posts')*a('guard_kpp_rate'))*8760/1e6; y.guard0=guard0;
-    y.fxi={}; FXK.forEach(k=>y.fxi[k]=(k==='fx_guard'?guard0:a(k))*g('fx_g')); y.other=FXK.reduce((q,k)=>q+y.fxi[k],0);
-    y.insur=y.revT*pc('ins'); y.nbv=P*pc('sh_bld')-i*dBld; y.ptax=y.nbv*pc('prop_tax');
+    y.heads=(D.staff.all||[]).reduce((q,x)=>q+mssStaffN(x,i===0),0);
+    y.b0={fx_guard:guard0, fx_power:(a('pw_kw_plant')+a('pw_kw_adm'))*a('pw_hours')*a('work_days')*a('pw_tariff')/1e6, fx_eqm:P*pc('sh_eq')*pc('eqm_pct'), fx_bldm:P*pc('sh_bld')*pc('bldm_pct'),
+      fx_food:y.heads*a('food_day')*a('work_days')/1e6, fx_other:(a('trip_day')*a('trip_days')+a('cars')*a('car_fuel')*dz*a('work_days'))/1e6+a('comm')+a('misc')};
+    y.fxi={}; FXK.forEach(k=>y.fxi[k]=(y.b0[k]!=null?y.b0[k]:a(k))*g('fx_g')); y.other=FXK.reduce((q,k)=>q+y.fxi[k],0);
+    y.insParts={cargo:y.revT*pc('ins_cargo'), staff:0, prop:P*pc('ins_prop')*Math.pow(1+pc('fx_g'),i), gpo:a('ins_gpo')*Math.pow(1+pc('fx_g'),i)}; y.nbv=P*pc('sh_bld')-i*dBld; y.ptax=y.nbv*pc('prop_tax');
+    y.insParts.staff=y.fot*pc('ins_staff'); y.insur=y.insParts.cargo+y.insParts.staff+y.insParts.prop+y.insParts.gpo;
     y.fixed=y.fot+y.boiler+y.other+y.insur+y.ptax;
     y.ebitda=y.revT-y.rawTot-y.trans-y.fixed; y.margin=y.revT?y.ebitda/y.revT:0;
     y.dep=dBld+dEq+(i<a('life_veh')?P*pc('sh_veh')/(a('life_veh')||1):0)+y.extra*a('unit_cost')/(a('life_veh')||1);
@@ -7371,12 +7388,32 @@ function renderMssEcon(body, slug){
       const TH='font-size:12px;color:var(--fg-muted);padding:5px;text-align:right;border-bottom:1px solid var(--border)';
       extra=`<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th style="${TH};text-align:left">Должность</th><th style="${TH}">Чел.</th><th style="${TH}">Начислено в мес., ₸</th><th style="${TH}">С налогами в мес., ₸</th><th style="${TH}">В год, млн ₸ (цены 2027)</th></tr>${L.map(x=>{ const c=mssEmpCost(x.g), nn=mssStaffN(x,i===0); return `<tr><td style="padding:5px;font-size:13px;border-bottom:1px solid var(--border)">${esc(x.r)}${x.n27!=null&&x.n27!==''?`<div style="font-size:11.5px;color:var(--fg-muted)">в 2027: ${f1(x.n27)}, с 2028: ${f1(x.n)}</div>`:''}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f1(nn)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border);${YEL}">${f0(x.g)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f0(c)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f1(c*nn*12/1e6)}</td></tr>`; }).join('')}<tr><td style="padding:6px 5px;font-weight:700">Итого</td><td style="padding:6px 5px;text-align:right;font-weight:700;${MONO}">${f1(L.reduce((q,x)=>q+mssStaffN(x,i===0),0))}</td><td></td><td></td><td style="padding:6px 5px;text-align:right;font-weight:700;${MONO}">${f1((i?C.st0:C.st27)[grp])}</td></tr></table><div style="font-size:12px;color:var(--fg-muted);margin-bottom:8px">«С налогами» — начисленная зарплата плюс социальный налог, соцотчисления, ОПВР и ООСМС работодателя, по той же формуле, что в Entertainment City. Зарплаты — оценка по рынку, жёлтые.</div>`;
       rows=[R('ФОТ за полный год в ценах 2027',i?'штат с 2028 года':'штат 2027 года',f1((i?C.st0:C.st27)[grp])+' млн ₸'),R('Рост зарплат',`${pctA('sal_g')} в год, ${i} лет`,'× '+idx('sal_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('ФОТ '+yr,'',f0(y.fot)+' млн ₸',1)]; }
+    else if(k==='fxi_fx_power'){ title=`Электроэнергия ${yr}`; const kwh=(a('pw_kw_plant')+a('pw_kw_adm'))*a('pw_hours')*a('work_days');
+      rows=[R('Мощность',`завод ${f0(a('pw_kw_plant'))} кВт + АБК ${f0(a('pw_kw_adm'))} кВт`,f0(a('pw_kw_plant')+a('pw_kw_adm'))+' кВт'),R('Время работы',`${f0(a('pw_hours'))} ч × ${f0(a('work_days'))} дней`,f0(a('pw_hours')*a('work_days'))+' ч'),R('Потребление','мощность × часы',f0(kwh)+' кВт·ч'),R('Тариф','без НДС',f1(a('pw_tariff'))+' ₸/кВт·ч'),R('В год, цены 2027','потребление × тариф',f1(y.b0.fx_power)+' млн ₸'),R('Рост',`${pctA('fx_g')} в год, ${i} лет`,'× '+idx('fx_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('Электроэнергия '+yr,'',f1(y.fxi.fx_power)+' млн ₸',1)];
+      extra=`<div style="font-size:12.5px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">Считаем, что вся мощность работает полную смену — это с запасом. Точнее будет по счётчикам завода или паспорту оборудования.</div>`; }
+    else if(k==='fxi_fx_eqm'){ title=`Обслуживание оборудования ${yr}`;
+      rows=[R('Стоимость оборудования',`цена актива ${f0(C.P)} млн ₸ × доля ${pctA('sh_eq')}`,f0(C.P*a('sh_eq')/100)+' млн ₸'),R('Норма обслуживания','Допущения → Постоянные расходы',pctA('eqm_pct')+' в год'),R('В год, цены 2027','стоимость × норма',f1(y.b0.fx_eqm)+' млн ₸'),R('Рост',`${pctA('fx_g')} в год, ${i} лет`,'× '+idx('fx_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('Обслуживание '+yr,'',f1(y.fxi.fx_eqm)+' млн ₸',1)];
+      extra=`<div style="font-size:12.5px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">Запчасти, расходники, плановые ремонты насосов, мешалок, дозаторов, линии патронирования. Отраслевая норма 2–4% в год. Оборудование не новое, поэтому взяли 3%, как в старой модели на полной загрузке.</div>`; }
+    else if(k==='fxi_fx_bldm'){ title=`Обслуживание зданий ${yr}`;
+      rows=[R('Стоимость зданий',`цена актива ${f0(C.P)} млн ₸ × доля ${pctA('sh_bld')}`,f0(C.P*a('sh_bld')/100)+' млн ₸'),R('Норма','Допущения → Постоянные расходы',pctA('bldm_pct')+' в год'),R('В год, цены 2027','стоимость × норма',f1(y.b0.fx_bldm)+' млн ₸'),R('Рост',`${pctA('fx_g')} в год, ${i} лет`,'× '+idx('fx_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('Обслуживание зданий '+yr,'',f1(y.fxi.fx_bldm)+' млн ₸',1)];
+      extra=`<div style="font-size:12.5px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">Здания новые, металлоконструкции и сэндвич-панели: осмотр и мелкий ремонт кровли, водостоков, ворот после зимы. В старой модели было 2% — для новых зданий много.</div>`; }
+    else if(k==='fxi_fx_food'){ title=`Питание персонала ${yr}`;
+      rows=[R('Людей в штате','штатное расписание'+(i?'':' 2027 года'),f1(y.heads)+' чел.'),R('Стоимость питания','на человека в рабочий день',f0(a('food_day'))+' ₸'),R('Рабочих дней','одна смена',f0(a('work_days'))),R('В год, цены 2027','люди × стоимость × дни',f1(y.b0.fx_food)+' млн ₸'),R('Рост',`${pctA('fx_g')} в год, ${i} лет`,'× '+idx('fx_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('Питание '+yr,'',f1(y.fxi.fx_food)+' млн ₸',1)];
+      extra=`<div style="font-size:12.5px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">В старой модели 63 млн — на 60 человек. Сейчас считаем от нашего штата: меняешь людей — меняется питание.</div>`; }
+    else if(k==='fxi_fx_other'){ title=`Прочие административные ${yr}`; const dz=+(d.pr.diesel||{}).p||0;
+      rows=[R('Командировки',`${f0(a('trip_day'))} ₸ × ${f0(a('trip_days'))} дней`,f1(a('trip_day')*a('trip_days')/1e6)+' млн ₸'),R('Топливо служебных машин',`${f0(a('cars'))} машины × ${f0(a('car_fuel'))} л × ${f1(dz)} ₸/л × ${f0(a('work_days'))} дней`,f1(a('cars')*a('car_fuel')*dz*a('work_days')/1e6)+' млн ₸'),R('Связь и интернет','',f1(a('comm'))+' млн ₸'),R('Банк, канцелярия, юрист, нотариус','',f1(a('misc'))+' млн ₸'),R('В год, цены 2027','',f1(y.b0.fx_other)+' млн ₸'),R('Рост',`${pctA('fx_g')} в год, ${i} лет`,'× '+idx('fx_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('Прочие '+yr,'',f1(y.fxi.fx_other)+' млн ₸',1)];
+      extra=`<div style="font-size:12.5px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">В старой модели 89 млн: больше 70 из них — «прочие» как 10% от всех административных расходов, включая аренду офиса и большой штат. Убрали, считаем по статьям. Командировки и машины — из старой модели, проверить.</div>`; }
+    else if(k==='boiler'){ title=`Котельная ${yr}`; const dz=+(d.pr.diesel||{}).p||0;
+      rows=[R('Дизтопливо на котельную','Допущения → Постоянные расходы',f0(a('boiler_l'))+' л в год'),R('Цена дизтоплива','Справочники, 2027',f1(dz)+' ₸/л'),R('В год, цены 2027','литры × цена',f1(y.boiler0)+' млн ₸'),R('Рост цен на топливо',`${pctA('infl')} в год, ${i} лет`,'× '+idx('infl').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('Котельная '+yr,'',f1(y.boiler)+' млн ₸',1)];
+      extra=`<div style="font-size:12.5px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">Старая модель: котёл 103 л/ч, пар для производства 2 376 ч и отопление 2 912 ч в год. Пар нужен, чтобы растворять селитру и держать матрицу тёплой. Если на площадке есть газ, котельная может стать в разы дешевле — стоит проверить.</div>`; }
     else if(k==='fxi_fx_guard'){ title=`Охрана ${yr}`;
       rows=[R('Склад ВВ, госохрана',`${f0(a('guard_vm_posts'))} пост × 8 760 ч × ${f0(a('guard_vm_rate'))} ₸/ч`,f1(a('guard_vm_posts')*a('guard_vm_rate')*8760/1e6)+' млн ₸'),R('КПП, ЧОП',`${f0(a('guard_kpp_posts'))} пост × 8 760 ч × ${f0(a('guard_kpp_rate'))} ₸/ч`,f1(a('guard_kpp_posts')*a('guard_kpp_rate')*8760/1e6)+' млн ₸'),R('Периметр','видеонаблюдение, без постов','—'),R('В год, цены 2027','',f1(y.guard0)+' млн ₸'),R('Рост',`${pctA('fx_g')} в год, ${i} лет`,'× '+idx('fx_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('Охрана '+yr,'',f1(y.fxi.fx_guard)+' млн ₸',1)];
       extra=`<div style="font-size:12.5px;line-height:1.5;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">Схема Кайрата: военизированный пост на складе ВВ, КПП — обычный ЧОП, периметр под видеонаблюдением. Склад ВВ — объект государственной охраны (постановление Правительства РК № 1151), охраняет специализированное подразделение МВД по договору. Число постов окончательно определяет комиссия с подразделением охраны. Тарифы нужно подтвердить.</div>`; }
-    else if(k.startsWith('fxi_')||k==='boiler'){ const q=k==='boiler'?'fx_boiler':k.slice(4), [lab,src]=mssLab(q), gk=k==='boiler'?'infl':'fx_g', v=k==='boiler'?y.boiler:y.fxi[q]; title=`${lab} ${yr}`;
+    else if(k.startsWith('fxi_')){ const q=k.slice(4), [lab,src]=mssLab(q), gk='fx_g', v=y.fxi[q]; title=`${lab} ${yr}`;
       rows=[R('Сумма 2027 за год','Допущения → Постоянные расходы'+(src?' · '+src:''),f1(a(q))+' млн ₸'),R(k==='boiler'?'Рост цен на топливо':'Рост постоянных расходов',`${pctA(gk)} в год, ${i} лет`,'× '+idx(gk).toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R(lab+' '+yr,'',f1(v)+' млн ₸',1)]; }
-    else if(k==='insur'){ title=`Страхование ${yr}`; rows=[R('Выручка','см. Доходы',f0(y.revT)+' млн ₸'),R('Ставка','Допущения → Постоянные расходы',pctA('ins')+' выручки'),R('Страхование','выручка × ставка',f1(y.insur)+' млн ₸',1)]; }
+    else if(k==='insur'){ title=`Страхование ${yr}`; const ip=y.insParts;
+      rows=[R('Грузы',`выручка ${f0(y.revT)} млн ₸ × ${pctA('ins_cargo')}`,f1(ip.cargo)+' млн ₸'),R('Работники от несчастных случаев',`ФОТ ${f0(y.fot)} млн ₸ × ${pctA('ins_staff')}`,f1(ip.staff)+' млн ₸'),R('Имущество',`актив ${f0(C.P)} млн ₸ × ${pctA('ins_prop')}`,f1(ip.prop)+' млн ₸'),R('ГПО владельца опасного объекта','обязательное',f1(ip.gpo)+' млн ₸'),R('Итого','',f1(y.insur)+' млн ₸',1)];
+      extra=`<div style="font-size:12.5px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">Главная часть — страхование грузов: оно растёт с выручкой. Имущество и ГПО — оценки, нужны предложения страховых.</div>`; }
     else if(k==='ptax'){ title=`Налог на имущество ${yr}`; rows=[R('Здания на старте',`цена актива ${f0(C.P)} млн ₸ × доля зданий ${pctA('sh_bld')}`,f0(C.P*a('sh_bld')/100)+' млн ₸'),R('Амортизация зданий',`${f0(C.dBld)} млн ₸ в год × ${i} лет`,'− '+f0(C.dBld*i)),R('Остаточная стоимость','на начало года',f0(y.nbv)+' млн ₸'),R('Ставка','Допущения → Активы',pctA('prop_tax')),R('Налог','',f1(y.ptax)+' млн ₸',1)]; }
     else if(k==='fixed'){ title=`Постоянные расходы ${yr}`; rows=[R('Фонд оплаты труда','штатное расписание',f0(y.fot)),R('Котельная','',f0(y.boiler))].concat(MSS_FXK.map(q=>R(mssLab(q)[0],'',f1(y.fxi[q])))).concat([R('Страхование',pctA('ins')+' выручки',f0(y.insur)),R('Налог на имущество','',f0(y.ptax)),R('Итого, млн ₸','',f0(y.fixed),1)]); }
     else if(k==='ebitda'){ title=`EBITDA ${yr}`; rows=[R('Выручка','',f0(y.revT)),R('− Сырьё','',f0(y.rawTot)),R('− Доставка','',f0(y.trans)),R('− Постоянные расходы','',f0(y.fixed)),R('EBITDA, млн ₸','',f0(y.ebitda),1),R('Рентабельность','EBITDA / выручка',pct(y.margin))]; }
