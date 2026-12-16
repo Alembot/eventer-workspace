@@ -10066,18 +10066,30 @@ function renderBible(panel, slug){
   unsubs['bible']=db.collection('bible').where('direction','==',slug).onSnapshot(sn=>{ secs=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.n||0)-(b.n||0)); if(!edit) draw(); },()=>draw());
   unsubs['bible-kb']=db.collection('kb').where('direction','==',slug).onSnapshot(sn=>{ kbs=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.title).localeCompare(String(b.title))); if(!edit) draw(); },()=>{});
 }
+// Живые блоки в базе знаний: цифры живут в «Экономике», статья их показывает (Кайрат, 16.12.2026)
+function mssLiveBlock(kind, v){ const d=mssMerge(v), f1=x=>(+x).toLocaleString('ru-RU',{maximumFractionDigits:2}), e=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const TH='font-size:12px;color:var(--fg-muted);padding:5px 8px;text-align:right;border-bottom:1px solid var(--border);font-weight:600', TD='padding:5px 8px;border-bottom:1px solid var(--border);font-size:13px', N='text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums', Y='background:color-mix(in srgb,#f2c94c 28%,transparent)';
+  let title, body, go;
+  if(kind==='рецептуры'){ title='Рецептуры завода МСС, кг на 1 т'; go='asm';
+    const sums=[0,1,2].map(j=>Object.keys(d.rc).reduce((q,k)=>q+(+d.rc[k][j]||0),0));
+    body=`<table style="border-collapse:collapse;width:100%;min-width:520px"><tr><th style="${TH};text-align:left">Компонент</th><th style="${TH}">Наливные</th><th style="${TH}">Патроны</th><th style="${TH}">ANFO</th></tr>${MSS_COMP.filter(c=>d.rc[c[0]]).map(([k,l])=>`<tr><td style="${TD}">${l}</td>${[0,1,2].map(j=>`<td style="${TD};${N}">${+d.rc[k][j]?f1(d.rc[k][j]):'—'}</td>`).join('')}</tr>`).join('')}<tr><td style="${TD};font-weight:700">Итого</td>${sums.map(x=>`<td style="${TD};${N};font-weight:700">${f1(x)}</td>`).join('')}</tr></table>`; }
+  else if(kind==='сырьё'){ title='Цены сырья завода МСС, 2027, ₸/кг без НДС'; go='dir';
+    body=`<table style="border-collapse:collapse;width:100%;min-width:520px"><tr><th style="${TH};text-align:left">Компонент</th><th style="${TH}">₸/кг</th><th style="${TH};text-align:left">Источник</th></tr>${MSS_COMP.map(([k,l])=>{ const p=d.pr[k]||{}; return `<tr><td style="${TD}">${l}</td><td style="${TD};${N};${p.f?Y:''}">${f1(p.p)}</td><td style="${TD};font-size:12px;color:var(--fg-muted)">${e(p.src)}${p.f?' · не подтверждено':''}</td></tr>`; }).join('')}</table>`; }
+  else return '';
+  return `<div style="white-space:normal;border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:12px;padding:10px 12px;margin:10px 0;max-width:860px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><b style="font-size:13.5px">${title}</b><a href="#" data-mssgo="${go}" style="font-size:12.5px;color:#2f6fd0">Живые данные из «Экономики» → изменить там</a></div><div style="overflow-x:auto">${body}</div></div>`; }
 function renderKB(panel, slug){
   const KB_CATS = KB_CATS_BY[slug] || KB_CATS_G;
   const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const IN='padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit;font:inherit;box-sizing:border-box';
   const TD='padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top';
-  let kbs=[], secs=[], evs=[], q='', cat=window.__kbCat||'', openK=new Set();
+  let kbs=[], secs=[], evs=[], q='', cat=window.__kbCat||'', openK=new Set(), mssV=null;
+  const live=t=> slug==='explosives' ? t.replace(/\[\[мсс:(рецептуры|сырьё)\]\]/g,(m,k)=>mssLiveBlock(k,mssV)) : t;
   const adm=isAdmin();
   panel.innerHTML='<div class="empty">Загрузка…</div>';
   function modal(k){ k=k||{}; const KCATS=k.cat==='Концепции событий'?[...KB_CATS,'Концепции событий']:KB_CATS; const bg=document.createElement('div'); bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
     bg.innerHTML=`<div style="background:var(--bg,#fff);color:inherit;border-radius:16px;padding:20px;width:640px;max-width:100%;max-height:90vh;overflow:auto"><h3 style="margin:0 0 12px">${k.id?'Запись базы знаний':'Новая запись'}</h3>
       <label style="display:grid;gap:4px;font-size:13px;margin-bottom:10px">Тема<input id="kT" value="${esc(k.title||'')}" style="${IN}"/></label>
-      <label style="display:grid;gap:4px;font-size:13px;margin-bottom:10px">Вывод: цифра, норма или правило<textarea id="kF" rows="4" style="${IN}">${esc(k.fact||'')}</textarea></label>
+      <label style="display:grid;gap:4px;font-size:13px;margin-bottom:10px">Вывод: цифра, норма или правило<textarea id="kF" rows="4" style="${IN}">${esc(k.fact||'')}</textarea>${slug==='explosives'?'<span style="font-size:11.5px;color:var(--fg-muted)">Живые блоки из «Экономики»: [[мсс:рецептуры]], [[мсс:сырьё]]</span>':''}</label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><label style="display:grid;gap:4px;font-size:13px">Категория<select id="kC" style="${IN}">${KCATS.map(c=>`<option ${k.cat===c?'selected':''}>${c}</option>`).join('')}</select></label><label style="display:grid;gap:4px;font-size:13px">Дата<input id="kD" type="date" value="${esc(k.date||new Date().toISOString().slice(0,10))}" style="${IN}"/></label></div>
       <label style="display:grid;gap:4px;font-size:13px;margin-bottom:10px">Источник<input id="kS" value="${esc(k.src||'')}" placeholder="Название документа, организации или человека" style="${IN}"/></label>
       <label style="display:grid;gap:4px;font-size:13px;margin-bottom:10px">Ссылка<input id="kU" value="${esc(k.url||'')}" placeholder="https://" style="${IN}"/></label>
@@ -10099,7 +10111,7 @@ function renderKB(panel, slug){
       return `<div style="font-size:11.5px;font-weight:700;color:var(--fg-muted);margin:12px 0 4px;letter-spacing:.03em;display:flex;justify-content:space-between"><span>${esc(cat.toUpperCase())}</span><span>${kbs.filter(k=>k.cat===cat).length}</span></div>`+
         (L.map(k=>{ const on=c&&k.id===c.id; return `<div data-kd="${k.id}" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;${on?'background:rgba(70,140,230,.14);font-weight:700':''}"><span style="color:var(--fg-muted);min-width:22px;font-variant-numeric:tabular-nums">${k.no??''}</span><span>${esc(k.title)}</span></div>`; }).join('')||`<div style="padding:4px 8px;font-size:12.5px;color:var(--fg-muted)">пусто</div>`); }).join('');
     const doc=c?`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><div style="font-size:12.5px;color:var(--fg-muted)">${esc(c.cat||'')}</div><h2 style="margin:2px 0 6px">${esc(c.title)}</h2></div>${adm?`<button class="btn ghost" data-ked="${c.id}">Редактировать</button>`:''}</div>
-        <div style="font-size:14.5px;line-height:1.55;max-width:860px;white-space:pre-wrap;margin:8px 0 16px">${esc(c.fact||'')||'<span style="color:var(--fg-muted)">Текст пока не заполнен.</span>'}</div>
+        <div style="font-size:14.5px;line-height:1.55;max-width:860px;white-space:pre-wrap;margin:8px 0 16px">${live(esc(c.fact||''))||'<span style="color:var(--fg-muted)">Текст пока не заполнен.</span>'}</div>
         <div style="display:grid;gap:6px;font-size:13px;padding-top:12px;border-top:1px solid var(--border)">
           <div><span style="color:var(--fg-muted)">Источник: </span>${c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:#2f6fd0">${esc(c.src||c.url)}</a>`:esc(c.src||'—')}</div>
           <div><span style="color:var(--fg-muted)">Дата: </span>${esc(c.date||'—')}</div>
@@ -10114,6 +10126,7 @@ function renderKB(panel, slug){
     const qi=panel.querySelector('#kbQ'); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; drawDoc(); const n=panel.querySelector('#kbQ'); n.focus(); n.setSelectionRange(pos,pos); };
     const ad=panel.querySelector('#kbAdd'); if(ad) ad.onclick=()=>modal();
     panel.querySelectorAll('[data-kd]').forEach(r=>r.onclick=()=>{ window.__kbCur=r.dataset.kd; drawDoc(); });
+    panel.querySelectorAll('[data-mssgo]').forEach(a=>a.onclick=e=>{ e.preventDefault(); window.__xeTop='mss'; window.__mssSub=a.dataset.mssgo; location.hash='#'+slug+'/economy'; });
     panel.querySelectorAll('[data-ked]').forEach(b=>b.onclick=()=>modal(kbs.find(k=>k.id===b.dataset.ked)));
     panel.querySelectorAll('[data-bgo]').forEach(a=>a.onclick=e=>{ e.preventDefault(); window.__bibCur=+a.dataset.bgo; location.hash='#'+slug+'/bible'; });
   }
@@ -10165,6 +10178,7 @@ function renderKB(panel, slug){
   unsubs['kb']=db.collection('kb').where('direction','==',slug).onSnapshot(sn=>{ kbs=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.no??1e9)-(b.no??1e9)||(a.ts||0)-(b.ts||0)); draw(); },()=>draw());
   if(slug==='entcity') unsubs['kb-ev']=db.collection('fp_events').where('direction','==',slug).onSnapshot(sn=>{ evs=sn.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{});
   unsubs['kb-bible']=db.collection('bible').where('direction','==',slug).onSnapshot(sn=>{ secs=sn.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{});
+  if(slug==='explosives') unsubs['kb-mss']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(sn=>{ const x=sn.docs.find(q=>q.id===slug+'_mss_model'); mssV=x?(x.data().v||null):null; draw(); },()=>{});
 }
 function renderDesignSchemes(panel){
   const S=[['summer','Festival Park · Лето',960],['winter','Festival Park · Зима',960],['spring','Festival Park · Весна',960],['sound','Festival Park · Звук',960],['ads','Festival Park · Реклама',960],['backstage','Festival Park · Backstage',960],['football','Football Fest · зоны',960]];
