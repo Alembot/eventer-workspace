@@ -7195,13 +7195,14 @@ const MSS_A = [
   ['disc','Ставка дисконтирования','%',15,1,''] ]]
 ];
 const MSS_UTIL = [25,50,75,100,100,100,100,100,100,100];
-// Штатное расписание: должности — старая модель МСС; зарплаты начисленные в месяц — оценка по рынку РК 2026–27, подтвердить
-const MSS_STAFF = { plant:[['Операторы',4,450000],['Мастер смены',1,650000],['Лаборант',1,400000],['Наладчики',2,450000],['Электрик',1,450000],['Участок упаковки',2,350000],['Работники склада',2,350000],['Внутренний транспорт',2,350000]],
+// Штатное расписание завода согласовано с Кайратом 16.12.2026 (одна смена, три линии); администрация — старая модель МСС; зарплаты начисленные в месяц — оценка по рынку РК 2026–27, подтвердить
+const MSS_STAFF = { plant:[['Операторы (по одному на линию)',3,450000],['Мастер смены (подменяет оператора)',1,650000],['Лаборант',1,400000],['Наладчик',1,450000],['Электрик-КИПовец',1,450000],['Работники склада (сырьё и склад ВМ)',2,350000],['Водитель погрузчика',1,350000],['Упаковщики',2,350000,1]],
  adm:[['Генеральный директор',1,2500000],['Заместитель генерального директора',1,1800000],['Директор завода',1,1500000],['Главный бухгалтер',1,900000],['Бухгалтер',1,500000],['Начальник отдела снабжения',1,900000],['Специалист по снабжению',1,500000],['Директор по маркетингу',1,1200000],['Продажи и маркетинг',1,700000],['ИТ и техника безопасности',1,600000],['Инженер-химик',1,800000],['Инженер-электрик',1,600000],['Инженер-механик',1,600000]] };
 const MSS_FXK=['fx_guard','fx_power','fx_eqm','fx_bldm','fx_food','fx_other','fx_office','fx_land'];
 function mssLab(k){ for(const [,it] of MSS_A){ const r=it.find(x=>x[0]===k); if(r) return [r[1],r[5]||'',r[2]]; } return [k,'','']; }
 function mssEmpCost(g){ try{ if(typeof hrPayCost==='function') return hrPayCost(+g||0,'gross'); }catch(e){} return (+g||0)*1.12; }
-function mssStaffYear(list){ return (list||[]).reduce((q,x)=>q+(+x.n||0)*mssEmpCost(x.g),0)*12/1e6; }
+function mssStaffN(x,first){ return first&&x.n27!=null&&x.n27!==''?+x.n27:(+x.n||0); }
+function mssStaffYear(list,first){ return (list||[]).reduce((q,x)=>q+mssStaffN(x,first)*mssEmpCost(x.g),0)*12/1e6; }
 // Справочник сырья: цена 2027 ₸/кг без НДС, источник, жёлтое
 const MSS_COMP = [
  ['an','Аммиачная селитра марки Б',160,1,'Сводка дек. 2026: КазАзот пром. 150–172, РФ + ж/д 140–160. Подтвердить у Самата'],
@@ -7227,18 +7228,18 @@ const MSS_MARKET = [
 ];
 function mssDefaults(){ const a={}; MSS_A.forEach(([,it])=>it.forEach(r=>a[r[0]]=r[3])); a.fx=467.5;
   const pr={}; MSS_COMP.forEach(c=>pr[c[0]]={p:c[2],f:c[3],src:c[4]}); const rc={}; Object.keys(MSS_RC).forEach(k=>rc[k]=MSS_RC[k].slice());
-  const staff={}; Object.keys(MSS_STAFF).forEach(k=>staff[k]=MSS_STAFF[k].map(([r,n,g])=>({r,n,g})));
+  const staff={}; Object.keys(MSS_STAFF).forEach(k=>staff[k]=MSS_STAFF[k].map(([r,n,g,n27])=>n27!=null?{r,n,g,n27}:{r,n,g}));
   return {a, util:MSS_UTIL.slice(), pr, rc, staff}; }
 function mssMerge(v){ const d=mssDefaults(); v=v||{}; Object.assign(d.a, v.a||{}); if(Array.isArray(v.util)) d.util=MSS_UTIL.map((x,i)=> v.util[i]!=null&&v.util[i]!==''?+v.util[i]:x);
   Object.keys(v.pr||{}).forEach(k=>{ if(d.pr[k]) Object.assign(d.pr[k], v.pr[k]); }); Object.keys(v.rc||{}).forEach(k=>{ if(d.rc[k]&&Array.isArray(v.rc[k])) d.rc[k]=d.rc[k].map((x,i)=>v.rc[k][i]!=null&&v.rc[k][i]!==''?+v.rc[k][i]:x); });
-  if(v.staff) Object.keys(d.staff).forEach(k=>{ if(Array.isArray(v.staff[k])) d.staff[k]=v.staff[k].map(x=>({r:x.r||'',n:+x.n||0,g:+x.g||0})); }); return d; }
+  if(v.staff) Object.keys(d.staff).forEach(k=>{ if(Array.isArray(v.staff[k])) d.staff[k]=v.staff[k].map(x=>{ const o={r:x.r||'',n:+x.n||0,g:+x.g||0}; if(x.n27!=null&&x.n27!=='') o.n27=+x.n27; return o; }); }); return d; }
 function mssCalc(D){
   const a=k=>+D.a[k]||0, pc=k=>a(k)/100, N=MSS_YEARS.length, P=a('price_usd')*a('fx')/1e6;
   const rawKg = j=> Object.keys(D.rc).reduce((q,k)=>q+(+((D.pr[k]||{}).p)||0)*(+D.rc[k][j]||0),0)/1000; // ₸/кг, 2027
   const raw0 = {bulk:rawKg(0), patr:rawKg(1), anfo:rawKg(2)};
   const Y=[]; let extraPrev=0, cum=0;
   const dBld=P*pc('sh_bld')/(a('life_bld')||1), dEq=P*pc('sh_eq')/(a('life_eq')||1);
-  const st0={plant:mssStaffYear(D.staff.plant), adm:mssStaffYear(D.staff.adm)};
+  const st0={plant:mssStaffYear(D.staff.plant), adm:mssStaffYear(D.staff.adm)}, st27={plant:mssStaffYear(D.staff.plant,true), adm:mssStaffYear(D.staff.adm,true)};
   const FXK=['fx_guard','fx_power','fx_eqm','fx_bldm','fx_food','fx_other','fx_office','fx_land'];
   for(let i=0;i<N;i++){
     const y={year:MSS_YEARS[i]}; const mon=i?12:a('months27'), fm=i?12:a('fixm27'), u=(+D.util[i]||0)/100;
@@ -7249,7 +7250,7 @@ function mssCalc(D){
     y.tFuel=y.trips*2*a('dist')*a('fuel')/100*(+(D.pr.diesel||{}).p||0)*Math.pow(1+pc('infl'),i)/1e6;
     y.tDrv=y.need*a('drivers')*a('driver_cost')*Math.pow(1+pc('sal_g'),i)*mon/12; y.tMnt=y.need*a('unit_maint')*Math.pow(1+pc('fx_g'),i); y.trans=y.tFuel+y.tDrv+y.tMnt;
     const g=k=>Math.pow(1+pc(k),i)*fm/12;
-    y.fotPlant=st0.plant*g('sal_g'); y.fotAdm=st0.adm*g('sal_g'); y.fot=y.fotPlant+y.fotAdm; y.fm=fm;
+    const sb=i?st0:st27; y.fotPlant=sb.plant*g('sal_g'); y.fotAdm=sb.adm*g('sal_g'); y.fot=y.fotPlant+y.fotAdm; y.fm=fm;
     y.boiler=a('fx_boiler')*g('infl');
     y.fxi={}; FXK.forEach(k=>y.fxi[k]=a(k)*g('fx_g')); y.other=FXK.reduce((q,k)=>q+y.fxi[k],0);
     y.insur=y.revT*pc('ins'); y.nbv=P*pc('sh_bld')-i*dBld; y.ptax=y.nbv*pc('prop_tax');
@@ -7266,7 +7267,7 @@ function mssCalc(D){
   const r=pc('disc'); const npv=Y.reduce((q,y,i)=>q+y.fcf/Math.pow(1+r,i+1),0);
   const npvAt=x=>Y.reduce((q,y,i)=>q+y.fcf/Math.pow(1+x,i+1),0); let lo=-0.9, hi=5, irr=null; if(npvAt(lo)*npvAt(hi)<0){ for(let k=0;k<100;k++){ const m=(lo+hi)/2; if(npvAt(lo)*npvAt(m)<=0) hi=m; else lo=m; } irr=(lo+hi)/2; }
   const pb=Y.find(y=>y.cum>=0);
-  return {Y, P, raw0, st0, dBld, dEq, npv, irr, payback:pb?pb.year:null};
+  return {Y, P, raw0, st0, st27, dBld, dEq, npv, irr, payback:pb?pb.year:null};
 }
 function renderExplosivesEconomy(panel, slug){
   let top = window.__xeTop || 'mss';
@@ -7356,8 +7357,8 @@ function renderMssEcon(body, slug){
         R('Обслуживание машин',`${y.need} машин × ${f1(a('unit_maint'))} млн ₸ × рост ${idx('fx_g').toFixed(3)}`,f0(y.tMnt)+' млн ₸'),R('Итого доставка','',f0(y.trans)+' млн ₸',1),R('На 1 кг','',f1(y.transT)+' ₸/кг')]; }
     else if(k==='fot_plant'||k==='fot_adm'){ const grp=k==='fot_plant'?'plant':'adm'; title=(grp==='plant'?'ФОТ завода ':'ФОТ администрации ')+yr; const L=d.staff[grp]||[];
       const TH='font-size:12px;color:var(--fg-muted);padding:5px;text-align:right;border-bottom:1px solid var(--border)';
-      extra=`<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th style="${TH};text-align:left">Должность</th><th style="${TH}">Чел.</th><th style="${TH}">Начислено в мес., ₸</th><th style="${TH}">С налогами в мес., ₸</th><th style="${TH}">В год 2027, млн ₸</th></tr>${L.map(x=>{ const c=mssEmpCost(x.g); return `<tr><td style="padding:5px;font-size:13px;border-bottom:1px solid var(--border)">${esc(x.r)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f1(x.n)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border);${YEL}">${f0(x.g)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f0(c)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f1(c*x.n*12/1e6)}</td></tr>`; }).join('')}<tr><td style="padding:6px 5px;font-weight:700">Итого</td><td style="padding:6px 5px;text-align:right;font-weight:700;${MONO}">${f1(L.reduce((q,x)=>q+(+x.n||0),0))}</td><td></td><td></td><td style="padding:6px 5px;text-align:right;font-weight:700;${MONO}">${f1(C.st0[grp])}</td></tr></table><div style="font-size:12px;color:var(--fg-muted);margin-bottom:8px">«С налогами» — начисленная зарплата плюс социальный налог, соцотчисления, ОПВР и ООСМС работодателя, по той же формуле, что в Entertainment City. Зарплаты — оценка по рынку, жёлтые.</div>`;
-      rows=[R('ФОТ 2027 за полный год','сумма по штатному расписанию',f1(C.st0[grp])+' млн ₸'),R('Рост зарплат',`${pctA('sal_g')} в год, ${i} лет`,'× '+idx('sal_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('ФОТ '+yr,'',f0(grp==='plant'?y.fotPlant:y.fotAdm)+' млн ₸',1)]; }
+      extra=`<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th style="${TH};text-align:left">Должность</th><th style="${TH}">Чел.</th><th style="${TH}">Начислено в мес., ₸</th><th style="${TH}">С налогами в мес., ₸</th><th style="${TH}">В год, млн ₸ (цены 2027)</th></tr>${L.map(x=>{ const c=mssEmpCost(x.g), nn=mssStaffN(x,i===0); return `<tr><td style="padding:5px;font-size:13px;border-bottom:1px solid var(--border)">${esc(x.r)}${x.n27!=null&&x.n27!==''?`<div style="font-size:11.5px;color:var(--fg-muted)">в 2027: ${f1(x.n27)}, с 2028: ${f1(x.n)}</div>`:''}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f1(nn)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border);${YEL}">${f0(x.g)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f0(c)}</td><td style="padding:5px;text-align:right;${MONO};border-bottom:1px solid var(--border)">${f1(c*nn*12/1e6)}</td></tr>`; }).join('')}<tr><td style="padding:6px 5px;font-weight:700">Итого</td><td style="padding:6px 5px;text-align:right;font-weight:700;${MONO}">${f1(L.reduce((q,x)=>q+mssStaffN(x,i===0),0))}</td><td></td><td></td><td style="padding:6px 5px;text-align:right;font-weight:700;${MONO}">${f1((i?C.st0:C.st27)[grp])}</td></tr></table><div style="font-size:12px;color:var(--fg-muted);margin-bottom:8px">«С налогами» — начисленная зарплата плюс социальный налог, соцотчисления, ОПВР и ООСМС работодателя, по той же формуле, что в Entertainment City. Зарплаты — оценка по рынку, жёлтые.</div>`;
+      rows=[R('ФОТ за полный год в ценах 2027',i?'штат с 2028 года':'штат 2027 года',f1((i?C.st0:C.st27)[grp])+' млн ₸'),R('Рост зарплат',`${pctA('sal_g')} в год, ${i} лет`,'× '+idx('sal_g').toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R('ФОТ '+yr,'',f0(grp==='plant'?y.fotPlant:y.fotAdm)+' млн ₸',1)]; }
     else if(k.startsWith('fxi_')||k==='boiler'){ const q=k==='boiler'?'fx_boiler':k.slice(4), [lab,src]=mssLab(q), gk=k==='boiler'?'infl':'fx_g', v=k==='boiler'?y.boiler:y.fxi[q]; title=`${lab} ${yr}`;
       rows=[R('Сумма 2027 за год','Допущения → Постоянные расходы'+(src?' · '+src:''),f1(a(q))+' млн ₸'),R(k==='boiler'?'Рост цен на топливо':'Рост постоянных расходов',`${pctA(gk)} в год, ${i} лет`,'× '+idx(gk).toFixed(3)),R('Месяцев',i?'полный год':'Допущения → месяцев постоянных расходов в 2027',y.fm),R(lab+' '+yr,'',f1(v)+' млн ₸',1)]; }
     else if(k==='insur'){ title=`Страхование ${yr}`; rows=[R('Выручка','см. Доходы',f0(y.revT)+' млн ₸'),R('Ставка','Допущения → Постоянные расходы',pctA('ins')+' выручки'),R('Страхование','выручка × ставка',f1(y.insur)+' млн ₸',1)]; }
@@ -7382,11 +7383,11 @@ function renderMssEcon(body, slug){
     ov.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ close(); S.sub=window.__mssSub=b.dataset.go; draw(); });
   };
   const staffEditor = (d)=>{ const blk=(grp,title)=>{ const L=d.staff[grp]||[], tot=mssStaffYear(L);
-      return `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px"><b style="font-size:14px">${title}</b><span style="font-size:13px">${f1(L.reduce((q,x)=>q+(+x.n||0),0))} чел. · ФОТ с налогами <b style="${MONO}">${f1(tot)} млн ₸</b> в год (2027)</span></div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 140px 120px 32px;gap:6px;font-size:11.5px;color:var(--fg-muted);padding:0 0 4px"><span>Должность</span><span style="text-align:right">Чел.</span><span style="text-align:right">Начислено в мес., ₸</span><span style="text-align:right">С налогами, ₸</span><span></span></div>
-      ${L.map((x,j)=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 140px 120px 32px;gap:6px;align-items:center;margin-bottom:4px"><input data-sr="${grp}" data-sj="${j}" data-sf="r" value="${esc(x.r)}" style="${INP};text-align:left"><input data-sr="${grp}" data-sj="${j}" data-sf="n" value="${esc(x.n)}" style="${INP}"><input data-sr="${grp}" data-sj="${j}" data-sf="g" value="${esc(x.g)}" style="${INP};${YEL}"><span style="${MONO};font-size:12.5px;text-align:right">${f0(mssEmpCost(x.g))}</span><button class="btn ghost" data-sdel="${grp}" data-sj="${j}" style="padding:2px 6px" title="Удалить">✕</button></div>`).join('')}
+      return `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px"><b style="font-size:14px">${title}</b><span style="font-size:13px">2027: ${f1(L.reduce((q,x)=>q+mssStaffN(x,true),0))} чел. · с 2028: ${f1(L.reduce((q,x)=>q+(+x.n||0),0))} чел. · ФОТ с налогами <b style="${MONO}">${f1(tot)} млн ₸</b> в год при полном штате</span></div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 140px 120px 32px;gap:6px;font-size:11.5px;color:var(--fg-muted);padding:0 0 4px"><span>Должность</span><span style="text-align:right">Чел.</span><span style="text-align:right">В 2027</span><span style="text-align:right">Начислено в мес., ₸</span><span style="text-align:right">С налогами, ₸</span><span></span></div>
+      ${L.map((x,j)=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 140px 120px 32px;gap:6px;align-items:center;margin-bottom:4px"><input data-sr="${grp}" data-sj="${j}" data-sf="r" value="${esc(x.r)}" style="${INP};text-align:left"><input data-sr="${grp}" data-sj="${j}" data-sf="n" value="${esc(x.n)}" style="${INP}"><input data-sr="${grp}" data-sj="${j}" data-sf="n27" value="${esc(x.n27??'')}" placeholder="—" title="Если в 2027 году людей меньше. Пусто — как в «Чел.»" style="${INP}"><input data-sr="${grp}" data-sj="${j}" data-sf="g" value="${esc(x.g)}" style="${INP};${YEL}"><span style="${MONO};font-size:12.5px;text-align:right">${f0(mssEmpCost(x.g))}</span><button class="btn ghost" data-sdel="${grp}" data-sj="${j}" style="padding:2px 6px" title="Удалить">✕</button></div>`).join('')}
       <button class="btn ghost" data-sadd="${grp}" style="padding:4px 10px;font-size:12.5px;margin-top:4px">+ Должность</button></div>`; };
-    return `<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 4px;font-size:15px">Штатное расписание</h3><div style="font-size:12px;color:var(--fg-muted);margin-bottom:10px">Должности — из старой модели МСС. Зарплаты — оценка по рынку РК 2026–27, подтвердить. ФОТ в «Расходах» считается отсюда.</div>${blk('plant','Завод')}${blk('adm','Администрация')}</div>`; };
+    return `<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 4px;font-size:15px">Штатное расписание</h3><div style="font-size:12px;color:var(--fg-muted);margin-bottom:10px">Завод — согласовано 16.12.2026: одна смена, три линии, мастер подменяет оператора. Администрация — из старой модели, разбираем следующей. Зарплаты — оценка по рынку РК 2026–27, подтвердить. «В 2027» — если в первый год людей меньше. ФОТ в «Расходах» считается отсюда.</div>${blk('plant','Завод')}${blk('adm','Администрация')}</div>`; };
   const asmView = (d)=>{ const inp=(k,v,fl)=>`<input data-ak="${k}" value="${esc(v)}" inputmode="decimal" style="${INP};${fl?YEL:''}">`;
     const groups=MSS_A.map(([g,it])=>`<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">${g}</h3>${it.map(([k,l,u,,fl,src])=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 120px 70px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:13px">${l}${src?`<div style="font-size:11.5px;color:var(--fg-muted)">${esc(src)}</div>`:''}</div>${inp(k,d.a[k],fl)}<div style="font-size:12px;color:var(--fg-muted)">${u}</div></div>`).join('')}${g==='Структура выпуска'?`<div style="font-size:12px;margin-top:6px;color:${Math.abs(d.a.mix_bulk+d.a.mix_patr+d.a.mix_anfo-100)>0.01?'#b4402a':'var(--fg-muted)'}">Сумма долей: ${f1(+d.a.mix_bulk+ +d.a.mix_patr+ +d.a.mix_anfo)}%</div>`:''}</div>`).join('');
     const util=`<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">Загрузка мощности по годам, %</h3><div style="display:grid;grid-template-columns:repeat(10,minmax(56px,1fr));gap:6px;overflow-x:auto">${MSS_YEARS.map((y,i)=>`<div><div style="font-size:11.5px;color:var(--fg-muted);text-align:center">${y}</div><input data-ui="${i}" value="${esc(d.util[i])}" style="${INP};${YEL};text-align:center"></div>`).join('')}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Рабочая рампа до подтверждения спроса</div></div>`;
@@ -7410,7 +7411,7 @@ function renderMssEcon(body, slug){
     body.querySelectorAll('[data-pk]').forEach(i=>v.pr[i.dataset.pk].p=n(i.value));
     body.querySelectorAll('[data-ps]').forEach(i=>v.pr[i.dataset.ps].src=i.value.trim());
     body.querySelectorAll('[data-pf]').forEach(i=>v.pr[i.dataset.pf].f=i.checked?0:1);
-    body.querySelectorAll('[data-sr]').forEach(i=>{ const o=v.staff[i.dataset.sr][+i.dataset.sj]; if(!o) return; o[i.dataset.sf]= i.dataset.sf==='r' ? i.value.trim() : n(i.value); });
+    body.querySelectorAll('[data-sr]').forEach(i=>{ const o=v.staff[i.dataset.sr][+i.dataset.sj]; if(!o) return; const f=i.dataset.sf; if(f==='n27'){ if(i.value.trim()==='') delete o.n27; else o.n27=n(i.value); } else o[f]= f==='r' ? i.value.trim() : n(i.value); });
     return v; };
   const draw = ()=>{ if(!body.isConnected) return; const d=D(), C=mssCalc(d);
     const nav=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${SUBS.map(([k,l])=>`<button class="btn ghost" data-sub="${k}" style="padding:6px 14px;${S.sub===k?'border-color:var(--accent);color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}<span style="margin-left:auto;font-size:12px;color:var(--fg-muted);align-self:center">${S.doc&&S.doc.ts?'обновлено '+new Date(S.doc.ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(S.doc.by?' · '+esc(S.doc.by):''):'модель v1 от 16.12.2026'} · млн ₸ без НДС</span></div>`;
