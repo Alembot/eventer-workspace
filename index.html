@@ -3029,9 +3029,10 @@ function render(){
   else if(dir.slug==='afisha' && state.tab==='product') renderAfishaProduct(panel, dir.slug);
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
   else if(state.tab==='bible' && !['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
+  else if(state.tab==='product' && dir.slug==='explosives') renderExplosivesEcon(panel, dir.slug);
   else if(state.tab==='product' && dir.slug!=='afisha') panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Продукт</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='economy' && dir.slug==='afisha') renderAfishaEcon(panel, dir.slug);
-  else if(state.tab==='economy' && dir.slug==='explosives') renderExplosivesEcon(panel, dir.slug);
+  else if(state.tab==='economy' && dir.slug==='explosives') renderExplosivesEconomy(panel, dir.slug);
   else if(state.tab==='economy') renderFestivalPark(panel, dir.slug);
   else if(['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug) && state.tab==='bible') renderBible(panel, dir.slug);
   else if(['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug) && state.tab==='kb') renderKB(panel, dir.slug);
@@ -7131,6 +7132,234 @@ function renderExplosivesMarket(panel, slug){
   };
   draw();
   unsubs['xmarket']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(snap=>{ const d=snap.docs.find(x=>x.id===DOC); if(d) S.doc=d.data(); if(!S.edit) draw(); }, ()=>draw());
+}
+// ===== Взрывтехнологии → Экономика: Завод МСС (модель v1, 16.12.2026) =====
+// Данные: dash_assumptions/explosives_mss_model {direction, kind:'mss_model', v:{a:{}, util:[], rc:{}, pr:{}}, by, ts}
+const MSS_YEARS = [2027,2028,2029,2030,2031,2032,2033,2034,2035,2036];
+const MSS_PROD = [['bulk','Наливные ЭВВ','#c4621a'],['patr','Патронированные ЭВВ','#2f6fd0'],['anfo','ANFO','#2f7a4f']];
+// [ключ, подпись, ед., значение, жёлтое (не подтверждено), источник]
+const MSS_A = [
+ ['Сделка и сроки',[
+  ['price_usd','Цена актива: земля 24 га, завод, оборудование, с пусконаладкой','$',6500000,0,'Кайрат, 16.12.2026: деньги на escrow до закрытия сделки'],
+  ['months27','Месяцев продаж в 2027 году','мес.',9,0,'Оплата в январе, пусконаладка 2 месяца у продавца'],
+  ['fixm27','Месяцев постоянных расходов в 2027 году','мес.',12,1,'12 — штат с января; 9 — если до апреля расходы несёт продавец'],
+  ['cap','Проектная мощность','т/год',40000,0,'Кайрат: 40 тыс. т, одна смена'] ]],
+ ['Структура выпуска',[
+  ['mix_bulk','Доля наливных ЭВВ','%',75,1,'Пропорции старой модели'],
+  ['mix_patr','Доля патронированных ЭВВ','%',13.75,1,'Пропорции старой модели'],
+  ['mix_anfo','Доля ANFO','%',11.25,1,'Пропорции старой модели'] ]],
+ ['Цены продажи 2027, ₸/кг без НДС — одна цена для всех',[
+  ['p_bulk','Наливные ЭВВ','₸/кг',320,0,'Кайрат: 315–325, на 6–8% ниже Интеррина'],
+  ['p_patr','Патронированные ЭВВ','₸/кг',750,1,'Старая модель; уточнить у Наримана'],
+  ['p_anfo','ANFO','₸/кг',422,1,'Старая модель; уточнить у Наримана, похоже завышена'],
+  ['p_growth','Рост цен продажи в год','%',4.5,0,'Старая модель'],
+  ['infl','Рост цен на сырьё и топливо в год','%',5,0,'Старая модель'] ]],
+ ['Доставка своими танкерами (цена включает доставку)',[
+  ['dist','Среднее плечо в одну сторону','км',700,1,'Старая модель'],
+  ['fuel','Расход топлива тягача','л/100 км',35,0,'Старая модель'],
+  ['payload','Загрузка рейса','т',26,0,'Автоцистерна 26 т'],
+  ['trips','Рейсов в год на машину','рейсов',90,1,'Круг ~3 дня + погрузка, ремонты, зима'],
+  ['units0','Машин в составе актива','ед.',4,1,'Проверить на аудите'],
+  ['unit_cost','Новая машина: тягач + цистерна с подогревом','млн ₸',83,0,'Старая модель: 67 + 16'],
+  ['drivers','Водителей на машину','чел.',1.5,1,'Длинное плечо'],
+  ['driver_cost','Водитель в год с налогами','млн ₸',3.4,0,'Старая модель'],
+  ['unit_maint','Обслуживание машины в год','млн ₸',3,1,'Оценка'] ]],
+ ['Постоянные расходы 2027, млн ₸ в год',[
+  ['fx_plant','ФОТ завода с налогами, 14 чел.','млн ₸',298,0,'Старая модель'],
+  ['fx_adm','ФОТ администрации с налогами, 14 чел.','млн ₸',467,1,'Пересмотреть штат'],
+  ['fx_guard','Охрана','млн ₸',81,0,'Старая модель'],
+  ['fx_boiler','Котельная','млн ₸',153,0,'Старая модель'],
+  ['fx_power','Электроэнергия','млн ₸',19,0,'Старая модель'],
+  ['fx_eqm','Обслуживание оборудования','млн ₸',86,0,'Старая модель'],
+  ['fx_bldm','Обслуживание зданий','млн ₸',21,0,'Старая модель'],
+  ['fx_food','Питание персонала','млн ₸',63,0,'Старая модель'],
+  ['fx_other','Прочие административные','млн ₸',89,0,'Старая модель'],
+  ['fx_office','Аренда офиса в Астане','млн ₸',0,1,'Убрано, в старой модели 134'],
+  ['fx_land','Земля: налог и платежи','млн ₸',0.5,0,'Старая модель'],
+  ['fx_g','Рост постоянных расходов в год','%',4,0,'Старая модель'],
+  ['sal_g','Рост зарплат в год','%',7,0,'Старая модель'],
+  ['ins','Страхование имущества и грузов','% выручки',0.6,0,'Старая модель'] ]],
+ ['Активы и амортизация',[
+  ['sh_land','Доля цены: земля','%',5,1,'До оценки'],
+  ['sh_bld','Доля цены: здания и сооружения','%',45,1,'До оценки'],
+  ['sh_eq','Доля цены: оборудование','%',40,1,'До оценки'],
+  ['sh_veh','Доля цены: транспорт','%',10,1,'До оценки'],
+  ['life_bld','Амортизация зданий','лет',25,0,''],
+  ['life_eq','Амортизация оборудования','лет',10,0,''],
+  ['life_veh','Амортизация транспорта','лет',7,0,''],
+  ['prop_tax','Налог на имущество','%',1.5,0,'Ставка РК'],
+  ['mcapex','Поддерживающий капекс в 5-й и 10-й год','% оборуд.',10,0,'Старая модель'] ]],
+ ['Оборотный капитал, налог, дисконт',[
+  ['dso','Отсрочка покупателям','дней',60,1,''],
+  ['dio','Запасы сырья','дней',30,1,''],
+  ['dpo','Отсрочка поставщикам','дней',30,1,''],
+  ['cit','КПН','%',20,0,'Ставка РК'],
+  ['disc','Ставка дисконтирования','%',15,1,''] ]]
+];
+const MSS_UTIL = [25,50,75,100,100,100,100,100,100,100];
+// Справочник сырья: цена 2027 ₸/кг без НДС, источник, жёлтое
+const MSS_COMP = [
+ ['an','Аммиачная селитра марки Б',160,1,'Сводка дек. 2026: КазАзот пром. 150–172, РФ + ж/д 140–160. Подтвердить у Самата'],
+ ['an_por','Аммиачная селитра пористая',180,1,'Марка Б + 12,5%. Подтвердить у Самата'],
+ ['water','Вода',0.38,0,'Старая модель, 2025 + 2 года роста'],
+ ['acetic','Уксусная кислота',1014,0,'Старая модель, 2025 + 2 года роста'],
+ ['thio','Тиомочевина',2756,0,'Старая модель, 2025 + 2 года роста'],
+ ['oil','Масло И-20А',625,0,'Старая модель, 2025 + 2 года роста'],
+ ['emul','Эмульгатор (ПАВ)',3007,0,'Старая модель: 4 700 €/т, 2025 + 2 года роста'],
+ ['micro','Стеклянные микросферы',2639,0,'Старая модель, 2025 + 2 года роста'],
+ ['diesel','Дизельное топливо',280.5,0,'Старая модель, 2025 + 2 года роста. Также топливо для доставки'],
+ ['nano','Нитрит натрия (газогенерация)',1053,1,'В старой модели «нитрат» — проверить, для газования нужен нитрит'],
+ ['nascn','Тиоцианат натрия (газогенерация)',984,0,'Старая модель, 2025 + 2 года роста']
+];
+// Рецептуры, кг на 1 т: [наливные, патроны, ANFO]
+const MSS_RC = { water:[162.55,112.3,0], an:[486,449.1,0], acetic:[0.3,0,0], thio:[0.4,0,0], oil:[37.8,24.8,0], emul:[12.5,7.8,0], micro:[0,10,0], diesel:[17,23.8,60], an_por:[282.3,372.2,940], nano:[0.575,0,0], nascn:[0.575,0,0] };
+const MSS_MARKET = [
+ ['Интеррин, наливное ВВ','≈344 ₸/кг без НДС','Наш расчёт, декабрь 2026'],
+ ['Селитра РФ, коммерческий экспорт в ЕАЭС','$250–290/т на заводе + ж/д','Сводка по селитре, декабрь 2026'],
+ ['Селитра КазАзот, промышленные покупатели','175–200 тыс. ₸/т с НДС','Сводка по селитре, декабрь 2026'],
+ ['Селитра Китай, пористая, крупный контракт','$550–650/т DAP граница РК','Сводка по селитре, декабрь 2026'],
+ ['Курс','467,5 ₸/$','Сводка по селитре, декабрь 2026']
+];
+function mssDefaults(){ const a={}; MSS_A.forEach(([,it])=>it.forEach(r=>a[r[0]]=r[3])); a.fx=467.5;
+  const pr={}; MSS_COMP.forEach(c=>pr[c[0]]={p:c[2],f:c[3],src:c[4]}); const rc={}; Object.keys(MSS_RC).forEach(k=>rc[k]=MSS_RC[k].slice());
+  return {a, util:MSS_UTIL.slice(), pr, rc}; }
+function mssMerge(v){ const d=mssDefaults(); v=v||{}; Object.assign(d.a, v.a||{}); if(Array.isArray(v.util)) d.util=MSS_UTIL.map((x,i)=> v.util[i]!=null&&v.util[i]!==''?+v.util[i]:x);
+  Object.keys(v.pr||{}).forEach(k=>{ if(d.pr[k]) Object.assign(d.pr[k], v.pr[k]); }); Object.keys(v.rc||{}).forEach(k=>{ if(d.rc[k]&&Array.isArray(v.rc[k])) d.rc[k]=d.rc[k].map((x,i)=>v.rc[k][i]!=null&&v.rc[k][i]!==''?+v.rc[k][i]:x); }); return d; }
+function mssCalc(D){
+  const a=k=>+D.a[k]||0, pc=k=>a(k)/100, N=MSS_YEARS.length, P=a('price_usd')*a('fx')/1e6;
+  const rawKg = j=> Object.keys(D.rc).reduce((q,k)=>q+(+((D.pr[k]||{}).p)||0)*(+D.rc[k][j]||0),0)/1000; // ₸/кг, 2027
+  const raw0 = {bulk:rawKg(0), patr:rawKg(1), anfo:rawKg(2)};
+  const Y=[]; let extraPrev=0, cum=0;
+  const dBld=P*pc('sh_bld')/(a('life_bld')||1), dEq=P*pc('sh_eq')/(a('life_eq')||1);
+  for(let i=0;i<N;i++){
+    const y={year:MSS_YEARS[i]}; const mon=i?12:a('months27'), fm=i?12:a('fixm27'), u=(+D.util[i]||0)/100;
+    y.mon=mon; y.util=u; y.vol={}; y.price={}; y.rev={}; y.rawT={}; y.raw={};
+    MSS_PROD.forEach(([k])=>{ y.vol[k]=a('cap')*pc('mix_'+k)*u*mon/12; y.price[k]=a('p_'+k)*Math.pow(1+pc('p_growth'),i); y.rev[k]=y.vol[k]*y.price[k]/1000; y.rawT[k]=raw0[k]*Math.pow(1+pc('infl'),i); y.raw[k]=y.vol[k]*y.rawT[k]/1000; });
+    y.vt=MSS_PROD.reduce((q,[k])=>q+y.vol[k],0); y.revT=MSS_PROD.reduce((q,[k])=>q+y.rev[k],0); y.rawTot=MSS_PROD.reduce((q,[k])=>q+y.raw[k],0);
+    y.trips=y.vt/(a('payload')||1); y.need=mon>0?Math.ceil(y.trips*12/mon/(a('trips')||1)-1e-9):0; y.extra=Math.max(extraPrev, y.need-a('units0')); y.buy=y.extra-extraPrev; extraPrev=y.extra;
+    y.tFuel=y.trips*2*a('dist')*a('fuel')/100*(+(D.pr.diesel||{}).p||0)*Math.pow(1+pc('infl'),i)/1e6;
+    y.tDrv=y.need*a('drivers')*a('driver_cost')*Math.pow(1+pc('sal_g'),i)*mon/12; y.tMnt=y.need*a('unit_maint')*Math.pow(1+pc('fx_g'),i); y.trans=y.tFuel+y.tDrv+y.tMnt;
+    const g=k=>Math.pow(1+pc(k),i)*fm/12;
+    y.fot=(a('fx_plant')+a('fx_adm'))*g('sal_g'); y.fotPlant=a('fx_plant')*g('sal_g'); y.fotAdm=a('fx_adm')*g('sal_g');
+    y.boiler=a('fx_boiler')*g('infl');
+    y.other=['fx_guard','fx_power','fx_eqm','fx_bldm','fx_food','fx_other','fx_office','fx_land'].reduce((q,k)=>q+a(k),0)*g('fx_g');
+    y.insur=y.revT*pc('ins'); y.nbv=P*pc('sh_bld')-i*dBld; y.ptax=y.nbv*pc('prop_tax');
+    y.fixed=y.fot+y.boiler+y.other+y.insur+y.ptax;
+    y.ebitda=y.revT-y.rawTot-y.trans-y.fixed; y.margin=y.revT?y.ebitda/y.revT:0;
+    y.dep=dBld+dEq+(i<a('life_veh')?P*pc('sh_veh')/(a('life_veh')||1):0)+y.extra*a('unit_cost')/(a('life_veh')||1);
+    y.ebit=y.ebitda-y.dep; y.tax=Math.max(0,y.ebit)*pc('cit'); y.np=y.ebit-y.tax;
+    y.wc=mon?(y.revT*a('dso')+y.rawTot*a('dio')-y.rawTot*a('dpo'))/(365*mon/12):0; y.dwc=y.wc-(i?Y[i-1].wc:0);
+    y.cxPlant=i?0:P; y.cxVeh=y.buy*a('unit_cost'); y.cxM=(i===4||i===9)?P*pc('sh_eq')*pc('mcapex'):0; y.capex=y.cxPlant+y.cxVeh+y.cxM;
+    y.fcf=y.np+y.dep-y.dwc-y.capex; cum+=y.fcf; y.cum=cum;
+    y.costT=y.vt?(y.rawTot+y.trans+y.fixed)/y.vt*1000:0; y.avgP=y.vt?y.revT/y.vt*1000:0; y.transT=y.vt?y.trans/y.vt*1000:0;
+    Y.push(y);
+  }
+  const r=pc('disc'); const npv=Y.reduce((q,y,i)=>q+y.fcf/Math.pow(1+r,i+1),0);
+  const npvAt=x=>Y.reduce((q,y,i)=>q+y.fcf/Math.pow(1+x,i+1),0); let lo=-0.9, hi=5, irr=null; if(npvAt(lo)*npvAt(hi)<0){ for(let k=0;k<100;k++){ const m=(lo+hi)/2; if(npvAt(lo)*npvAt(m)<=0) hi=m; else lo=m; } irr=(lo+hi)/2; }
+  const pb=Y.find(y=>y.cum>=0);
+  return {Y, P, raw0, npv, irr, payback:pb?pb.year:null};
+}
+function renderExplosivesEconomy(panel, slug){
+  let top = window.__xeTop || 'mss';
+  panel.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:14px">${[['mss','Завод МСС'],['bvr','Взрывтехнологии']].map(([k,l])=>`<button class="btn ${top===k?'':'ghost'}" data-xt="${k}" style="padding:7px 16px">${l}</button>`).join('')}</div><div id="xeBody"></div>`;
+  panel.querySelectorAll('[data-xt]').forEach(b=>b.onclick=()=>{ window.__xeTop=b.dataset.xt; renderExplosivesEconomy(panel, slug); });
+  const body = panel.querySelector('#xeBody');
+  if(top==='bvr'){ body.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Экономика Взрывтехнологий</h3><div class="empty">Следующий шаг: доходы и расходы БВР по площадкам Хромтау, Коктас, МНС. Паспорт площадок — во вкладке «Продукт».</div></div>`; return; }
+  renderMssEcon(body, slug);
+}
+function renderMssEcon(body, slug){
+  const DOC = slug+'_mss_model';
+  const S = { doc:null, sub: window.__mssSub || 'pl', yi: window.__mssYi ?? 3, dirty:false };
+  const esc = v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const f0 = v=> v==null||!isFinite(v) ? '—' : Math.round(v).toLocaleString('ru-RU');
+  const f1 = v=> v==null||!isFinite(v) ? '—' : (+v).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const bn = v=> (v/1000).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const pct = v=> v==null||!isFinite(v) ? '—' : Math.round(v*100)+'%';
+  const CARD='background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-width:0';
+  const MONO='font-family:var(--mono);font-variant-numeric:tabular-nums';
+  const INP='width:100%;box-sizing:border-box;padding:5px 7px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:13px;text-align:right';
+  const YEL='background:color-mix(in srgb,#f2c94c 28%,transparent)';
+  const who = ()=>{ try{ return isAdmin()?'Кайрат':((currentProfile&&(currentProfile.name||currentProfile.email))||''); }catch(x){ return ''; } };
+  const D = ()=> mssMerge(S.doc&&S.doc.v);
+  const SUBS=[['inc','Доходы'],['exp','Расходы'],['pl','P&L'],['capex','CAPEX'],['asm','Допущения'],['dir','Справочники']];
+  const kpi = (C,d)=>{ const y=C.Y[3]; const flags=MSS_A.reduce((q,[,it])=>q+it.filter(r=>r[4]).length,0)+MSS_COMP.filter(c=>(d.pr[c[0]]||{}).f).length;
+    const box=(l,v,s)=>`<div style="${CARD};padding:12px 14px"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">${l}</div><div style="${MONO};font-size:22px;font-weight:700;margin:4px 0 2px;white-space:nowrap">${v}</div><div style="font-size:11.5px;color:var(--fg-muted)">${s}</div></div>`;
+    return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
+      ${box('Цена актива', '$'+f1(d.a.price_usd/1e6)+' млн', bn(C.P)+' млрд ₸')}
+      ${box('Выручка 2030', bn(y.revT)+' млрд ₸', f0(y.vt)+' т при полной загрузке')}
+      ${box('EBITDA 2030', bn(y.ebitda)+' млрд ₸', 'рентабельность '+pct(y.margin))}
+      ${box('NPV за 10 лет', bn(C.npv)+' млрд ₸', 'ставка '+f1(d.a.disc)+'%')}
+      ${box('IRR', pct(C.irr), 'без остаточной стоимости')}
+      ${box('Окупаемость', C.payback||'позже 2036', 'первый год с плюсом нарастающим итогом')}
+    </div>${flags?`<div data-goasm style="${CARD};${YEL};padding:9px 14px;margin-bottom:12px;font-size:13px;cursor:pointer">Не подтверждено: ${flags} допущений и цен. Они выделены жёлтым в «Допущениях» и «Справочниках».</div>`:''}`; };
+  const yearChips = ()=>`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${MSS_YEARS.map((y,i)=>`<button class="btn ${S.yi===i?'':'ghost'}" data-yi="${i}" style="padding:4px 10px;font-size:12.5px">${y}</button>`).join('')}</div>`;
+  const table = (rows, opt)=>{ opt=opt||{}; const TH='text-align:right;font-size:12px;color:var(--fg-muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap';
+    return `<div style="${CARD};padding:6px 10px;overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:900px"><tr><th style="${TH};text-align:left">${opt.unit||'млн ₸'}</th>${MSS_YEARS.map(y=>`<th style="${TH}">${y}</th>`).join('')}</tr>
+      ${rows.map(r=>{ if(r.h) return `<tr><td colspan="11" style="padding:10px 8px 4px;font-weight:700;font-size:13px">${r.h}</td></tr>`; const b=r.b?'font-weight:700;background:var(--surface-2)':'';
+        return `<tr><td style="padding:5px 8px;font-size:13px;border-bottom:1px solid var(--border);white-space:nowrap;${b}">${r.l}</td>${r.v.map(v=>`<td style="padding:5px 8px;text-align:right;font-size:13px;border-bottom:1px solid var(--border);${MONO};${b};${v<0?'color:#b4402a':''}">${(r.f||f0)(v)}</td>`).join('')}</tr>`; }).join('')}</table></div>`; };
+  const pick = (C,fn)=>C.Y.map(fn);
+  const incView = (C)=>{ const y=C.Y[S.yi];
+    const ring1=fpRing(MSS_PROD.map(([k,l,c])=>[l,y.rev[k],c,bn(y.rev[k])+' млрд']), bn(y.revT), 'млрд ₸ выручки');
+    const ring2=fpRing(MSS_PROD.map(([k,l,c])=>[l,y.vol[k],c,f0(y.vol[k])+' т']), f0(y.vt), 'тонн ВВ');
+    const prices=`<div style="font-size:13px">${MSS_PROD.map(([k,l,c])=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:7px"></span>${l}</span><b style="${MONO}">${f0(y.price[k])} ₸/кг</b></div>`).join('')}<div style="display:flex;justify-content:space-between;padding:6px 0"><span>Средняя цена</span><b style="${MONO}">${f0(y.avgP)} ₸/кг</b></div><div style="font-size:11.5px;color:var(--fg-muted)">Загрузка ${pct(y.util)}${y.mon<12?', '+y.mon+' мес. продаж':''}</div></div>`;
+    return `${yearChips()}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:12px"><div style="${CARD}"><h3 style="margin:0 0 10px;font-size:15px">Выручка ${y.year}</h3>${ring1}</div><div style="${CARD}"><h3 style="margin:0 0 10px;font-size:15px">Объём ${y.year}</h3>${ring2}</div><div style="${CARD}"><h3 style="margin:0 0 10px;font-size:15px">Цены ${y.year}, без НДС</h3>${prices}</div></div>
+      ${table([{h:'Объём, т'},...MSS_PROD.map(([k,l])=>({l,v:pick(C,y=>y.vol[k])})),{l:'Итого, т',b:1,v:pick(C,y=>y.vt)},{h:'Цена, ₸/кг'},...MSS_PROD.map(([k,l])=>({l,v:pick(C,y=>y.price[k])})),{h:'Выручка, млн ₸'},...MSS_PROD.map(([k,l])=>({l,v:pick(C,y=>y.rev[k])})),{l:'Итого выручка',b:1,v:pick(C,y=>y.revT)},{l:'Итого, $ млн',v:pick(C,y=>y.revT/D().a.fx),f:f1}],{unit:''})}
+      <div style="font-size:12px;color:var(--fg-muted);margin-top:8px">Продажи Взрывтехнологиям входят сюда по той же цене. В консолидации группы они будут внутренними.</div>`; };
+  const expView = (C)=>{ const y=C.Y[S.yi];
+    const ring=fpRing([['Сырьё: наливные',y.raw.bulk,'#c4621a',bn(y.raw.bulk)],['Сырьё: патроны',y.raw.patr,'#2f6fd0',bn(y.raw.patr)],['Сырьё: ANFO',y.raw.anfo,'#2f7a4f',bn(y.raw.anfo)],['Доставка',y.trans,'#8a5cc4',bn(y.trans)],['ФОТ',y.fot,'#a8957f',bn(y.fot)],['Прочие постоянные',y.fixed-y.fot,'#6b7785',bn(y.fixed-y.fot)]], bn(y.rawTot+y.trans+y.fixed), 'млрд ₸ расходов');
+    const tile=(l,v,s,hl)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px${hl?';font-weight:700':''}"><span>${l}</span><span style="${MONO}">${v}<span style="color:var(--fg-muted);font-weight:400"> ${s||''}</span></span></div>`;
+    const perT=`${MSS_PROD.map(([k,l])=>tile('Сырьё: '+l.toLowerCase(), f0(y.rawT[k]), '₸/кг')).join('')}${tile('Доставка', f0(y.transT), '₸/кг')}${tile('Полная себестоимость', f0(y.costT), '₸/кг',1)}${tile('Средняя цена', f0(y.avgP), '₸/кг',1)}`;
+    return `${yearChips()}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:12px"><div style="${CARD}"><h3 style="margin:0 0 10px;font-size:15px">Расходы ${y.year}, млрд ₸</h3>${ring}</div><div style="${CARD}"><h3 style="margin:0 0 6px;font-size:15px">На 1 кг продукции, ${y.year}</h3>${perT}<div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Машин для доставки нужно ${y.need}, в активе ${D().a.units0}</div></div></div>
+      ${table([{h:'Сырьё'},...MSS_PROD.map(([k,l])=>({l,v:pick(C,y=>y.raw[k])})),{l:'Итого сырьё',b:1,v:pick(C,y=>y.rawTot)},{h:'Доставка своими танкерами'},{l:'Топливо',v:pick(C,y=>y.tFuel)},{l:'Водители',v:pick(C,y=>y.tDrv)},{l:'Обслуживание машин',v:pick(C,y=>y.tMnt)},{l:'Итого доставка',b:1,v:pick(C,y=>y.trans)},{l:'Машин нужно, ед.',v:pick(C,y=>y.need)},{h:'Постоянные'},{l:'ФОТ завода',v:pick(C,y=>y.fotPlant)},{l:'ФОТ администрации',v:pick(C,y=>y.fotAdm)},{l:'Котельная',v:pick(C,y=>y.boiler)},{l:'Охрана, энергия, обслуживание, питание, прочее',v:pick(C,y=>y.other)},{l:'Страхование',v:pick(C,y=>y.insur)},{l:'Налог на имущество',v:pick(C,y=>y.ptax)},{l:'Итого постоянные',b:1,v:pick(C,y=>y.fixed)},{l:'Всего расходы',b:1,v:pick(C,y=>y.rawTot+y.trans+y.fixed)}])}`; };
+  const plView = (C)=>{ const mx=Math.max(...C.Y.map(y=>Math.abs(y.cum)))||1;
+    const bars=`<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 10px;font-size:15px">Денежный поток нарастающим итогом, млрд ₸</h3><div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;align-items:end;height:150px">${C.Y.map(y=>{ const h=Math.round(Math.abs(y.cum)/mx*120); return `<div style="display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:150px"><div style="font-size:11px;${MONO};margin-bottom:3px;${y.cum<0?'color:#b4402a':''}">${bn(y.cum)}</div><div style="width:100%;max-width:44px;height:${Math.max(2,h)}px;border-radius:4px 4px 0 0;background:${y.cum<0?'#b4402a':'var(--accent)'}"></div></div>`; }).join('')}</div><div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:4px">${C.Y.map(y=>`<div style="text-align:center;font-size:11.5px;color:var(--fg-muted)">${y.year}</div>`).join('')}</div></div>`;
+    return bars+table([{l:'Выручка',b:1,v:pick(C,y=>y.revT)},{l:'Сырьё',v:pick(C,y=>-y.rawTot)},{l:'Доставка',v:pick(C,y=>-y.trans)},{l:'Постоянные расходы',v:pick(C,y=>-y.fixed)},{l:'EBITDA',b:1,v:pick(C,y=>y.ebitda)},{l:'Рентабельность EBITDA',v:pick(C,y=>y.margin),f:pct},{l:'Амортизация',v:pick(C,y=>-y.dep)},{l:'Прибыль до налога',v:pick(C,y=>y.ebit)},{l:'КПН',v:pick(C,y=>-y.tax)},{l:'Чистая прибыль',b:1,v:pick(C,y=>y.np)},{h:'Денежный поток'},{l:'Чистая прибыль + амортизация',v:pick(C,y=>y.np+y.dep)},{l:'Оборотный капитал',v:pick(C,y=>-y.dwc)},{l:'CAPEX',v:pick(C,y=>-y.capex)},{l:'Свободный денежный поток',b:1,v:pick(C,y=>y.fcf)},{l:'Нарастающим итогом',v:pick(C,y=>y.cum)}]); };
+  const capexView = (C)=>{ const d=D(), a=k=>+d.a[k]||0, P=C.P; const veh=C.Y.reduce((q,y)=>q+y.cxVeh,0), mc=C.Y.reduce((q,y)=>q+y.cxM,0);
+    const ring=fpRing([['Земля 24 га',P*a('sh_land')/100,'#a8957f',bn(P*a('sh_land')/100)],['Здания и сооружения',P*a('sh_bld')/100,'#c4621a',bn(P*a('sh_bld')/100)],['Оборудование',P*a('sh_eq')/100,'#2f6fd0',bn(P*a('sh_eq')/100)],['Транспорт в активе',P*a('sh_veh')/100,'#2f7a4f',bn(P*a('sh_veh')/100)],['Докупить машины',veh,'#8a5cc4',bn(veh)],['Поддерживающий капекс',mc,'#6b7785',bn(mc)]], bn(P+veh+mc), 'млрд ₸ за 10 лет');
+    const last=C.Y[C.Y.length-1];
+    return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:12px"><div style="${CARD}"><h3 style="margin:0 0 10px;font-size:15px">Вложения за 10 лет</h3>${ring}</div><div style="${CARD};font-size:13px;line-height:1.5"><h3 style="margin:0 0 8px;font-size:15px">Что входит</h3>
+      <div><b>Актив за $${f1(a('price_usd')/1e6)} млн</b>: земля 24 га, завод и всё оборудование, кроме зарядных машин. Пусконаладка, испытания и подтверждение 40 тыс. т — за продавцом.</div>
+      <div style="margin-top:8px"><b>Машины для доставки</b>: на полную загрузку нужно ${C.Y[3].need}, в активе ${a('units0')}. Докупаем ${last.extra} шт. по ${f0(a('unit_cost'))} млн ₸.</div>
+      <div style="margin-top:8px"><b>Не входит</b>: зарядные машины — они в капитализации Взрывтехнологий.</div>
+      <div style="margin-top:8px;color:var(--fg-muted)">Доли цены по земле, зданиям и оборудованию — до оценки, меняются в «Допущениях».</div></div></div>
+      ${table([{l:'Покупка завода',v:pick(C,y=>y.cxPlant)},{l:'Машины для доставки, шт.',v:pick(C,y=>y.buy)},{l:'Машины для доставки',v:pick(C,y=>y.cxVeh)},{l:'Поддерживающий капекс',v:pick(C,y=>y.cxM)},{l:'Итого CAPEX',b:1,v:pick(C,y=>y.capex)},{l:'Изменение оборотного капитала',v:pick(C,y=>y.dwc)}])}`; };
+  const asmView = (d)=>{ const inp=(k,v,fl)=>`<input data-ak="${k}" value="${esc(v)}" inputmode="decimal" style="${INP};${fl?YEL:''}">`;
+    const groups=MSS_A.map(([g,it])=>`<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">${g}</h3>${it.map(([k,l,u,,fl,src])=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 120px 70px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:13px">${l}${src?`<div style="font-size:11.5px;color:var(--fg-muted)">${esc(src)}</div>`:''}</div>${inp(k,d.a[k],fl)}<div style="font-size:12px;color:var(--fg-muted)">${u}</div></div>`).join('')}${g==='Структура выпуска'?`<div style="font-size:12px;margin-top:6px;color:${Math.abs(d.a.mix_bulk+d.a.mix_patr+d.a.mix_anfo-100)>0.01?'#b4402a':'var(--fg-muted)'}">Сумма долей: ${f1(+d.a.mix_bulk+ +d.a.mix_patr+ +d.a.mix_anfo)}%</div>`:''}</div>`).join('');
+    const util=`<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">Загрузка мощности по годам, %</h3><div style="display:grid;grid-template-columns:repeat(10,minmax(56px,1fr));gap:6px;overflow-x:auto">${MSS_YEARS.map((y,i)=>`<div><div style="font-size:11.5px;color:var(--fg-muted);text-align:center">${y}</div><input data-ui="${i}" value="${esc(d.util[i])}" style="${INP};${YEL};text-align:center"></div>`).join('')}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Рабочая рампа до подтверждения спроса</div></div>`;
+    const sums=[0,1,2].map(j=>Object.keys(d.rc).reduce((q,k)=>q+(+d.rc[k][j]||0),0));
+    const rcp=`<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 4px;font-size:15px">Рецептуры, кг на 1 т продукции</h3><div style="font-size:12px;color:var(--fg-muted);margin-bottom:8px">Из старой модели МСС. Цены компонентов — в «Справочниках».</div><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:560px"><tr><th style="text-align:left;font-size:12px;color:var(--fg-muted);padding:5px">Компонент</th>${['Наливные','Патроны','ANFO'].map(x=>`<th style="font-size:12px;color:var(--fg-muted);padding:5px;text-align:right">${x}</th>`).join('')}</tr>
+      ${MSS_COMP.filter(c=>d.rc[c[0]]).map(([k,l])=>`<tr><td style="padding:4px 5px;font-size:13px;border-top:1px solid var(--border)">${l}</td>${[0,1,2].map(j=>`<td style="padding:4px 5px;border-top:1px solid var(--border)"><input data-rk="${k}" data-rj="${j}" value="${esc(d.rc[k][j])}" style="${INP}"></td>`).join('')}</tr>`).join('')}
+      <tr><td style="padding:6px 5px;font-weight:700;font-size:13px">Итого</td>${sums.map(s=>`<td style="padding:6px 5px;text-align:right;font-weight:700;${MONO};${Math.abs(s-1000)>0.5?'color:#b4402a':''}">${f1(s)}</td>`).join('')}</tr></table></div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:4px">В сумме должно быть 1 000 кг. Упаковка патронов пока не учтена.</div></div>`;
+    return `<div style="${CARD};margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:13px">Жёлтым — не подтверждено. После правок нажми «Сохранить», расчёт обновится на всех страницах.</div><button class="btn" data-save>Сохранить</button></div>${util}${groups}${rcp}`; };
+  const dirView = (d, C)=>{ const TH='font-size:12px;color:var(--fg-muted);padding:6px;font-weight:600;border-bottom:1px solid var(--border)';
+    const rows=MSS_COMP.map(([k,l])=>{ const p=d.pr[k]||{}; return `<tr><td style="padding:6px;font-size:13px;border-bottom:1px solid var(--border)">${l}</td><td style="padding:4px 6px;border-bottom:1px solid var(--border);width:120px"><input data-pk="${k}" value="${esc(p.p)}" style="${INP};${p.f?YEL:''}"></td><td style="padding:4px 6px;border-bottom:1px solid var(--border)"><input data-ps="${k}" value="${esc(p.src)}" style="${INP};text-align:left;font-size:12px"></td><td style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:center"><input type="checkbox" data-pf="${k}" ${p.f?'':'checked'} title="Подтверждено"></td></tr>`; }).join('');
+    const raw=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">${MSS_PROD.map(([k,l,c])=>`<div style="${CARD};border-left:4px solid ${c}"><div style="font-size:12px;color:var(--fg-muted);font-weight:600">Сырьё на 1 кг: ${l.toLowerCase()}</div><div style="${MONO};font-size:22px;font-weight:700;margin-top:4px">${f0(C.raw0[k])} ₸</div><div style="font-size:11.5px;color:var(--fg-muted)">цена продажи ${f0(d.a['p_'+k])} ₸/кг</div></div>`).join('')}</div>`;
+    return `<div style="${CARD};margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:13px">Цены сырья 2027 года, ₸/кг без НДС. Галочка — цена подтверждена.</div><button class="btn" data-save>Сохранить</button></div>${raw}
+      <div style="${CARD};margin-bottom:12px;overflow-x:auto"><h3 style="margin:0 0 8px;font-size:15px">Сырьё и материалы</h3><table style="border-collapse:collapse;width:100%;min-width:640px"><tr><th style="${TH};text-align:left">Компонент</th><th style="${TH};text-align:right">₸/кг</th><th style="${TH};text-align:left">Источник</th><th style="${TH}">Подтв.</th></tr>${rows}
+      <tr><td style="padding:6px;font-size:13px">Курс, ₸ за $</td><td style="padding:4px 6px;width:120px"><input data-ak="fx" value="${esc(d.a.fx)}" style="${INP}"></td><td style="padding:6px;font-size:12px;color:var(--fg-muted)">Ориентир НБ РК, декабрь 2026</td><td></td></tr></table></div>
+      <div style="${CARD}"><h3 style="margin:0 0 8px;font-size:15px">Ориентиры рынка</h3>${MSS_MARKET.map(([l,v,s])=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px"><div>${l}<div style="font-size:11.5px;color:var(--fg-muted)">${s}</div></div><b style="${MONO};white-space:nowrap">${v}</b></div>`).join('')}</div>`; };
+  const collect = ()=>{ const d=D(); const v={a:Object.assign({},d.a), util:d.util.slice(), pr:JSON.parse(JSON.stringify(d.pr)), rc:JSON.parse(JSON.stringify(d.rc))};
+    const n=s=>{ const x=parseFloat(String(s).replace(/\s/g,'').replace(',','.')); return isFinite(x)?x:0; };
+    body.querySelectorAll('[data-ak]').forEach(i=>v.a[i.dataset.ak]=n(i.value));
+    body.querySelectorAll('[data-ui]').forEach(i=>v.util[+i.dataset.ui]=n(i.value));
+    body.querySelectorAll('[data-rk]').forEach(i=>v.rc[i.dataset.rk][+i.dataset.rj]=n(i.value));
+    body.querySelectorAll('[data-pk]').forEach(i=>v.pr[i.dataset.pk].p=n(i.value));
+    body.querySelectorAll('[data-ps]').forEach(i=>v.pr[i.dataset.ps].src=i.value.trim());
+    body.querySelectorAll('[data-pf]').forEach(i=>v.pr[i.dataset.pf].f=i.checked?0:1);
+    return v; };
+  const draw = ()=>{ if(!body.isConnected) return; const d=D(), C=mssCalc(d);
+    const nav=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${SUBS.map(([k,l])=>`<button class="btn ghost" data-sub="${k}" style="padding:6px 14px;${S.sub===k?'border-color:var(--accent);color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}<span style="margin-left:auto;font-size:12px;color:var(--fg-muted);align-self:center">${S.doc&&S.doc.ts?'обновлено '+new Date(S.doc.ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(S.doc.by?' · '+esc(S.doc.by):''):'модель v1 от 16.12.2026'} · млн ₸ без НДС</span></div>`;
+    const v = S.sub==='inc'?incView(C):S.sub==='exp'?expView(C):S.sub==='capex'?capexView(C):S.sub==='asm'?asmView(d):S.sub==='dir'?dirView(d,C):plView(C);
+    body.innerHTML = `<div style="max-width:1320px">${kpi(C,d)}${nav}${v}</div>`;
+    body.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{ S.sub=window.__mssSub=b.dataset.sub; draw(); });
+    body.querySelectorAll('[data-yi]').forEach(b=>b.onclick=()=>{ S.yi=window.__mssYi=+b.dataset.yi; draw(); });
+    const g=body.querySelector('[data-goasm]'); if(g) g.onclick=()=>{ S.sub=window.__mssSub='asm'; draw(); };
+    body.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{ S.dirty=true; }));
+    body.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{ const v=collect(); S.doc={v, ts:Date.now(), by:who()}; S.dirty=false; draw();
+      db.collection('dash_assumptions').doc(DOC).set({ direction:slug, kind:'mss_model', v, by:who(), ts:Date.now() }).catch(e=>alert('Не удалось сохранить: '+(e&&e.message||e))); });
+  };
+  draw();
+  unsubs['mssmodel']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(snap=>{ const x=snap.docs.find(q=>q.id===DOC); if(x) S.doc=x.data(); if(!S.dirty) draw(); }, ()=>{});
 }
 function renderExplosivesEcon(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
