@@ -7172,6 +7172,8 @@ const MSS_A = [
   ['fx_bldm','Обслуживание зданий','млн ₸',21,0,'Старая модель'],
   ['fx_food','Питание персонала','млн ₸',63,0,'Старая модель'],
   ['fx_other','Прочие административные','млн ₸',89,0,'Старая модель'],
+  ['fx_acc','Бухгалтерия на аутсорсе','млн ₸',6,1,'Оценка 400–600 тыс. ₸ в месяц; главбух и бухгалтер убраны из штата'],
+  ['fx_it','ИТ на аутсорсе','млн ₸',2.4,1,'Оценка 200 тыс. ₸ в месяц'],
   ['fx_office','Аренда офиса в Астане','млн ₸',0,1,'Убрано, в старой модели 134'],
   ['fx_land','Земля: налог и платежи','млн ₸',0.5,0,'Старая модель'],
   ['fx_g','Рост постоянных расходов в год','%',4,0,'Старая модель'],
@@ -7195,10 +7197,10 @@ const MSS_A = [
   ['disc','Ставка дисконтирования','%',15,1,''] ]]
 ];
 const MSS_UTIL = [25,50,75,100,100,100,100,100,100,100];
-// Штатное расписание завода согласовано с Кайратом 16.12.2026 (одна смена, три линии); администрация — старая модель МСС; зарплаты начисленные в месяц — оценка по рынку РК 2026–27, подтвердить
-const MSS_STAFF = { plant:[['Операторы (по одному на линию)',3,450000],['Мастер смены (подменяет оператора)',1,650000],['Лаборант',1,400000],['Наладчик',1,450000],['Электрик-КИПовец',1,450000],['Работники склада (сырьё и склад ВМ)',2,350000],['Водитель погрузчика',1,350000],['Упаковщики',2,350000,1]],
- adm:[['Генеральный директор',1,2500000],['Заместитель генерального директора',1,1800000],['Директор завода',1,1500000],['Главный бухгалтер',1,900000],['Бухгалтер',1,500000],['Начальник отдела снабжения',1,900000],['Специалист по снабжению',1,500000],['Директор по маркетингу',1,1200000],['Продажи и маркетинг',1,700000],['ИТ и техника безопасности',1,600000],['Инженер-химик',1,800000],['Инженер-электрик',1,600000],['Инженер-механик',1,600000]] };
-const MSS_FXK=['fx_guard','fx_power','fx_eqm','fx_bldm','fx_food','fx_other','fx_office','fx_land'];
+// Штатное расписание завода согласовано с Кайратом 16.12.2026 (одна смена, три линии); администрация согласована 16.12.2026 (5 чел., бухгалтерия и ИТ на аутсорсе); зарплаты начисленные в месяц — оценка по рынку РК 2026–27, подтвердить
+const MSS_STAFF = { plant:[['Операторы (по одному на линию)',3,450000],['Мастер смены (подменяет оператора)',1,650000],['Лаборант',1,400000],['Наладчик',1,450000],['Электрик-КИПовец',1,450000],['Работники склада (сырьё и склад ВМ)',2,350000],['Водитель погрузчика',1,350000],['Упаковщики',2,350000,1],['Инженер-технолог (химик), руководит лабораторией',1,800000]],
+ adm:[['Генеральный директор',1,2500000],['Начальник отдела снабжения',1,900000],['Маркетолог',1,700000],['Менеджер по продажам',1,700000],['Инженер по промышленной безопасности и охране труда',1,600000]] };
+const MSS_FXK=['fx_guard','fx_power','fx_eqm','fx_bldm','fx_food','fx_other','fx_acc','fx_it','fx_office','fx_land'];
 function mssLab(k){ for(const [,it] of MSS_A){ const r=it.find(x=>x[0]===k); if(r) return [r[1],r[5]||'',r[2]]; } return [k,'','']; }
 function mssEmpCost(g){ try{ if(typeof hrPayCost==='function') return hrPayCost(+g||0,'gross'); }catch(e){} return (+g||0)*1.12; }
 function mssStaffN(x,first){ return first&&x.n27!=null&&x.n27!==''?+x.n27:(+x.n||0); }
@@ -7240,7 +7242,7 @@ function mssCalc(D){
   const Y=[]; let extraPrev=0, cum=0;
   const dBld=P*pc('sh_bld')/(a('life_bld')||1), dEq=P*pc('sh_eq')/(a('life_eq')||1);
   const st0={plant:mssStaffYear(D.staff.plant), adm:mssStaffYear(D.staff.adm)}, st27={plant:mssStaffYear(D.staff.plant,true), adm:mssStaffYear(D.staff.adm,true)};
-  const FXK=['fx_guard','fx_power','fx_eqm','fx_bldm','fx_food','fx_other','fx_office','fx_land'];
+  const FXK=MSS_FXK;
   for(let i=0;i<N;i++){
     const y={year:MSS_YEARS[i]}; const mon=i?12:a('months27'), fm=i?12:a('fixm27'), u=(+D.util[i]||0)/100;
     y.mon=mon; y.util=u; y.vol={}; y.price={}; y.rev={}; y.rawT={}; y.raw={};
@@ -7387,7 +7389,7 @@ function renderMssEcon(body, slug){
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 140px 120px 32px;gap:6px;font-size:11.5px;color:var(--fg-muted);padding:0 0 4px"><span>Должность</span><span style="text-align:right">Чел.</span><span style="text-align:right">В 2027</span><span style="text-align:right">Начислено в мес., ₸</span><span style="text-align:right">С налогами, ₸</span><span></span></div>
       ${L.map((x,j)=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 140px 120px 32px;gap:6px;align-items:center;margin-bottom:4px"><input data-sr="${grp}" data-sj="${j}" data-sf="r" value="${esc(x.r)}" style="${INP};text-align:left"><input data-sr="${grp}" data-sj="${j}" data-sf="n" value="${esc(x.n)}" style="${INP}"><input data-sr="${grp}" data-sj="${j}" data-sf="n27" value="${esc(x.n27??'')}" placeholder="—" title="Если в 2027 году людей меньше. Пусто — как в «Чел.»" style="${INP}"><input data-sr="${grp}" data-sj="${j}" data-sf="g" value="${esc(x.g)}" style="${INP};${YEL}"><span style="${MONO};font-size:12.5px;text-align:right">${f0(mssEmpCost(x.g))}</span><button class="btn ghost" data-sdel="${grp}" data-sj="${j}" style="padding:2px 6px" title="Удалить">✕</button></div>`).join('')}
       <button class="btn ghost" data-sadd="${grp}" style="padding:4px 10px;font-size:12.5px;margin-top:4px">+ Должность</button></div>`; };
-    return `<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 4px;font-size:15px">Штатное расписание</h3><div style="font-size:12px;color:var(--fg-muted);margin-bottom:10px">Завод — согласовано 16.12.2026: одна смена, три линии, мастер подменяет оператора. Администрация — из старой модели, разбираем следующей. Зарплаты — оценка по рынку РК 2026–27, подтвердить. «В 2027» — если в первый год людей меньше. ФОТ в «Расходах» считается отсюда.</div>${blk('plant','Завод')}${blk('adm','Администрация')}</div>`; };
+    return `<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 4px;font-size:15px">Штатное расписание</h3><div style="font-size:12px;color:var(--fg-muted);margin-bottom:10px">Завод — согласовано 16.12.2026: одна смена, три линии, мастер подменяет оператора. Администрация — согласовано 16.12.2026: 5 человек, бухгалтерия и ИТ на аутсорсе (в постоянных расходах). Зарплаты — оценка по рынку РК 2026–27, подтвердить. «В 2027» — если в первый год людей меньше. ФОТ в «Расходах» считается отсюда.</div>${blk('plant','Завод')}${blk('adm','Администрация')}</div>`; };
   const asmView = (d)=>{ const inp=(k,v,fl)=>`<input data-ak="${k}" value="${esc(v)}" inputmode="decimal" style="${INP};${fl?YEL:''}">`;
     const groups=MSS_A.map(([g,it])=>`<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">${g}</h3>${it.map(([k,l,u,,fl,src])=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 120px 70px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:13px">${l}${src?`<div style="font-size:11.5px;color:var(--fg-muted)">${esc(src)}</div>`:''}</div>${inp(k,d.a[k],fl)}<div style="font-size:12px;color:var(--fg-muted)">${u}</div></div>`).join('')}${g==='Структура выпуска'?`<div style="font-size:12px;margin-top:6px;color:${Math.abs(d.a.mix_bulk+d.a.mix_patr+d.a.mix_anfo-100)>0.01?'#b4402a':'var(--fg-muted)'}">Сумма долей: ${f1(+d.a.mix_bulk+ +d.a.mix_patr+ +d.a.mix_anfo)}%</div>`:''}</div>`).join('');
     const util=`<div style="${CARD};margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">Загрузка мощности по годам, %</h3><div style="display:grid;grid-template-columns:repeat(10,minmax(56px,1fr));gap:6px;overflow-x:auto">${MSS_YEARS.map((y,i)=>`<div><div style="font-size:11.5px;color:var(--fg-muted);text-align:center">${y}</div><input data-ui="${i}" value="${esc(d.util[i])}" style="${INP};${YEL};text-align:center"></div>`).join('')}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:6px">Рабочая рампа до подтверждения спроса</div></div>`;
