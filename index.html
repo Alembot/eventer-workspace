@@ -9680,7 +9680,9 @@ function renderAfishaProduct(panel, slug){
         ${mt('ready','Готовы к показу',pp(E.ready+P.ready,E.n+P.n),`события ${p_(rdy).ev} · места ${p_(rdy).pl}`,pc(E.ready+P.ready,E.n+P.n))}
         ${mt('act','Актуальность',pp(E.fresh+P.fresh,E.n+P.n),`события ${p_(act).ev} · места ${p_(act).pl}`,pc(E.fresh+P.fresh,E.n+P.n))}
       </div>`;
-    return `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">${[['aa','Алматы и Астана'],['kz','KZ'],['uae','Дубай и Абу-Даби'],['all','World']].map(([k,l])=>`<button class="btn ghost" data-sc="${k}" style="padding:4px 12px;${scope===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}<span style="font-size:11.5px;color:var(--fg-muted);margin-left:6px">Места по городам: ${Object.entries(cityN).map(([c,n])=>c+' '+fm(n)).join(' · ')||'—'}</span></div>
+    const RT=window.__afpRegTot, RG=[['aa','Алматы и Астана'],['kz','KZ (весь Казахстан)'],['uae','Дубай и Абу-Даби'],['all','World']];
+    const regTbl=`<table style="border-collapse:collapse;font-size:12.5px;margin-bottom:10px;min-width:420px"><tr style="color:var(--fg-muted)"><th style="text-align:left;padding:4px 10px 4px 0">Регион</th><th style="text-align:right;padding:4px 10px">Места</th><th style="text-align:right;padding:4px 10px">События</th><th style="text-align:right;padding:4px 10px">Участники</th><th style="text-align:right;padding:4px 0 4px 10px">Итого карточек</th></tr>${RG.map(([k,l])=>{ const r=RT&&RT[k]; const c=v=>r?fm(v):'…'; return `<tr data-sc="${k}" style="border-top:1px solid var(--border);cursor:pointer;${scope===k?'font-weight:600':''}"><td style="padding:4px 10px 4px 0">${l}</td><td style="text-align:right;padding:4px 10px">${c(r&&r.pl)}</td><td style="text-align:right;padding:4px 10px">${c(r&&r.ev)}</td><td style="text-align:right;padding:4px 10px">${c(r&&r.sb)}</td><td style="text-align:right;padding:4px 0 4px 10px;font-weight:700">${c(r&&(r.pl+r.ev+r.sb))}</td></tr>`; }).join('')}</table>`;
+    return regTbl+`<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">${[['aa','Алматы и Астана'],['kz','KZ'],['uae','Дубай и Абу-Даби'],['all','World']].map(([k,l])=>`<button class="btn ghost" data-sc="${k}" style="padding:4px 12px;${scope===k?'border-color:var(--accent);font-weight:600':''}">${l}</button>`).join('')}<span style="font-size:11.5px;color:var(--fg-muted);margin-left:6px">Места по городам: ${Object.entries(cityN).map(([c,n])=>c+' '+fm(n)).join(' · ')||'—'}</span></div>
       ${mob}<div class="afp-desk">
       <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px">
         ${ring('cards','Карточек базы',donut(),{ev:fm(E.n),pl:fm(P.n),sb:fm(S.n)},'площадки считаем один раз — как место')}
@@ -9904,6 +9906,7 @@ function renderAfishaProduct(panel, slug){
     const EMPTY_SB={n:0,who:0,does:0,where:0,terms:0,value:0,ready:0,fresh:0,clean:0,sg_total:0,sg_in:0,almaty:0,astana:0};
     Promise.all([rpcAt(AFL_URL,AFL_KEY,'workspace_db_stats',{p_scope:scope}), rpcAt(AFL_URL,AFL_KEY,'workspace_subjects_stats',{p_scope:scope}).catch(()=>null), rpcAt(AFL_URL,AFL_KEY,'workspace_org_venues',{p_scope:scope}).catch(()=>null)])
       .then(([L,SB,OV])=>{ st=Object.assign({},L,{subjects:SB||EMPTY_SB, sbErr:!SB, org:OV}); if(sub==='db') draw(); }).catch(e=>{ err=e.message||String(e); if(sub==='db') draw(); }); };
+  if(!window.__afpRegTot) Promise.all(['aa','kz','uae','all'].map(k=>Promise.all([rpcAt(AFL_URL,AFL_KEY,'workspace_db_stats',{p_scope:k}),rpcAt(AFL_URL,AFL_KEY,'workspace_subjects_stats',{p_scope:k}).catch(()=>null)]).then(([d,sb])=>[k,{pl:+((d&&d.places&&d.places.n)||0),ev:+((d&&d.events&&d.events.n)||0),sb:+((sb&&sb.n)||0)}]))).then(L=>{ window.__afpRegTot=Object.fromEntries(L); if(sub==='db') draw(); }).catch(()=>{});
   loadStats(); rpcAt(AFL_URL,AFL_KEY,'workspace_statgov_counts').then(j=>{ SGC=j||{}; }).catch(()=>{ SGC={}; });
   unsubs['afp_s']=db.collection('product_sources').where('direction','==',slug).onSnapshot(sn=>{ SRC=sn.docs.map(d=>d.data()).sort((a,b)=>(a.no||99)-(b.no||99)); if(sub==='src') draw(); },()=>{});
   rpcAt(AFL_URL,AFL_KEY,'workspace_sources_stats').then(j=>{ LIVE=j||[]; if(sub==='src') draw(); }).catch(()=>{ LIVE=[]; });
@@ -10944,7 +10947,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612172125';
+const APP_VERSION = '202612172135';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
