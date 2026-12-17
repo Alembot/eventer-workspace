@@ -591,6 +591,14 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 #mobileNav button{flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;color:var(--rail-fg-dim);cursor:pointer;font:inherit;border-radius:10px}
 #mobileNav button.active{color:var(--rail-fg)}
 #mobileNav .nv-label{font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mnMode{display:none}
+@media (max-width:760px){
+  #mnMode{display:flex;align-items:center;justify-content:center;position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:12px;z-index:45;width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--fg);box-shadow:0 2px 8px #0002;padding:0;cursor:pointer}
+  #mnMode.adm::after{content:"";position:absolute;top:1px;right:1px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  #mobileNav button.mid{flex:1.15}
+  #mobileNav button.mid .orb{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-top:-14px;border-radius:50%;background:var(--accent,#e8402f);color:#fff;box-shadow:0 4px 14px #0006}
+  .main{padding-top:52px}
+}
 .sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:49;display:flex;align-items:flex-end}
 .sheet-backdrop[hidden]{display:none}
 .bottom-sheet{width:100%;max-height:72vh;background:var(--rail-bg);border-radius:20px 20px 0 0;display:flex;flex-direction:column;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
@@ -649,6 +657,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 </style>
 
 <div class="app" id="appRoot" style="display:none">
+  <button id="mnMode" data-nv="mode" aria-label="Аккаунт и админ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6.5 7-6.5s7 2.9 7 6.5"/></svg><span id="mnModeLabel" hidden></span></button>
   <nav class="rail">
     <div class="rail-brand" id="railBrand" style="cursor:pointer" title="Главная">
       <div class="name">Eventer Workspace</div>
@@ -660,18 +669,11 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 
 <div id="mobileNav">
   <div class="nv-row">
-    <button id="mnHome" data-nv="home">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
-      <span class="nv-label">Главная</span>
-    </button>
-    <button id="mnDir" data-nv="dir">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 7l2-3h5l2 3"/></svg>
-      <span class="nv-label" id="mnDirLabel">Направление</span>
-    </button>
-    <button id="mnMode" data-nv="mode">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6.5 7-6.5s7 2.9 7 6.5"/></svg>
-      <span class="nv-label" id="mnModeLabel">Режим</span>
-    </button>
+    <button id="mnMsg" data-nv="msg"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg><span class="nv-label">Сообщения</span></button>
+    <button id="mnTasks" data-nv="tasks"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="nv-label">Задачи</span></button>
+    <button id="mnNew" data-nv="new" class="mid"><span class="orb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="nv-label">Создать</span></button>
+    <button id="mnCal" data-nv="cal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="nv-label">Календарь</span></button>
+    <button id="mnDir" data-nv="dir"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 7l2-3h5l2 3"/></svg><span class="nv-label" id="mnDirLabel">Направления</span></button>
   </div>
 </div>
 
@@ -10543,19 +10545,29 @@ function closeSheets(){
   document.getElementById('dirSheetBackdrop').hidden = true;
   document.getElementById('modeSheetBackdrop').hidden = true;
 }
+function mnDirSlug(){
+  const e = employeeDirection(); if(e) return e;
+  if(DIRECTIONS.find(d=>d.slug===state.dir)) return state.dir;
+  let l = null; try{ l = localStorage.getItem('mnLastDir'); }catch(_){}
+  if(l && DIRECTIONS.find(d=>d.slug===l)) return l;
+  return (ACTIVE_DIRECTIONS[0]||DIRECTIONS[0]).slug;
+}
+function mnGo(tab){ closeSheets(); document.querySelectorAll('.home-cmenu').forEach(x=>x.remove()); location.hash = '#'+mnDirSlug()+'/'+tab; }
 function initMobileNav(){
   if(mobileNavInited) return; mobileNavInited = true;
-  document.getElementById('mnHome').addEventListener('click', ()=>{ closeSheets(); location.hash = '#home'; });
-  document.getElementById('mnDir').addEventListener('click', ()=>{
-    const willOpen = document.getElementById('dirSheetBackdrop').hidden;
+  const sheet = id=>{ const el=document.getElementById(id); const open=el.hidden; closeSheets(); el.hidden=!open; };
+  document.getElementById('mnMsg').addEventListener('click', ()=>mnGo('messages'));
+  document.getElementById('mnTasks').addEventListener('click', ()=>mnGo('tasks'));
+  document.getElementById('mnCal').addEventListener('click', ()=>mnGo('calendar'));
+  document.getElementById('mnNew').addEventListener('click', ()=>{
     closeSheets();
-    document.getElementById('dirSheetBackdrop').hidden = !willOpen;
+    const open = ()=>{ const b = document.getElementById('homeCreate'); if(b) b.click(); };
+    if(state.dir==='home' && document.getElementById('homeCreate')){ open(); return; }
+    location.hash = '#home';
+    let n = 0; const t = setInterval(()=>{ if(document.getElementById('homeCreate') || ++n>30){ clearInterval(t); open(); } }, 150);
   });
-  document.getElementById('mnMode').addEventListener('click', ()=>{
-    const willOpen = document.getElementById('modeSheetBackdrop').hidden;
-    closeSheets();
-    document.getElementById('modeSheetBackdrop').hidden = !willOpen;
-  });
+  document.getElementById('mnDir').addEventListener('click', ()=>sheet('dirSheetBackdrop'));
+  document.getElementById('mnMode').addEventListener('click', ()=>sheet('modeSheetBackdrop'));
   document.getElementById('dirSheetBackdrop').addEventListener('click', e=>{ if(e.target.id==='dirSheetBackdrop') closeSheets(); });
   document.getElementById('modeSheetBackdrop').addEventListener('click', e=>{ if(e.target.id==='modeSheetBackdrop') closeSheets(); });
 }
@@ -10568,14 +10580,22 @@ function renderMobileNav(){
   if(!mnDirLabel) return;
   const empDir = employeeDirection();
   const curDir = DIRECTIONS.find(d=>d.slug===(empDir||state.dir));
-  mnDirLabel.textContent = curDir ? curDir.name : 'Направление';
-  document.getElementById('mnHome').classList.toggle('active', state.dir==='home');
-  document.getElementById('mnDir').classList.toggle('active', !!curDir);
+  mnDirLabel.textContent = 'Направления';
+  if(curDir){ try{ localStorage.setItem('mnLastDir', curDir.slug); }catch(_){} }
+  const inDir = !!DIRECTIONS.find(d=>d.slug===state.dir) || !!empDir;
+  const tb = state.tab;
+  document.getElementById('mnMsg').classList.toggle('active', inDir && tb==='messages');
+  document.getElementById('mnTasks').classList.toggle('active', inDir && (tb==='tasks'||tb==='home'));
+  document.getElementById('mnCal').classList.toggle('active', inDir && tb==='calendar');
+  document.getElementById('mnNew').classList.toggle('active', state.dir==='home');
+  document.getElementById('mnDir').classList.toggle('active', inDir && !['messages','tasks','home','calendar'].includes(tb));
+  document.getElementById('mnMode').classList.toggle('adm', isRealAdmin());
   document.getElementById('mnModeLabel').textContent = viewAsDirection ? directorTitle(viewAsDirection) : (isRealAdmin()?'Админ':'Я');
 
   const dirsToShow = empDir ? DIRECTIONS.filter(d=>d.slug===empDir) : ACTIVE_DIRECTIONS;
   const dirBody = document.getElementById('dirSheetBody');
   dirBody.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+    ${empDir?'':`<div class="sheet-chip ${state.dir==='home'?'sel':''}" data-dir="home"><div class="n">⌂</div><div class="name">Главная</div></div>`}
     ${dirsToShow.map(d=>`<div class="sheet-chip ${d.slug===state.dir?'sel':''}" data-dir="${d.slug}">
       <div class="n">${d.n}</div><div class="name">${d.name}</div>
     </div>`).join('')}
@@ -10583,7 +10603,7 @@ function renderMobileNav(){
     <div class="sheet-chip ${state.dir==='help'?'sel':''}" data-dir="help"><div class="n">?</div><div class="name">Помощь</div></div>
   </div>`;
   dirBody.querySelectorAll('.sheet-chip').forEach(el=>{
-    el.addEventListener('click', ()=>{ closeSheets(); location.hash = el.dataset.dir==='help' ? '#help' : el.dataset.dir==='processes' ? '#processes/requests' : '#'+el.dataset.dir+'/tasks'; });
+    el.addEventListener('click', ()=>{ closeSheets(); location.hash = el.dataset.dir==='home' ? '#home' : el.dataset.dir==='help' ? '#help' : el.dataset.dir==='processes' ? '#processes/requests' : '#'+el.dataset.dir+'/tasks'; });
   });
   refreshUnreadBadges();
 
