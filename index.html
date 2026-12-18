@@ -9808,8 +9808,21 @@ function renderAfishaProduct(panel, slug){
     gis:['2ГИС',x=>x.group==='map',1], catalogs:['Каталоги и гиды',x=>x.group==='catalog',1], media:['Городские медиа и паблики',x=>x.group==='city_media',1], stat:['Бюро национальной статистики',null],
     ai:['ИИ-поиск',null], olx:['OLX',x=>/olx/i.test(x.url||x.name||'')], naimi:['Naimi.kz',x=>/naimi/i.test(x.url||x.name||'')], kaspi:['Kaspi — услуги',x=>/kaspi/i.test(x.url||x.name||'')],
     market:['Маркетплейсы экскурсий',x=>/tripster|sputnik8|weatlas/i.test(x.url||x.name||'')], nature:['Природные места и маршруты',null], manual:['Подборки вручную',null] };
-  const srcList=(cat,k)=>{ const g=SG[k]; if(!g||!g[1]) return []; return (LIVE||[]).filter(x=>g[1](x)&&((x.cat||'')===cat||(x.cat||'')===CAT_ALIAS[cat]||(g[2]&&!x.cat))); };
+  // 18.12.2026: источники по регионам — Казахстан (Алматы и Астана, KZ), ОАЭ (Дубай и Абу-Даби), World — все
+  const LIVER=()=>(LIVE||[]).filter(x=>scope==='all'||(scope==='uae'?(x.region==='ОАЭ'):((x.region||'Казахстан')==='Казахстан')));
+  const srcList=(cat,k)=>{ const g=SG[k]; if(!g||!g[1]) return []; return LIVER().filter(x=>g[1](x)&&((x.cat||'')===cat||(x.cat||'')===CAT_ALIAS[cat]||(g[2]&&!x.cat))); };
+  function srcUAE(){
+    const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const L=(LIVE||[]).filter(x=>x.region==='ОАЭ');
+    const GR=[['ticket_platform','Билетные платформы и сервисы событий'],['official_site','Государственные афиши и ведомства'],['industry_site','Сайты площадок и промоутеров'],['city_media','Медиа'],['catalog','Каталоги и агрегаторы'],['social_network','Instagram, Telegram и сообщества'],['map','Карты'],['eventer_database','Наши события']];
+    const tag=(t,c)=>`<span style="font-size:10.5px;border:1px solid ${c};color:${c};border-radius:8px;padding:0 6px;margin-left:6px;white-space:nowrap">${t}</span>`;
+    const row=x=>{ const u=(x.url||'').startsWith('http')?`<a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a>`:esc(x.name);
+      return `<tr style="border-top:1px solid var(--border)"><td style="padding:6px 10px 6px 0;vertical-align:top">${u}${x.connected?tag('подключён','var(--good)'):''}${x.showcase?tag('витрина · Locals','#e85db6'):tag('каталог','var(--fg-muted)')}${/^pending:/.test(x.url||'')?tag('адрес проверить','var(--warn)'):''}</td><td style="padding:6px 0;font-size:12px;color:var(--fg-muted);vertical-align:top">${esc(x.note||'')}</td></tr>`; };
+    const blocks=GR.map(([g,t])=>{ const R=L.filter(x=>x.group===g); if(!R.length) return ''; return `<div style="${CARD};margin-bottom:10px"><b style="font-size:13.5px">${t}</b> <span style="color:var(--fg-muted);font-size:12px">${R.length}</span><table style="width:100%;border-collapse:collapse;margin-top:6px">${R.map(row).join('')}</table></div>`; }).join('');
+    return `<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Реестр источников ОАЭ (18.12.2026): ${L.length} источников. «Каталог» — всё попадает в базу; «витрина · Locals» — источники для резидентов. Категории досуга источникам ещё не размечены.</div>${blocks||'<div class="empty">Загрузка…</div>'}`;
+  }
   function srcView(){
+    if(scope==='uae') return srcUAE();
     const tg=(t,c)=>`<span style="font-size:10px;border:1px solid var(--border);border-radius:8px;padding:0 5px;margin-left:4px;color:${c||'var(--fg-muted)'}">${t}</span>`;
     const covOf=c=>(COV||[]).find(x=>x.cat===c||x.cat===CAT_ALIAS[c]);
     const gen=d=>{ if(d.cat==='Досуг дома'||d.cat==='Организовать: участники') return ''; const c=covOf(d.cat), L=(LIVE||[]); const chan=L.filter(x=>((x.cat||'')===d.cat||(x.cat||'')===CAT_ALIAS[d.cat])&&(x.channel==='telegram'||x.group==='city_media')).length;
@@ -9822,7 +9835,7 @@ function renderAfishaProduct(panel, slug){
     const cards=SRC.map(d=>{ const S2=srcStat(d);
       return `<div data-sc="${d.cat}" style="${CARD};cursor:pointer;display:flex;gap:10px;align-items:center"><div>${rg(S2.p)}</div><div style="min-width:0"><b style="font-size:13.5px">${d.cat}</b>
         <div style="font-size:12px;margin-top:3px">${S2.gT?`Генераторы: читаем <b>${S2.gR}</b> из ${S2.gT}`:'<span style="color:var(--fg-muted)">Генераторов пока не считаем</span>'}</div></div></div>`; }).join('');
-    return `<div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Кольцо — какую долю генераторов событий роботы читают. Нажмите на категорию — откроется реестр её источников.</div>
+    return `<div style="font-size:12.5px;margin-bottom:6px"><b>Регион: ${scope==='all'?'World — все регионы':'Казахстан'}</b> <span style="color:var(--fg-muted)">· реестр ОАЭ — на вкладке «База» нажмите «Дубай и Абу-Даби» и вернитесь сюда</span></div><div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px">Кольцо — какую долю генераторов событий роботы читают. Нажмите на категорию — откроется реестр её источников.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">${cards||'<div class="empty">Загрузка…</div>'}</div>`;
   }
   function srcStat(d){
@@ -10947,7 +10960,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612172135';
+const APP_VERSION = '202612180825';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
