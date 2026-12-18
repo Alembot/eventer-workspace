@@ -3031,7 +3031,7 @@ function render(){
   else if(dir.slug==='afisha' && state.tab==='product') renderAfishaProduct(panel, dir.slug);
   else if(dir.slug==='entcity' && state.tab==='design') renderDesignSchemes(panel);
   else if(state.tab==='bible' && !['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug) || state.tab==='kb' && !['entcity','academy','afisha','institute','explosives','workspace'].includes(dir.slug)) panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">${state.tab==='bible'?'Библия проекта':'База знаний'}</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
-  else if(state.tab==='product' && dir.slug==='explosives') renderExplosivesEcon(panel, dir.slug);
+  else if(state.tab==='product' && dir.slug==='explosives') renderExplosivesProduct(panel, dir.slug);
   else if(state.tab==='product' && dir.slug!=='afisha') panel.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Продукт</h3><div class="empty">Раздел создан, наполнение — следующим шагом.</div></div>`;
   else if(state.tab==='economy' && dir.slug==='afisha') renderAfishaEcon(panel, dir.slug);
   else if(state.tab==='economy' && dir.slug==='explosives') renderExplosivesEconomy(panel, dir.slug);
@@ -7489,6 +7489,129 @@ function renderMssEcon(body, slug){
   };
   draw();
   unsubs['mssmodel']=db.collection('dash_assumptions').where('direction','==',slug).onSnapshot(snap=>{ const x=snap.docs.find(q=>q.id===DOC); if(x) S.doc=x.data(); if(!S.dirty) draw(); }, ()=>{});
+}
+// ===== Взрывтехнологии → Продукт: Площадки | Паспорта взрывов
+function renderExplosivesProduct(panel, slug){
+  const top = window.__xpTop || 'bp';
+  panel.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:14px">${[['sites','Площадки'],['bp','Паспорта взрывов']].map(([k,l])=>`<button class="btn ${top===k?'':'ghost'}" data-xp="${k}" style="padding:7px 16px">${l}</button>`).join('')}</div><div id="xpBody"></div>`;
+  panel.querySelectorAll('[data-xp]').forEach(b=>b.onclick=()=>{ window.__xpTop=b.dataset.xp; try{ unsubs['blast-passports']&&unsubs['blast-passports'](); }catch(e){} delete unsubs['blast-passports']; renderExplosivesProduct(panel, slug); });
+  const body = panel.querySelector('#xpBody');
+  if(top==='sites') renderExplosivesEcon(body, slug); else renderBlastPassports(body, slug);
+}
+const BP_SITES = ['Хромтау','Коктас','МНС','Актобе','Другое'];
+const BP_TPL = [
+  {k:'gen', t:'Общие данные', f:[['date','Дата взрыва','date'],['site','Участок','sel',BP_SITES],['customer','Заказчик','text'],['block','Блок / горизонт','text'],['paperNo','№ бумажного паспорта','text'],['chief','Руководитель взрывных работ','text'],['scanUrl','Ссылка на скан','text']]},
+  {k:'geo', t:'Порода', f:[['rock','Порода','text'],['f','Крепость f','num',''],['water','Обводнённость','num','%'],['dens','Плотность','num','т/м³']]},
+  {k:'plan', t:'Бурение: проект', f:[['diam','Диаметр','num','мм'],['depth','Глубина','num','м'],['sub','Перебур','num','м'],['ga','Сетка a','num','м'],['gb','Сетка b','num','м'],['holesPlan','Скважин по проекту','num','шт'],['vol','Объём блока','num','м³']]},
+  {k:'fact', t:'Бурение: факт', f:[['holes','Пробурено скважин','num','шт'],['meters','Пробурено','num','п.м.'],['rigs','Станков','num','шт'],['drillDays','Дней бурения','num','дн'],['drillPeople','Буровиков в смену','num','чел']]},
+  {k:'chg', t:'Конструкция заряда', f:[['stem','Забойка','num','м'],['design','Заряд','sel',['сплошной','рассредоточенный']],['kgHole','Заряд на скважину','num','кг']]},
+  {k:'ini', t:'Инициирование', f:[['sys','Система','sel',['НСИ','ДШ','электронная','смешанная']],['det','Детонаторы','num','шт'],['boost','Боевики','num','шт'],['dsh','ДШ','num','м'],['scheme','Схема замедлений','text']]},
+  {k:'ex', t:'Расход ВВ', f:[['ex1','ВВ 1: марка','text'],['ex1kg','ВВ 1','num','кг'],['ex2','ВВ 2: марка','text'],['ex2kg','ВВ 2','num','кг'],['anfoKg','АНФО / гранулит','num','кг']]},
+  {k:'safe', t:'Безопасность', f:[['radius','Радиус опасной зоны','num','м'],['posts','Постов оцепления','num','шт'],['permit','№ наряда-допуска','text']]},
+  {k:'res', t:'Результат', f:[['misfire','Отказы','num','шт'],['oversize','Негабарит','num','%'],['second','Вторичное дробление','num','м³'],['flyrock','Разлёт кусков','sel',['нет','был']],['vib','Сейсмика','num','мм/с'],['note','Замечания','text']]},
+  {k:'time', t:'Время и люди', f:[['unloadH','Разгрузка ВВ','num','ч'],['chargeH','Зарядка','num','ч'],['tieH','Монтаж сети','num','ч'],['chargePeople','Людей на зарядке','num','чел'],['blasters','Взрывников','num','чел']]}
+];
+const BP_REQ = ['date','site','vol','holes','ex1kg'];
+const BP_ST = {draft:['Черновик','#b07d10'], scan:['Со скана','#2f6fb3'], ok:['Сверен','#2e8b57']};
+function bpCalc(p){
+  const n = k=> p[k]==null||p[k]==='' ? null : +p[k];
+  const kgs = ['ex1kg','ex2kg','anfoKg'].map(n).filter(x=>x!=null);
+  const kg = kgs.length ? kgs.reduce((a,b)=>a+b,0) : null;
+  const vol = n('vol'), holes = n('holes') ?? n('holesPlan');
+  return { kg, vol, holes, pf: kg!=null&&vol ? kg/vol : null, m3h: vol&&holes ? vol/holes : null, kgh: kg!=null&&holes ? kg/holes : null,
+    hours: ['unloadH','chargeH','tieH'].map(n).filter(x=>x!=null).reduce((a,b)=>a+b,0) || null };
+}
+function renderBlastPassports(body, slug){
+  const S = { list:[], view: window.__bpView || 'log', site:'all' };
+  const esc = v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const fm = (v,d=0)=> v==null||!isFinite(v) ? '—' : (+v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+  const fd = s=> s ? new Date(s+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}).replace(' г.','') : 'дата?';
+  const CARD='background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-width:0';
+  const MONO='font-family:var(--mono);font-variant-numeric:tabular-nums';
+  const RED='color:#c0392b';
+  const who = ()=>{ try{ return isAdmin()?'Кайрат':((currentProfile&&(currentProfile.display_name||currentProfile.email))||''); }catch(x){ return ''; } };
+  const pfBadge = pf=> pf==null ? `<span style="${RED}">нет кг</span>` : `<span style="${pf>0.7?RED:''}">${fm(pf,2)}</span>`;
+  const nav = ()=> `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
+    <div style="display:flex;gap:8px">${[['log','Журнал взрывов'],['sum','Итоги'],['tpl','Шаблон']].map(([k,l])=>`<button class="btn ghost" data-bv="${k}" style="padding:6px 14px;${S.view===k?'border-color:var(--accent);font-weight:700;color:var(--accent)':''}">${l}</button>`).join('')}</div>
+    <button class="btn" id="bpNew" style="padding:7px 14px">+ Новый взрыв</button></div>`;
+  const filtered = ()=> S.list.filter(p=>S.site==='all'||p.site===S.site);
+  function viewLog(){
+    const L = filtered();
+    if(!S.list.length) return `<div class="empty">Журнал пуст. Добавьте взрыв или загрузите сканы бумажных паспортов.</div>`;
+    return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${['all',...BP_SITES].map(s=>`<button class="btn ghost" data-bs="${s}" style="padding:4px 11px;font-size:12.5px;${S.site===s?'border-color:var(--accent);color:var(--accent);font-weight:700':''}">${s==='all'?'Все участки':s}</button>`).join('')}</div>
+    <div style="${CARD};padding:0;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13.5px">
+      <thead><tr style="text-align:left;color:var(--fg-muted);font-size:12px">${['№','Дата','Участок','Блок','м³','Скважин','ВВ, кг','кг/м³','Часы','Статус'].map((h,i)=>`<th style="padding:9px 10px;border-bottom:1px solid var(--border);${i>=4&&i<=8?'text-align:right':''}">${h}</th>`).join('')}</tr></thead>
+      <tbody>${L.map(p=>{ const c=bpCalc(p), st=BP_ST[p.status]||BP_ST.draft; return `<tr data-bp="${esc(p.id)}" style="cursor:pointer;border-bottom:1px solid var(--border)">
+        <td style="padding:8px 10px;color:var(--fg-muted)">${esc(p.no)}</td><td style="padding:8px 10px;white-space:nowrap;${p.date?'':RED}">${fd(p.date)}</td>
+        <td style="padding:8px 10px;${p.site?'':RED}">${esc(p.site||'участок?')}</td><td style="padding:8px 10px">${esc(p.block||'—')}</td>
+        <td style="padding:8px 10px;text-align:right;${MONO}">${fm(c.vol)}</td><td style="padding:8px 10px;text-align:right;${MONO}">${fm(c.holes)}</td>
+        <td style="padding:8px 10px;text-align:right;${MONO};${c.kg==null?RED:''}">${fm(c.kg)}</td><td style="padding:8px 10px;text-align:right;${MONO}">${pfBadge(c.pf)}</td>
+        <td style="padding:8px 10px;text-align:right;${MONO}">${fm(c.hours,1)}</td>
+        <td style="padding:8px 10px;white-space:nowrap"><span style="font-size:12px;font-weight:600;color:${st[1]}">● ${st[0]}</span></td></tr>`; }).join('')}</tbody></table></div>
+    <div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">Красным — чего не хватает. кг/м³ выше 0,7 тоже красным: для средних пород мировой ориентир 0,4–0,6.</div>`;
+  }
+  function viewSum(){
+    const L = S.list; if(!L.length) return `<div class="empty">Итоги появятся, когда в журнале будут взрывы.</div>`;
+    const agg = key=>{ const m={}; L.forEach(p=>{ const k=key(p); const c=bpCalc(p); const a=m[k]||(m[k]={n:0,vol:0,holes:0,kg:0,volKg:0,h:0}); a.n++; a.vol+=c.vol||0; a.holes+=c.holes||0; if(c.kg!=null&&c.vol){ a.kg+=c.kg; a.volKg+=c.vol; } a.h+=c.hours||0; }); return m; };
+    const tbl = (title, m)=> `<div style="${CARD};padding:0;overflow-x:auto"><div style="padding:12px 14px 4px;font-weight:700">${title}</div><table style="width:100%;border-collapse:collapse;font-size:13.5px">
+      <thead><tr style="color:var(--fg-muted);font-size:12px">${['','Взрывов','м³','Скважин','ВВ, кг','кг/м³','Часы'].map((h,i)=>`<th style="padding:7px 12px;border-bottom:1px solid var(--border);text-align:${i?'right':'left'}">${h}</th>`).join('')}</tr></thead>
+      <tbody>${Object.entries(m).sort().map(([k,a])=>`<tr style="border-bottom:1px solid var(--border)"><td style="padding:7px 12px">${esc(k)}</td>${[fm(a.n),fm(a.vol),fm(a.holes),a.kg?fm(a.kg):'—',a.volKg?pfBadge(a.kg/a.volKg):pfBadge(null),fm(a.h,1)].map(v=>`<td style="padding:7px 12px;text-align:right;${MONO}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const all = agg(()=> 'Всего'), A = all['Всего'];
+    const tiles = [['Взрывов',fm(A.n)],['Взорвано, м³',fm(A.vol)],['Скважин',fm(A.holes)],['Удельный расход, кг/м³',A.volKg?fm(A.kg/A.volKg,2):'нет данных']];
+    return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px">${tiles.map(([l,v])=>`<div style="${CARD}"><div style="font-size:12.5px;color:var(--fg-muted)">${l}</div><div style="${MONO};font-size:24px;font-weight:600;margin-top:2px">${v}</div></div>`).join('')}</div>
+      <div style="display:grid;gap:12px">${tbl('По участкам', agg(p=>p.site||'участок?'))}${tbl('По месяцам', agg(p=>p.date?p.date.slice(0,7):'дата?'))}</div>
+      <div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">Удельный расход считается только по взрывам, где есть и кг ВВ, и объём. В модели завода МСС заложено 0,9 кг/м³ — сверим с фактом, когда наберётся история.</div>`;
+  }
+  function viewTpl(){
+    return `<div style="${CARD};margin-bottom:12px;font-size:14px;line-height:1.5">Единый шаблон паспорта взрыва. Основа — Правила обеспечения промышленной безопасности для опасных производственных объектов, ведущих взрывные работы (приказ МВД РК №343 от 30.12.2014), плюс мировая практика учёта взрывов (blast record): фактический расход по скважинам, время по этапам, результат взрыва.<br><b>Как переносим бумажные паспорта:</b> скан кладём в папку на Google Диске, вставляем ссылку в «Ссылка на скан», заполняем поля по скану, статус «Со скана». После сверки с Тимуром — «Сверен».</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">${BP_TPL.map((s,i)=>`<div style="${CARD}"><div style="font-weight:700;margin-bottom:6px">${i+1}. ${s.t}</div>${s.f.map(([k,l,t,u])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--border);font-size:13px"><span>${l}${BP_REQ.includes(k)?' <span style="'+RED+'">*</span>':''}</span><span style="color:var(--fg-muted);white-space:nowrap">${t==='num'?(u||'число'):t==='date'?'дата':t==='sel'?'выбор':'текст'}</span></div>`).join('')}</div>`).join('')}
+      <div style="${CARD}"><div style="font-weight:700;margin-bottom:6px">Считается само</div>${['ВВ всего, кг','Удельный расход, кг/м³','м³ на скважину','кг на скважину','Часы на взрыв'].map(x=>`<div style="padding:4px 0;border-top:1px solid var(--border);font-size:13px">${x}</div>`).join('')}</div></div>`;
+  }
+  function openEditor(p){
+    p = p ? {...p} : { status:'draft', site:'' };
+    const bg = document.createElement('div'); bg.className='modal-backdrop';
+    const field = ([k,l,t,u])=>{ const v=p[k]??''; const miss = BP_REQ.includes(k) && (v===''||v==null);
+      const st=`width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid ${miss?'#c0392b':'var(--border)'};border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px`;
+      const inp = t==='sel' ? `<select data-f="${k}" style="${st}"><option value=""></option>${u.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+        : `<input data-f="${k}" type="${t==='num'?'number':t==='date'?'date':'text'}" ${t==='num'?'step="any" inputmode="decimal"':''} value="${esc(v)}" style="${st};${t==='num'?'text-align:right':''}">`;
+      return `<label style="display:block;min-width:0;font-size:12.5px;color:var(--fg-muted)">${l}${t==='num'&&u?', '+u:''}<div style="margin-top:3px">${inp}</div></label>`; };
+    const calcBox = ()=>{ const c=bpCalc(p); return [['ВВ всего, кг',fm(c.kg)],['кг/м³',c.pf==null?'—':fm(c.pf,2)],['м³ на скважину',fm(c.m3h,1)],['кг на скважину',fm(c.kgh,1)],['Часы',fm(c.hours,1)]].map(([l,v])=>`<div><div style="font-size:12px;color:var(--fg-muted)">${l}</div><div style="${MONO};font-size:18px;font-weight:600">${v}</div></div>`).join(''); };
+    bg.innerHTML = `<div class="modal-card" style="max-width:860px;width:100%"><div class="modal-head"><div class="modal-label">${p.id?'Паспорт взрыва №'+esc(p.no):'Новый взрыв'}</div><button class="modal-close" aria-label="Закрыть">×</button></div>
+      <div class="modal-body" style="max-height:72vh;overflow:auto">
+        <div id="bpCalc" style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;background:var(--surface-2);border-radius:10px;padding:10px 12px;margin-bottom:12px">${calcBox()}</div>
+        ${BP_TPL.map((s,i)=>`<div style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">${i+1}. ${s.t}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 10px">${s.f.map(field).join('')}</div></div>`).join('')}
+        <label style="display:block;font-size:12.5px;color:var(--fg-muted);margin-bottom:12px">Источник данных<input data-f="src" value="${esc(p.src||'')}" style="width:100%;box-sizing:border-box;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px"></label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <select data-f="status" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit">${Object.entries(BP_ST).map(([k,[l]])=>`<option value="${k}" ${p.status===k?'selected':''}>${l}</option>`).join('')}</select>
+          <button class="btn" id="bpSave">Сохранить</button>${p.id&&isAdmin()?'<button class="modal-delete" id="bpDel" style="margin-left:auto">Удалить</button>':''}<span id="bpNote" style="font-size:12.5px;color:var(--fg-muted)"></span></div>
+      </div></div>`;
+    document.body.appendChild(bg);
+    const close = ()=> bg.remove();
+    bg.querySelector('.modal-close').onclick = close; bg.addEventListener('click', e=>{ if(e.target===bg) close(); });
+    const read = ()=> bg.querySelectorAll('[data-f]').forEach(el=>{ const k=el.dataset.f; const isNum = el.type==='number'; p[k] = el.value==='' ? (isNum?null:'') : (isNum? +el.value : el.value); });
+    bg.querySelectorAll('[data-f]').forEach(el=> el.addEventListener('input', ()=>{ read(); bg.querySelector('#bpCalc').innerHTML = calcBox(); }));
+    bg.querySelector('#bpSave').onclick = async ()=>{
+      read(); const note = bg.querySelector('#bpNote');
+      const id = p.id || ('explosives_bp_'+Date.now().toString(36));
+      const no = p.no || (Math.max(0,...S.list.map(x=>+x.no||0))+1);
+      const d = {...p, id:undefined, no, direction:slug, by:who(), ts:Date.now()}; delete d.id;
+      try{ await db.collection('blast_passports').doc(id).set(d); close(); }catch(e){ note.textContent='Не сохранилось'; }
+    };
+    const del = bg.querySelector('#bpDel'); if(del) del.onclick = async ()=>{ if(!confirm('Удалить паспорт №'+p.no+'?')) return; try{ await db.collection('blast_passports').doc(p.id).delete(); close(); }catch(e){ alert('Не удалилось'); } };
+  }
+  function draw(){
+    window.__bpView = S.view;
+    body.innerHTML = nav() + (S.view==='log'?viewLog():S.view==='sum'?viewSum():viewTpl());
+    body.querySelectorAll('[data-bv]').forEach(b=>b.onclick=()=>{ S.view=b.dataset.bv; draw(); });
+    body.querySelectorAll('[data-bs]').forEach(b=>b.onclick=()=>{ S.site=b.dataset.bs; draw(); });
+    body.querySelectorAll('[data-bp]').forEach(r=>r.onclick=()=> openEditor(S.list.find(x=>x.id===r.dataset.bp)));
+    body.querySelector('#bpNew').onclick = ()=> openEditor(null);
+  }
+  body.innerHTML = '<div class="empty">Загружаю журнал…</div>';
+  unsubs['blast-passports'] = db.collection('blast_passports').where('direction','==',slug).onSnapshot(sn=>{
+    S.list = sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'9999').localeCompare(String(a.date||'9999'))||(b.no||0)-(a.no||0));
+    draw();
+  }, ()=>{ S.list=[]; draw(); });
 }
 function renderExplosivesEcon(panel, slug){
   panel.innerHTML = '<div class="empty">Загружаю дашборд…</div>';
