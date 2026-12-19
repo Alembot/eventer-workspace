@@ -6469,7 +6469,7 @@ function renderAcademyDash(panel, slug){
 // ---- Дашборд Афиши (Кайрат, 07.12.2026): по образцу дашборда Академии. Старт рекламы и готовность — из чек-листа запуска (launch_items + задачи);
 // цели и деньги — из решения afisha_dec_20261206_focus_two_cities (3 года, Алматы и Астана, 200 М ₸ в год); сотрудники — из HR.
 // Публичный (anon) ключ Main Data Base — только для чтения сводки витрины.
-const EDB_SC_URL='https://drdbpnqagecenidbyidz.supabase.co', EDB_SC_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyZGJwbnFhZ2VjZW5pZGJ5aWR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NzgyNjEsImV4cCI6MjExMDE1NDI2MX0.Fb7f5fBm68jLRdauCjdzSA9LHkZ1IKcvWgTu9_0gEMQ';
+// Старая Eventer Data Base (резерв, на паузе) больше не читается: всё берём из Main Data Base (AFL_URL), 19.12.2026.
 const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitdaUsd:[-0.2,1.2,2.8], costM:200 };
 function renderAfishaDash(panel, slug, opts){
   opts = opts || {};  // opts.view: 'asm'|'dir', opts.embed: показ внутри «Экономики Афиши» (без верхних кнопок)
@@ -11083,7 +11083,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612191100';
+const APP_VERSION = '202612191105';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
