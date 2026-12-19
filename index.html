@@ -1007,9 +1007,9 @@ async function openApproveSheet(kind){
   try{ items = (await approveCall('GET', kind)).items || []; draw(); }
   catch(e){ body.innerHTML = `<div class="empty">Не загрузилось: ${esc(e.message)}</div>`; }
 }
-// Спорные склейки Eventer Data Base (13.11.2026): пары карточек «одно и то же или разные?».
+// Спорные склейки Main Data Base (13.11.2026): пары карточек «одно и то же или разные?».
 // Пары лежат в rows (collection 'merge_review'); решение Кайрата пишется в data.decision ('same' / 'different'),
-// дальше Claude применяет решения в Eventer Data Base.
+// дальше Claude применяет решения в Main Data Base.
 async function openMergeSheet(){
   const esc = v=> String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const bg = document.createElement('div'); bg.className='modal-backdrop';
@@ -3055,7 +3055,7 @@ function render(){
 const EXPL_PEOPLE = [{name:'Даурен Ахметов',email:'ads.akhmetov@gmail.com'},{name:'Нариман'},{name:'Тимур'},{name:'Кайрат'}];
 const DEPT_DIRS = ['afisha','academy'];
 const isDept = slug => DEPT_DIRS.includes(slug);
-const PROJECT_ORDER = { afisha:['Афиша Витрина','Афиша База данных','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
+const PROJECT_ORDER = { afisha:['Афиша Витрина','Main Data Base','Афиша Маркетинг','Афиша Контент-фабрика','Афиша Спецпроекты','Афиша Журнал','Афиша Дизайн','Афиша Партнёры','Афиша Eventer','Афиша Общие'] }; // только порядок показа; состав берётся из базы
 PROJECT_ORDER.entcity = ['Проектирование','Festival Park'];
 function projectNamesFor(slug, names){ const o=PROJECT_ORDER[slug]||[]; const u=[...new Set(names.filter(Boolean))]; return u.sort((a,b)=>{ const ia=o.indexOf(a), ib=o.indexOf(b); if(ia<0&&ib<0) return a.localeCompare(b,'ru'); if(ia<0) return 1; if(ib<0) return -1; return ia-ib; }); }
 const TASK_FILTERS = [['active','Активные'],['all','Все'],['overdue','Просроченные'],['postponed','Отложенные']];
@@ -5774,7 +5774,7 @@ const MKT_LISTS = {
     ['result','Итог разговора','area'],['next','Следующий шаг','text'],
     ['status','Статус','select',['Записан','Состоялась','Не пришёл','Оплатил']]],
     meta: v=>[v.date?fmtDue(new Date(v.date+'T00:00:00').getTime()):'', v.format, v.next?`дальше: ${v.next}`:''], body:'result', badge:'status' },
-  orgs: { add:'Добавить организацию', empty:'Организаций пока нет. Источник — Eventer Data Base (задача №368).', title:'name', fields:[
+  orgs: { add:'Добавить организацию', empty:'Организаций пока нет. Источник — Main Data Base (задача №368).', title:'name', fields:[
     ['name','Организация','text'],['contact','Контакт','text'],['people','Сотрудников на обучение','int'],
     ['stage','Этап','select',['Выбрана','Переговоры','Договор','Отказ']],['note','Комментарий','area']],
     meta: v=>[v.contact, v.people?`${v.people} чел.`:''], body:'note', badge:'stage' },
@@ -6468,7 +6468,7 @@ function renderAcademyDash(panel, slug){
 }
 // ---- Дашборд Афиши (Кайрат, 07.12.2026): по образцу дашборда Академии. Старт рекламы и готовность — из чек-листа запуска (launch_items + задачи);
 // цели и деньги — из решения afisha_dec_20261206_focus_two_cities (3 года, Алматы и Астана, 200 М ₸ в год); сотрудники — из HR.
-// Публичный (anon) ключ Eventer Data Base — только для чтения сводки витрины.
+// Публичный (anon) ключ Main Data Base — только для чтения сводки витрины.
 const EDB_SC_URL='https://drdbpnqagecenidbyidz.supabase.co', EDB_SC_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyZGJwbnFhZ2VjZW5pZGJ5aWR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NzgyNjEsImV4cCI6MjExMDE1NDI2MX0.Fb7f5fBm68jLRdauCjdzSA9LHkZ1IKcvWgTu9_0gEMQ';
 const AFISHA_GOALS = { users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitdaUsd:[-0.2,1.2,2.8], costM:200 };
 function renderAfishaDash(panel, slug, opts){
@@ -6533,7 +6533,7 @@ function renderAfishaDash(panel, slug, opts){
     // витрина
     const C=S.sc, pc=(v,t)=>t?Math.round(v/t*100):0, cats=C&&C.cats||[];
     const withEv = cats.filter(c=>c.events>0).length;
-    const scSrc = C ? note(`Из Eventer Data Base, обновлено ${new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`) : '';
+    const scSrc = C ? note(`Из Main Data Base, обновлено ${new Date(C.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`) : '';
     const catTbl = key=>tbl(['Категория', key==='events'?'События':'Места'], cats.map(c=>[lrnEsc(c.name), c[key]?fm(c[key]):red(0)]), ['Всего', fm(cats.reduce((q,c)=>q+(+c[key]||0),0))]);
     if(C){
       M.events = { t:`События в витрине: ${fm(C.events)}`, c:tbl(['',''],[['Всего действующих',fm(C.events)],['В ближайшие 7 дней',fm(C.events7)]])+'<div style="height:10px"></div>'+catTbl('events')+scSrc };
@@ -6736,7 +6736,7 @@ function renderAfishaDash(panel, slug, opts){
   // Верхняя строка: кнопки слева, время обновления базы справа (как в Entertainment City)
   const topBar = upd=> opts.embed ? '' : `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px">
       <div></div>
-      <div style="font-size:13px;font-weight:700;white-space:nowrap">Eventer Data Base · обновлено ${upd}</div></div>`;
+      <div style="font-size:13px;font-weight:700;white-space:nowrap">Main Data Base · обновлено ${upd}</div></div>`;
   const bindTop = ()=>panel.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{ view=b.dataset.view; draw(); });
   const updNow = ()=> S.sc ? new Date(S.sc.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : (S.scErr||'загружаю…');
   const fmtWhen = ts=> ts ? new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).replace(' в ',', ') : '';
@@ -9760,8 +9760,8 @@ function fpMoney(body, slug, mode, only){
 
 // ---- Афиша → Продукт: дашборд базы (решение 12.12.2026) ----
 // Карточка базы — три вида: событие (с сеансами), место, участник; у каждого пять сущностей.
-// Данные — RPC workspace_db_stats в Eventer Data Base; эталоны охвата и выборочная проверка — в dash_assumptions (afisha_dash_assumptions: etalon, sample).
-// Живая база Афиши (роботы пишут сюда) — события, места, источники, типы мест; Eventer Data Base — участники и Бюро статистики (12.12.2026)
+// Данные — RPC workspace_db_stats в Main Data Base; эталоны охвата и выборочная проверка — в dash_assumptions (afisha_dash_assumptions: etalon, sample).
+// Живая база Афиши (роботы пишут сюда) — события, места, источники, типы мест; Main Data Base — участники и Бюро статистики (12.12.2026)
 const AFL_URL='https://quzgkhzkrhdlyztzbgcc.supabase.co', AFL_KEY='sb_publishable_yPW7Hi5cmJSjWHe0HilopQ_YZKcKTEY';
 const rpcAt=(u,k,fn,body)=>fetch(u+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:k,Authorization:'Bearer '+k,'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.ok?r.json():r.text().then(t=>{throw new Error(t.slice(0,200));}));
 const OKMAP={'Театр':['90011'],'Драматический театр':['90011'],'Детский театр':['93293'],'Кукольный театр':['93293'],'Музей':['91020'],'Концертный зал':['90040'],'Цирк':['90013'],'Библиотека':['91012'],'Достопримечательность':['91030'],'Зоопарк':['91041'],'Ботанический сад':['91041'],'Фитнес-клуб':['93130'],'Ночной клуб':['93291'],'Спортивный комплекс':['93110'],'Стадион':['93110'],'Арена':['93110'],'Дворец спорта':['93110'],'Парк аттракционов':['93210'],'Аквапарк':['93210'],'Развлекательный центр':['93210']};
@@ -9827,7 +9827,7 @@ function renderAfishaProduct(panel, slug){
         ${(()=>{ const N=E.n+P.n, vf=pc((E.vf||0)+(P.vf||0),N), ex=pc((E.expert||0)+(P.expert||0),N), X=(doc&&doc.exclusive)||{};
            return [['Проверено и актуально',vf+'%',`события ${fm(E.vf||0)} · места ${fm(P.vf||0)}`,vf],['С отбором экспертов',ex+'%',`на витрине: события ${fm(E.expert||0)} · места ${fm(P.expert||0)}`,ex],['Эксклюзив',fm((+X.lastminute||0)+(+X.club||0)+(+X.booking||0)),`Last minute ${fm(+X.lastminute||0)} · клуб ${fm(+X.club||0)} · бронь ${fm(+X.booking||0)}`,null]].map(([l,v,h,p])=>`<div data-m="why" style="cursor:pointer">${lab(l)}<div style="font-size:18px;font-weight:700;color:${p==null?'inherit':col(p)}">${v}</div><div style="font-size:10.5px;color:var(--fg-muted)">${h}</div></div>`).join('')+'<div></div>'; })()}
       </div>
-      <div style="font-size:10.5px;color:var(--fg-muted);margin-top:6px">Обновлено ${new Date(st.at).toLocaleString('ru-RU')}. Люди и агенты начнут считаться после запуска (конец января 2027). События и места — из живой базы Афиши (сейчас собираются по Алматы), участники — из Eventer Data Base.</div>`;
+      <div style="font-size:10.5px;color:var(--fg-muted);margin-top:6px">Обновлено ${new Date(st.at).toLocaleString('ru-RU')}. Люди и агенты начнут считаться после запуска (конец января 2027). События и места — из живой базы Афиши (сейчас собираются по Алматы), участники — из Main Data Base.</div>`;
   }
   function modal(key){
     const E=st.events, P=st.places, S=st.subjects, ET=(doc&&doc.etalon)||{}, SM=(doc&&doc.sample)||{}, adm=isAdmin();
@@ -10029,7 +10029,7 @@ function renderAfishaProduct(panel, slug){
       rpcAt(AFL_URL,AFL_KEY,'workspace_type_dir').then(T=>{
         const by={}; T.forEach(x=>{ const c=x.cat||'— без категории'; (by[c]=by[c]||[]).push(x.type); });
         const keys=Object.keys(by).sort((a,b)=>a.startsWith('—')-b.startsWith('—')||a.localeCompare(b,'ru'));
-        dB.innerHTML=`<div class="card"><h3 style="margin:0 0 6px">Типы мест → категория <span style="font-size:12px;color:var(--fg-muted);font-weight:400">${fm(T.length)} типов · справочник в Eventer Data Base</span></h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">${keys.map(k=>`<details style="border:1px solid var(--border);border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:13px"><b>${k}</b> · ${by[k].length}</summary><div style="font-size:12px;line-height:1.5;margin-top:4px;color:var(--fg-muted)">${by[k].join(', ')}</div></details>`).join('')}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Категория типа берётся по иерархии справочника. Типы без категории нужно разметить — по ним сверка «тип ↔ категория» не работает.</div></div>`; }).catch(()=>{});
+        dB.innerHTML=`<div class="card"><h3 style="margin:0 0 6px">Типы мест → категория <span style="font-size:12px;color:var(--fg-muted);font-weight:400">${fm(T.length)} типов · справочник в Main Data Base</span></h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">${keys.map(k=>`<details style="border:1px solid var(--border);border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:13px"><b>${k}</b> · ${by[k].length}</summary><div style="font-size:12px;line-height:1.5;margin-top:4px;color:var(--fg-muted)">${by[k].join(', ')}</div></details>`).join('')}</div><div style="font-size:11.5px;color:var(--fg-muted);margin-top:8px">Категория типа берётся по иерархии справочника. Типы без категории нужно разметить — по ним сверка «тип ↔ категория» не работает.</div></div>`; }).catch(()=>{});
       return; }
     if(sub==='vitrina'||sub==='robots'){ body.innerHTML=`<div class="card" style="max-width:900px"><h3 style="margin:0 0 6px">${sub==='vitrina'?'Витрина':'Роботы'}</h3><div style="font-size:13px;line-height:1.55">${sub==='vitrina'?'Раздел для обсуждения витрины: правила отбора карточек, план по категориям, полки и как роботы витрины выбирают события и места. Наполним вместе голосом.':'Раздел о роботах: какие роботы работают (сборщики, разбор, разметка, проверка, витрина), по какому расписанию, сколько собирают и где ошибаются. Наполним вместе голосом.'}</div></div>`; return; }
     if(sub==='src'){ body.innerHTML=srcView(); body.querySelectorAll('[data-sc]').forEach(el=>el.onclick=()=>srcCat(el.dataset.sc)); return; }
@@ -10052,7 +10052,7 @@ function renderAfishaProduct(panel, slug){
 
 // ---- «Экономика Афиши» (решение 09.12.2026): 8 кнопок по образцу «Экономики событий» Entertainment City.
 // Цифры считаются из «Допущений» (collection dash_assumptions, doc afisha_dash_assumptions) — тот же источник, что у дашборда.
-// Допущения — меняющиеся параметры, Справочники — устоявшиеся правила; справочники продукта главные в Eventer Data Base.
+// Допущения — меняющиеся параметры, Справочники — устоявшиеся правила; справочники продукта главные в Main Data Base.
 // Модель (как в презентации для банков): за год считаем средние пользователей и партнёров ((начало + конец) / 2);
 // пользователи платят с года, который начинается после порога (500 тыс.), партнёры — после 10 тыс. (решение 09.12.2026).
 function renderAfishaEcon(panel, slug){
@@ -10060,7 +10060,7 @@ function renderAfishaEcon(panel, slug){
   const DEF={ users:[500000,1500000,3000000], biz:[10000,20000,30000], ebitda_usd:[-0.17,1.19,2.79], cost_m:170, team_share:56, arpu_user:1, arpu_biz:35, fx:500, pay_from:500000, biz_pay_from:10000 };
   const YRS=['2027','2028','2029'];
   const CAPEX_DEF=[
-    {k:'dev', name:'Разработка приложения и базы', note:'фронт, бэк, Eventer Data Base'},
+    {k:'dev', name:'Разработка приложения и базы', note:'фронт, бэк, Main Data Base'},
     {k:'robots', name:'Роботы и ИИ-сервисы до запуска', note:'API Anthropic, Apify, хостинг, Supabase, Vercel'},
     {k:'design', name:'Дизайн и бренд', note:'интерфейс, иконки, образы экспертов'},
     {k:'content', name:'Контент к старту', note:'Reels, журнал, фото'},
@@ -11083,7 +11083,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612180825';
+const APP_VERSION = '202612191100';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
