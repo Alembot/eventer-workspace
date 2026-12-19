@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Eventer Workspace</title>
+<title>My Workspace</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#171410">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -660,7 +660,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
   <button id="mnMode" data-nv="mode" aria-label="Аккаунт и админ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6.5 7-6.5s7 2.9 7 6.5"/></svg><span id="mnModeLabel" hidden></span></button>
   <nav class="rail">
     <div class="rail-brand" id="railBrand" style="cursor:pointer" title="Главная">
-      <div class="name">Eventer Workspace</div>
+      <div class="name">My Workspace</div>
     </div>
     <ul class="rail-list" id="railList"></ul>
   </nav>
@@ -695,7 +695,7 @@ body.modal-open{position:fixed;left:0;right:0;overflow:hidden}
 
 <div id="authScreen" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:1000;padding:16px">
   <div style="width:100%;max-width:340px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.08)">
-    <div style="font-family:var(--display);font-size:18px;font-weight:600;margin-bottom:4px">Eventer Workspace</div>
+    <div style="font-family:var(--display);font-size:18px;font-weight:600;margin-bottom:4px">My Workspace</div>
     <div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:18px">Вход для синхронизации данных между устройствами</div>
     <div id="authMsg" style="display:none;font-size:12.5px;padding:8px 10px;border-radius:8px;margin-bottom:12px"></div>
     <input id="authEmail" type="email" placeholder="Почта" autocomplete="username" style="width:100%;padding:10px 12px;margin-bottom:8px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--fg)"/>
@@ -744,7 +744,7 @@ function roleTitle(slug){
 // Mentionable targets for the "@" picker inside any direction chat: every direction's
 // role plus the general-purpose "Гл менеджер".
 const MENTION_TARGETS = [
-  {slug:'general', label:'Гл менеджер', hint:'Общий ассистент Eventer Workspace'},
+  {slug:'general', label:'Гл менеджер', hint:'Общий ассистент My Workspace'},
   {slug:'dot', label:'Dot Kairat', hint:'Персональный ассистент Кайрата (GPT)'},
   ...ACTIVE_DIRECTIONS.map(d=>({slug:d.slug, label:roleTitle(d.slug), hint:d.name})),
 ];
@@ -1536,7 +1536,7 @@ function renderHome(panel){
   panel.innerHTML = `
     <div class="home-grid">
       <div class="home-col-main">
-        <h1 class="home-title">Eventer Workspace</h1>
+        <h1 class="home-title">My Workspace</h1>
         <div class="card home-bar">
           <div class="home-row">
             <div class="yeartabs" id="homeDayTabs">
@@ -2494,7 +2494,7 @@ function chatMyKey(){
 }
 function chatPeople(slug){
   const dn = (DIRECTIONS.find(d=>d.slug===slug)||{}).name || slug;
-  return [{k:'kairat',name:'Кайрат'},{k:'general',name:'Главный менеджер Eventer Workspace'},{k:'head:'+slug,name:DIR_HEAD_NAMES[slug]||('Руководитель '+dn)},
+  return [{k:'kairat',name:'Кайрат'},{k:'general',name:'Главный менеджер My Workspace'},{k:'head:'+slug,name:DIR_HEAD_NAMES[slug]||('Руководитель '+dn)},
     ...(CHAT_RMS[slug]||[]).map(([k,name])=>({k,name})),
     ...DIRECTIONS.filter(d=>d.service).map(d=>({k:'svc:'+d.slug,name:d.name})),
     ...((window.CHAT_EXTRA||{})[slug]||[])];
@@ -4568,7 +4568,7 @@ function renderMessages(panel, dirSlug){
     const title = roleTitle(targetSlug);
     if(targetSlug==='general'){
       try{
-        const res = await sample(`Ты — ${title}, общий ассистент Eventer Workspace Кайрата Кульбаева, не привязан к одному направлению. Вот последние сообщения в чате направления «${curDir.name}»:\n\n${historyText}\n\nОтветь по существу на последнее сообщение, коротко и конкретно, на русском.`);
+        const res = await sample(`Ты — ${title}, общий ассистент My Workspace Кайрата Кульбаева, не привязан к одному направлению. Вот последние сообщения в чате направления «${curDir.name}»:\n\n${historyText}\n\nОтветь по существу на последнее сообщение, коротко и конкретно, на русском.`);
         await post(title, res.text, { role:true, to: [targetSlug] });
       }catch(e){}
       return;
@@ -4576,7 +4576,7 @@ function renderMessages(panel, dirSlug){
     const dirName = (DIRECTIONS.find(d=>d.slug===targetSlug)||{}).name || targetSlug;
     const crossNote = targetSlug!==dirSlug ? ` Сообщение пришло из чата направления «${curDir.name}» и адресовано тебе через выбор получателя.` : '';
     try{
-      const res = await sample(`Ты — ${title}, отвечаешь за направление «${dirName}» в Eventer Workspace Кайрата Кульбаева.${crossNote} Вот последние сообщения:\n\n${historyText}\n\nОтветь на последнее сообщение от своего лица как ${title}, коротко и конкретно, на русском.`);
+      const res = await sample(`Ты — ${title}, отвечаешь за направление «${dirName}» в My Workspace Кайрата Кульбаева.${crossNote} Вот последние сообщения:\n\n${historyText}\n\nОтветь на последнее сообщение от своего лица как ${title}, коротко и конкретно, на русском.`);
       await post(title, res.text, { role:true, to: [targetSlug] });
     }catch(e){}
   }
@@ -11083,7 +11083,7 @@ boot();
   const start=()=>{ scan(document); new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType!==1) return; if(n.tagName==='INPUT'&&n.type==='number') enh(n); else scan(n); }))).observe(document.body,{childList:true,subtree:true}); };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-const APP_VERSION = '202612191105';
+const APP_VERSION = '202612191110';
 async function checkAppVersion(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
